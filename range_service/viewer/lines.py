@@ -327,10 +327,17 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
-def build_run(run_dir: Path, observer_records: list[dict[str, Any]], write: bool = True) -> tuple[list[dict], list[dict]]:
-    """The lines of a finished run, from its journal and its rebuilt viewer feed (replay, D-93)."""
-    glob = in_order(global_lines(read_jsonl(run_dir / "journal.jsonl")))
-    obs = in_order(observer_lines(observer_records))
+def build_run(run_dir: Path, observer_records: list[dict[str, Any]], write: bool = True,
+              people: Iterable[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """The lines of a finished run, from its journal and its rebuilt viewer feed (replay, D-93).
+    ``people``: avatars no agent ran (default: the manifest's participant)."""
+    journal = read_jsonl(run_dir / "journal.jsonl")
+    if people is None:
+        manifest = run_dir / "run_manifest.json"
+        part = json.loads(manifest.read_text(encoding="utf-8")).get("participant") if manifest.is_file() else None
+        people = [part["avatar_id"]] if part else []
+    glob = in_order(global_lines(journal))
+    obs = in_order(observer_lines(list(observer_records) + people_records(journal, people)))
     if write:
         (run_dir / "viewer").mkdir(parents=True, exist_ok=True)
         for name, rows in ((GLOBAL_FILE, glob), (OBSERVER_FILE, obs)):
@@ -339,13 +346,31 @@ def build_run(run_dir: Path, observer_records: list[dict[str, Any]], write: bool
     return glob, obs
 
 
+def people_records(journal: Iterable[dict[str, Any]], people: Iterable[str]) -> list[dict[str, Any]]:
+    """The viewer records of avatars no agent runs (a participant's, D-120): from their own packets in
+    the journal (OBSERVATION_DELIVERED), as the sidecar would build them for an agent."""
+    from .feed import FeedBuilder   # noqa: PLC0415
+
+    people = set(people)
+    builder = FeedBuilder()
+    for e in journal:
+        if e.get("kind") == "OBSERVATION_DELIVERED" and e.get("actor_id") in people:
+            builder.packet(e["payload"])
+    return builder.take()[0]
+
+
 class LiveLines:
     """The live lines of a watched run: the sidecar feeds the viewer records it writes, and tails the
-    journal Godot writes (speech, PA and interventions are flushed as they happen, D-117)."""
+    journal Godot writes (speech, PA and interventions are flushed as they happen, D-117). ``people``:
+    avatars no agent runs (a participant's): their LOCAL and CUES lines come from their own packets."""
 
-    def __init__(self, viewer_dir: Path, journal_path: Path) -> None:
+    def __init__(self, viewer_dir: Path, journal_path: Path, people: Iterable[str] = ()) -> None:
         self.dir = viewer_dir
         self.journal_path = journal_path
+        self.people = set(people)
+        from .feed import FeedBuilder   # noqa: PLC0415
+
+        self._people_feed = FeedBuilder()
         self._global = GlobalLines()
         self._observer = ObserverLines()
         self._pos = 0
@@ -370,7 +395,12 @@ class LiveLines:
         self._partial = lines.pop()                       # an unfinished last line waits for the rest
         for line in lines:
             if line.strip():
-                self._global.entry(json.loads(line))
+                e = json.loads(line)
+                self._global.entry(e)
+                if e.get("kind") == "OBSERVATION_DELIVERED" and e.get("actor_id") in self.people:
+                    self._people_feed.packet(e["payload"])
+        for r in self._people_feed.take()[0]:
+            self._observer.record(r)
 
     def flush(self, final: bool = False) -> None:
         self._tail()

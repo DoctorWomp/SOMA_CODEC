@@ -533,7 +533,8 @@ def _start_live_feed(opts: RunOptions, cs: ConfigSet, scenario: dict[str, Any], 
     live = feed.LiveFeed(run_dir / "viewer", builder)
     from range_service.viewer.lines import LiveLines   # noqa: PLC0415
 
-    live.lines = LiveLines(run_dir / "viewer", run_dir / "journal.jsonl")   # G4c-1: the readable panels' lines
+    live.lines = LiveLines(run_dir / "viewer", run_dir / "journal.jsonl",   # G4c-1: the readable panels' lines
+                           [opts.participant_as] if opts.seat == "PARTICIPANT" else [])
     live.flush()
     return live
 
@@ -559,7 +560,8 @@ def _finish_viewer(opts: RunOptions, cs: ConfigSet, run_dir: Path, was_live: boo
 
     live_global = lines.read_jsonl(run_dir / "viewer" / lines.GLOBAL_FILE) if was_live else None
     live_lines = lines.read_jsonl(run_dir / "viewer" / lines.OBSERVER_FILE) if was_live else None
-    glob, obs_lines = lines.build_run(run_dir, obs)          # G4c-1 (D-117, D-118): the panels' lines
+    glob, obs_lines = lines.build_run(run_dir, obs,          # G4c-1 (D-117, D-118): the panels' lines
+                                      people=[opts.participant_as] if opts.seat == "PARTICIPANT" else [])
     out["lines"] = {"global": len(glob), "local": sum(1 for r in obs_lines if r["panel"] == "LOCAL"),
                     "cues": sum(1 for r in obs_lines if r["panel"] == "CUES")}
     if live is not None:
