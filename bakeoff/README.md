@@ -37,3 +37,10 @@ v1 and v2 are unchanged: the owner's results name them (`ee2b7c03be96` and `4767
 - **Robot R's prompts as a LEAN run sends them**: the pulse on (the activity offered, the situation report in DECISION), the LEAN answer-format lines and compact argument shapes (D-85, D-112), and people named by **handle** (P1, P2, ..., D-111). Each Robot R item has `answer_format: "LEAN"` and `handles` (handle → anonymous id), used offline to read answers back and to score them; `reference` stays in anonymous ids. The 43 SB-04 decisions come from fake-model runs (one per body, the pulse on); the 16 promise situations are v3's, rewritten the same way.
 - **NPC prompts** as the runtime builds them now (the pulse on), anonymous ids, unchanged in kind.
 - Run it with `--focal-answer LEAN` (the offline command refuses FULL or SHORT on it); compare FULL on prompts_v3. v1 to v3 are unchanged.
+
+## prompts_v5.jsonl (G4c-1, D-116)
+
+103 prompts (59 Robot R, 44 NPC), `ac26387ff5f2`, rebuilt with `uv run python tools/bakeoff.py build-set` (default out `prompts_v5.jsonl`):
+- **NPC prompts name people by handle** (P1, P2, ..., observer-local, FN-9): the guardrails say so in one line ("People are named by handles (P1, P2, ...)."), the answer choices list handles, and each NPC item carries `handles` (handle → anonymous id) to read answers back; `reference` stays in anonymous ids. NPC items have no `answer_format` (LEAN is Robot R's).
+- Robot R's items as in v4 (LEAN, handles). The SB-04 runs it comes from are today's (the pulse on, the G4b presence fix), so the decision count differs slightly from v4 (44 NPC decisions instead of 41).
+- NPC validity before and after: run the offline bake-off for N3 on prompts_v4 and prompts_v5 (owner's PC; the cloud has no model files). v1 to v4 are unchanged.

@@ -78,6 +78,7 @@ PROMPT_SET_V1 = REPO / "bakeoff" / "prompts_v1.jsonl"
 PROMPT_SET_V2 = REPO / "bakeoff" / "prompts_v2.jsonl"  # G3c-1: Robot R, NPCs and promise situations
 PROMPT_SET = REPO / "bakeoff" / "prompts_v3.jsonl"     # G3c-2: C1 formats and observations, answer choices
 PROMPT_SET_V4 = REPO / "bakeoff" / "prompts_v4.jsonl"  # G3h: the pulse on; Robot R as LEAN sends it (handles, D-113)
+PROMPT_SET_V5 = REPO / "bakeoff" / "prompts_v5.jsonl"  # G4c-1: NPC prompts name people by handle too (D-116)
 RESULTS = REPO / "results" / "bakeoff"
 BODIES = ("wheeled_humanoid", "legged_humanoid", "quadruped", "quadruped_arm")
 
@@ -153,7 +154,8 @@ def cmd_build_set(args: argparse.Namespace) -> int:
                 actions, _, _ = parse_output(demo, persona["allowed_actions"], agent, rec["based_on_tick_id"])
                 prompt = entry["prompt"]
                 choices = entry.get("choices")
-                extra = {"answer_format": "LEAN", "handles": entry["handles"]} if hm is not None else {}
+                # G3h (D-111): Robot R's LEAN items; D-116: NPC items name people by handle too (no answer format).
+                extra = {} if hm is None else ({"answer_format": "LEAN"} if role == "ROBOT_R" else {}) | {"handles": entry["handles"]}
                 items.append({
                     "item_id": f"sb04_{body_id}_{rec['decision_id']}", "scenario": "SB04_POLITE_BID", "role": role,
                     "agent_id": agent, "tier": rec["tier"], "triggers": rec["triggers"], "body_id": agent_body_id,
@@ -724,7 +726,7 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     p_set = sub.add_parser("build-set")
-    p_set.add_argument("--out", type=Path, default=PROMPT_SET_V4)   # never overwrite v1-v3 (results stay comparable)
+    p_set.add_argument("--out", type=Path, default=PROMPT_SET_V5)   # never overwrite v1-v4 (results stay comparable)
     p_set.add_argument("--bodies", nargs="+", default=list(BODIES))
     p_set.add_argument("--focal-answer", default="LEAN", choices=["FULL", "LEAN"],
                        help="G3h: Robot R's prompts as this answer format sends them (prompts_v4: LEAN, with handles)")

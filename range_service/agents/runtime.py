@@ -898,9 +898,15 @@ class AgentRuntime:
 
     # ---------- persona prefixes, pre-warming and promotion latency (G3c-1; T5, T6) ----------
 
+    def _uses_handles(self, tier: str) -> bool:
+        """G3h (D-111): Robot R's prompts and answers use handles under the LEAN answer format. FN-9
+        (D-116): a model-driven NPC's at C1 and C2 too (C0 is a routine, no model)."""
+        if tier == "FOCAL":
+            return self.answer_condition() == "LEAN"
+        return self.npc_model and tier in ("C1", "C2")
+
     def _handles_for(self, tier: str, policy: str) -> HandleMap | None:
-        """G3h (D-111): Robot R's prompts and answers use handles under the LEAN answer format."""
-        if policy != "MODEL" or tier != "FOCAL" or self.answer_condition() != "LEAN":
+        if policy != "MODEL" or not self._uses_handles(tier):
             return None
         if self.handles is None:
             self.handles = HandleMap()
@@ -919,7 +925,8 @@ class AgentRuntime:
             # (G3f, D-76: without it no prompt started with its prefix).
             text = assembler.persona_prefix(
                 guardrails.guardrails_section(tier, self.allowed_actions, self.body, self.expressions,
-                                              activity=self.pulse is not None, answer=self.answer_condition()),
+                                              activity=self.pulse is not None, answer=self.answer_condition(),
+                                              handles=self._uses_handles(tier)),
                 self.identity)
             digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
             self._prefixes[tier] = (f"{self.agent_id}:{tier}:{digest}", text)
@@ -1070,7 +1077,8 @@ class AgentRuntime:
             handles = self._handles_for(tier, policy)
             assembled = assembler.assemble(
                 guardrails=guardrails.guardrails_section(tier, self.allowed_actions, self.body, self.expressions,
-                                                         activity=self.pulse is not None, answer=self.answer_condition()),
+                                                         activity=self.pulse is not None, answer=self.answer_condition(),
+                                                         handles=self._uses_handles(tier)),
                 identity=self.identity, memory=self.memory, ws=self.ws, setting=self.setting, goal=goal,
                 triggers=[t.lower().replace("_", " ") for t in triggers], participants=participants, topics=topics,
                 audience=disclosure.audience_from_packet(packet), rename=handles.rename if handles else None)

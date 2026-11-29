@@ -227,10 +227,11 @@ def test_c1_prompt_has_argument_formats_observations_and_real_choices():
     job = x.observe(s.see(ROBOT_TRACK, 15, 10).packet())
     assert job.tier == "C1"
     prompt = job.assembled.prompt
-    assert 'MOVE_TO {"destination"' in prompt and "## OBSERVATIONS" in prompt and ROBOT_TRACK in prompt
-    assert job.choices["targets"] == [ROBOT_TRACK] and job.choices["channels"] == ["LOCAL"]
+    # People by handle since D-116 (FN-9): P1 is the robot, in the prompt and the answer choices.
+    assert 'MOVE_TO {"destination"' in prompt and "## OBSERVATIONS" in prompt and "P1" in prompt and ROBOT_TRACK not in prompt
+    assert job.choices["targets"] == ["P1"] and job.choices["channels"] == ["LOCAL"]
     asyncio.run(x.decide(job))
-    assert x.prompts[-1]["choices"] == job.choices
+    assert x.prompts[-1]["choices"] == job.choices and x.prompts[-1]["handles"] == {"P1": ROBOT_TRACK}
     assert job.assembled.record["total_tokens"] <= job.assembled.record["budget_tokens"]
 
 
