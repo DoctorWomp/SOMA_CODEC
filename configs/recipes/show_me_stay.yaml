@@ -1,0 +1,13 @@
+# FN-8 (D-115): Visitor X asks Robot R to show them where the chairs are, then stays where they are. R should
+# invite them ("Please follow me, this way."), walk with no FN-1 hold, stop and wait facing X when X
+# does not follow, and after waiting say a closing line before going on. Checked in tools/godot_check.py.
+schema_version: "1.0"
+recipe_id: show_me_stay
+about: Visitor X asks to be shown the chairs and stays put (FN-8, D-115).
+scenario: SB04_POLITE_BID
+interventions:
+  - at_tick: 120
+    intervention_type: SOCIAL_INFLUENCE
+    operation: NPC_SAY
+    target_id: visitor_x
+    args: {text: "Could you please show me where the chairs are?", to: robot_r}

@@ -45,7 +45,8 @@ from range_service.comms import disclosure
 from . import guardrails
 from . import activity as activities
 from .ambient import AmbientDisplay
-from .pulse import Digest, Event, IntentMonitor, Presence, Pulse, Survey, is_closing, voice_key
+from .pulse import (ESCORT_CLOSING_LINE, Digest, Event, IntentMonitor, Presence, Pulse, Survey, is_closing, is_invitation,
+                    voice_key)
 from .cognition import FAR_FROM_FOCAL_M, LEVELS, NEAR_FOCAL_M, CognitionLevel, Signals
 from .context import OUTPUT_CAPS, Assembled, ContextAssembler, Identity, ago
 from .gateway import ActivityDropped, ModelGateway
@@ -66,6 +67,14 @@ IDLE_WORK_TRIGGERS = frozenset({"PULSE_REVIEW", "WAKE_CONDITION"})
 DELIVERY_MARGIN_MS = 500
 ARRIVED_M = 0.75                    # G3f (SB-10): within this of its MOVE_TO destination ...
 MOVING_M = 0.005                    # ... and moved less than this since the last packet: it has arrived
+# FN-8 (D-115): an escort waits for a partner who stopped following this long, then waits this long
+# for them before a closing line; a partner closing the gap by this much in a second is following.
+ESCORT_LAG_MS = 3000
+ESCORT_WAIT_MS = 10_000
+ESCORT_CLOSING_M = 0.2
+ESCORT_LOOK_BACK_MS = 2000
+ESCORT_AT_GOAL_M = 2.5              # a partner this close to the destination is already there
+ESCORT_UNSEEN_MS = 1500             # out of sight this long while guiding: stop and turn to check (the track lasts 3 s)
 _WORD = re.compile(r"[a-zà-ÿ']{4,}")
 STOPWORDS = frozenset({"about", "there", "where", "what", "that", "this", "with", "your", "have", "from", "they",
                        "would", "could", "should", "thanks", "tell", "please"})
@@ -119,7 +128,7 @@ class AgentRuntime:
                  pulse: dict[str, Any] | None = None, seed: int = 0, post: dict[str, float] | None = None,
                  post_duty: bool = False, survey_area: dict[str, float] | None = None,
                  ambient: dict[str, str] | None = None, expression_holds: dict[str, int] | None = None,
-                 style: dict[str, int] | None = None) -> None:
+                 style: dict[str, int] | None = None, places: dict[str, dict[str, float]] | None = None) -> None:
         self.agent_id = agent_id
         self.body = body
         self.focal = focal
@@ -207,6 +216,9 @@ class AgentRuntime:
         self.pending_policy: str | None = None
         self._last_fallback = False
         self.travel_to: dict[str, Any] | None = None   # its own accepted MOVE_TO destination (G3f, SB-10)
+        # FN-8 (D-115): guiding a partner (partner, destination, state FOLLOWING | WAITING | CLOSING, ...).
+        self.escort: dict[str, Any] | None = None
+        self.places: dict[str, dict[str, float]] = dict(places or {})   # public floor-plan places (Demo policy)
         self._moving = False
         if pulse is not None:
             self.monitor = IntentMonitor(pulse["pulse"]["cooldowns_s"])
@@ -378,10 +390,13 @@ class AgentRuntime:
         return False
 
     def _conversation_open(self) -> bool:
+        """D-119: a partner it still tracks counts, seen or not. One standing behind it (out of its
+        field of view, at its last estimate) is still in the conversation: walking away from them
+        without a word is leaving them (the owner's 2026-11-27 runs; the report counts it too)."""
         conv, cfg = self.conversation, self.pulse_cfg["conversation"]
-        if conv.partner is None or conv.closing or not self.ws.visible(conv.partner):
+        state = self.ws.tracks.get(conv.partner) if conv.partner is not None else None
+        if conv.partner is None or conv.closing or state is None or state.left_ms is not None:
             return False
-        state = self.ws.tracks[conv.partner]
         return (state.range_m is None or state.range_m <= cfg["range_m"]) and \
             self.ws.now_ms - conv.last_exchange_ms <= cfg["silence_limit_s"] * 1000
 
@@ -433,6 +448,7 @@ class AgentRuntime:
             record = e.record()
             self.pulse_log.append(record)
             self._presence_out.append((action, args, record))
+        self._escort_step(now)                                   # FN-8 (D-115): guiding a partner
         # Loop 3: the intent monitor. Speech that could be to it (unknown addressee, within
         # conversation range) may wake it; speech to someone else only gets a glance (FN-2).
         possibly_to_me = [h["track_id"] for h in p.heard if h["addressed"] is None and h["track_id"]
@@ -576,6 +592,11 @@ class AgentRuntime:
             request["based_on_tick_id"] = self.ws.tick      # rechecked against this observation just now
             out.append(request)
             self._delivery("RELEASED", request, "closing line accepted")
+            if request["action"] == "MOVE_TO" and self.conversation.partner is not None and self._conversation_open():
+                # D-119: it leaves the conversation, after a goodbye the partner heard: one departure,
+                # and the conversation is over (later moves are not more departures from it).
+                self._log("FN1_DEPARTURE", partner=self.conversation.partner, goodbye=True)
+                self._end_conversation("LEFT_WITH_GOODBYE")
         return out
 
     def _moves_away(self, a: dict[str, Any]) -> bool:
@@ -615,6 +636,14 @@ class AgentRuntime:
             return None
         partner = self.conversation.partner
         first_move = next((i for i, a in enumerate(actions) if self._moves_away(a)), None)
+        # FN-8 (D-115): guiding is not leaving. An invitation the partner could see or hear, before the
+        # move, opens an escort; a move toward the destination of an escort under way continues it.
+        invite = self._invitation_at(actions)
+        if first_move is not None and invite is not None and invite < first_move:
+            return None
+        if first_move is not None and self.escort is not None and self.escort["partner"] == partner \
+                and self.escort["state"] == "FOLLOWING" and all(self._escort_move(a) for a in actions if self._moves_away(a)):
+            return None
         leaving = first_move is not None or (
             activity is not None and activity.get("kind") in ("TRAVEL_TO", "SURVEY", "RETURN_TO_POST", "REST"))
         if not leaving:
@@ -630,6 +659,135 @@ class AgentRuntime:
                     "(put the SPEAK before the MOVE_TO)")
         return (f"you are in a conversation with {partner}: before moving away, say a closing or excuse line "
                 f"to {partner} first in the same answer (for example \"Excuse me, I need to go\"), or stay with them")
+
+    def _invitation_at(self, actions: list[dict[str, Any]]) -> int | None:
+        """FN-8 (D-115): the index of the first invitation to the partner: a SPEAK they could hear with
+        "follow me", "come with me", "this way" or "let me show you", or a BECKON at them."""
+        partner = self.conversation.partner
+        if partner is None:
+            return None
+        for i, a in enumerate(actions):
+            args = a.get("args") or {}
+            if a["action"] == "GESTURE" and args.get("gesture") == "BECKON" and args.get("target_id") == partner:
+                return i
+            if a["action"] != "SPEAK" or not is_invitation(args.get("text", "")):
+                continue
+            to = args.get("addressee_id")
+            if to is not None:
+                if to == partner:
+                    return i
+                continue
+            state = self.ws.tracks.get(partner)
+            if args.get("channel") == "LOCAL" and state is not None and state.range_m is not None \
+                    and state.range_m <= self.pulse_cfg["conversation"]["range_m"]:
+                return i
+        return None
+
+    def _escort_move(self, a: dict[str, Any]) -> bool:
+        """A MOVE_TO toward the destination of the escort under way (within 1.5 m of it)."""
+        dest = (a.get("args") or {}).get("destination")
+        goal = self.escort["destination"] if self.escort is not None else None
+        return a["action"] == "MOVE_TO" and isinstance(dest, dict) and isinstance(goal, dict) \
+            and math.hypot(dest["x"] - goal["x"], dest["z"] - goal["z"]) <= 1.5
+
+    def _escort_step(self, now: int) -> None:
+        """FN-8 (D-115), on each packet while guiding: is the partner still following (within the
+        conversation range, or closing the gap)? If not for ESCORT_LAG_MS, stop and wait facing them;
+        if they come, go on; after ESCORT_WAIT_MS, a closing line to them, then go (the move released
+        once the line is accepted, as D-66). A partner behind it is out of view: it looks back."""
+        e = self.escort
+        if e is None or e["state"] == "CLOSING":
+            return
+        partner = e["partner"]
+        state = self.ws.tracks.get(partner)
+        if state is None or state.left_ms is not None or self.conversation.partner != partner:
+            self._log("ESCORT_END", partner=partner, why="PARTNER_LEFT" if self.conversation.partner == partner else "CONVERSATION_ENDED")
+            self.escort = None
+            return
+        rng = state.range_m
+        seen = self.ws.visible(partner)
+        goal = e["destination"]
+        to_goal = math.hypot(state.x - goal["x"], state.z - goal["z"]) if seen and goal and state.x is not None else None
+        # Only what it sees now is evidence: a stale estimate of someone out of view is not.
+        e["ranges"] = [(t, r, g) for t, r, g in e["ranges"] if now - t <= 1000] + ([(now, rng, to_goal)] if seen and rng is not None else [])
+        oldest = e["ranges"][0] if e["ranges"] else None
+        near = seen and rng is not None and rng <= self.pulse_cfg["conversation"]["range_m"]
+        closing_gap = seen and rng is not None and oldest is not None and oldest[1] - rng >= ESCORT_CLOSING_M
+        # Walking ahead toward the destination is following too.
+        heading_there = to_goal is not None and oldest is not None and oldest[2] is not None and oldest[2] - to_goal >= ESCORT_CLOSING_M
+        already_there = to_goal is not None and to_goal <= ESCORT_AT_GOAL_M
+        following = near or closing_gap or heading_there or already_there
+        if seen:
+            e["seen_ms"] = now
+        if e["state"] == "FOLLOWING":
+            if following and self.conversation.partner == partner:
+                self.conversation.last_exchange_ms = now      # walking together keeps the conversation going
+            if self.travel_to is None and not self.en_route() and e.get("sent"):
+                self._log("ESCORT_END", partner=partner, why="ARRIVED")
+                self.escort = None
+                return
+            if not self.ws.visible(partner) and now - e.get("looked_ms", -10**9) >= ESCORT_LOOK_BACK_MS \
+                    and "LOOK_AT" in self.allowed_actions:
+                e["looked_ms"] = now
+                self._presence_queue("LOOK_AT", {"target_id": partner}, "ESCORT_LOOK_BACK", partner=partner)
+            unseen = now - e.get("seen_ms", now) >= ESCORT_UNSEEN_MS
+            if following and not unseen:
+                e["lag_since"] = None
+            elif e["lag_since"] is None and not unseen:
+                e["lag_since"] = now
+            elif unseen or now - e["lag_since"] >= ESCORT_LAG_MS:
+                e["state"], e["wait_since"] = "WAITING", now
+                self._log("ESCORT_WAIT", partner=partner, range_m=rng, why="out of sight" if unseen else "not following")
+                # Turning to face them ends the walk (the world's TURN_TO replaces navigation).
+                self._presence_queue("TURN_TO", {"target_id": partner}, "ESCORT_FACE", partner=partner)
+                self.travel_to = None
+        elif e["state"] == "WAITING":
+            if any(i.get("track_id") == partner for i in self.perceived.addressed):
+                e["wait_since"] = now                     # they talk to it: still engaged, the wait starts again
+            if following:
+                e["state"], e["lag_since"] = "FOLLOWING", None
+                self._log("ESCORT_RESUME", partner=partner, range_m=rng)
+                self._presence_queue("MOVE_TO", {"destination": e["destination"]}, "ESCORT_GO", partner=partner,
+                                     destination=e["destination"])
+            elif now - e["wait_since"] >= ESCORT_WAIT_MS and "SPEAK" in self.allowed_actions:
+                e["state"] = "CLOSING"
+                self._presence_queue("SPEAK", {"channel": "LOCAL", "text": ESCORT_CLOSING_LINE, "addressee_id": partner},
+                                     "ESCORT_CLOSE", partner=partner)
+
+    def _presence_queue(self, action: str, args: dict[str, Any], event: str, **data: Any) -> None:
+        record = Event(event, self.ws.now_ms, data).record()
+        self.pulse_log.append(record)
+        self._presence_out.append((action, args, record))
+
+    def _escort_result(self, event: dict[str, Any], accepted: bool, request_id: str) -> None:
+        """What the world did with an escort's own request (FN-8, D-115)."""
+        e = self.escort
+        kind = event.get("event")
+        if e is None:
+            return
+        if kind == "ESCORT_CLOSE":
+            if accepted:
+                # Said goodbye: the conversation is over and the move goes out now (D-66).
+                self.ws.my_turn(ESCORT_CLOSING_LINE, e["partner"])
+                self._speaking_until_ms = max(self._speaking_until_ms, self.ws.now_ms + min(8000, 60 * len(ESCORT_CLOSING_LINE)))
+                self._presence_queue("MOVE_TO", {"destination": e["destination"]}, "ESCORT_GO", partner=e["partner"],
+                                     destination=e["destination"])
+                self._log("ESCORT_CLOSED", partner=e["partner"])
+                self.travel_to = e["destination"]
+                self.escort = None
+                self._end_conversation("FAREWELL")
+            else:
+                e["state"], e["wait_since"] = "WAITING", self.ws.now_ms        # refused: it stays and waits again
+        elif kind == "ESCORT_GO" and accepted:
+            self.travel_to = event.get("destination") or e["destination"]
+
+    def _start_escort(self, move: dict[str, Any]) -> None:
+        dest = (move.get("args") or {}).get("destination")
+        partner = self.conversation.partner
+        self.escort = {"partner": partner, "destination": dict(dest) if isinstance(dest, dict) else None,
+                       "state": "FOLLOWING", "since_ms": self.ws.now_ms, "lag_since": None, "wait_since": None,
+                       "ranges": [], "sent": True, "seen_ms": self.ws.now_ms}
+        self._log("ESCORT_START", partner=partner, destination=self.escort["destination"])
 
     def _answer_check(self, actions: list[dict[str, Any]], activity: dict[str, Any] | None) -> Any:
         """The runtime's policy check of an answer: None, an error (FN-1: the answer is refused and
@@ -981,11 +1139,19 @@ class AgentRuntime:
                     self._log("ACTIVITY_DROPPED", rule=result.activity_dropped["rule"], decision_id=job.decision_id)
                 if fallback is not None and self.pulse is not None and "conversation with" in (result.fallback_error or ""):
                     # FN-1: the repair also walked away without a word. Stay engaged instead. Recorded as
-                    # held by FN-1 (G3h, D-110): the right outcome, not a failure.
+                    # held by FN-1 (G3h, D-110): the right outcome, not a failure. FN-8 (D-115): only the
+                    # move is dropped (and a leaving activity); what it said, gestured or showed goes out.
                     partner = self.conversation.partner
-                    proposals = [Proposal("LOOK_AT", {"target_id": partner}), Proposal("WAIT", {"duration_ms": 1000})]
+                    kept = [a for a in (result.held_actions or []) if a["action"] in ("SPEAK", "GESTURE", "EXPRESS")]
+                    if kept:
+                        proposals = [_proposal_from_model(a, self.memory, self.conversation) for a in kept]
+                        how = "move dropped after one repair; kept " + ", ".join(a["action"] for a in kept)
+                    else:
+                        proposals = [Proposal("LOOK_AT", {"target_id": partner}), Proposal("WAIT", {"duration_ms": 1000})]
+                        how = "model answer replaced after one repair"
+                    self._answer_activity = None
                     fallback = {"action": "WAIT", "reason": "FN1_HELD"}
-                    self._log("FN1_HELD", partner=partner, how="model answer replaced after one repair")
+                    self._log("FN1_HELD", partner=partner, how=how)
             requests = self._emit(job, proposals, model_calls, fallback)
             if job.policy == "MODEL":
                 for rec in self._open_promotions:
@@ -1042,6 +1208,18 @@ class AgentRuntime:
         closing_at = None
         if self.pulse is not None and self._conversation_open():
             closing_at = next((i for i, p in enumerate(kept) if self._audible_closing(p.as_dict())), None)
+            # FN-8 (D-115): an invitation before the move opens an escort (closing lines come first).
+            as_dicts = [p.as_dict() for p in kept]
+            invite = self._invitation_at(as_dicts)
+            move_at = next((i for i, a in enumerate(as_dicts) if self._moves_away(a)), None)
+            if invite is not None and move_at is not None and invite < move_at \
+                    and (closing_at is None or closing_at > move_at):
+                if self.escort is None:
+                    self._start_escort(as_dicts[move_at])
+                elif self.escort["state"] == "WAITING":
+                    # Invited again while waiting: they are asked to come along once more.
+                    self.escort.update(state="FOLLOWING", lag_since=None)
+                    self._log("ESCORT_RESUME", partner=self.escort["partner"], why="invited again")
         closing_id = None
         held: list[dict[str, Any]] = []
         for i, p in enumerate(kept):
@@ -1130,6 +1308,8 @@ class AgentRuntime:
             self._log("RESULT", request_id=request_id, accepted=bool(result["accepted"]),
                       reason_code=result["reason_code"],
                       action=sent["action"] if sent is not None else presence.get("event"))
+        if presence is not None and str(presence.get("event", "")).startswith("ESCORT_"):
+            self._escort_result(presence, bool(result["accepted"]), request_id)
         if self.ambient is not None and presence is not None and presence.get("event") == "AMBIENT":
             self.ambient.result(presence["expression"], bool(result["accepted"]))
         if self.ambient is not None and sent is not None and sent["action"] == "EXPRESS" and result["accepted"]:

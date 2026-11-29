@@ -43,6 +43,17 @@ def is_closing(text: str) -> bool:
     return any(w in lowered for w in CLOSING_WORDS)
 
 
+# FN-8 (D-115): an invitation to come along. Said to the partner before a move, it opens an escort:
+# guiding is moving *with* the partner, not leaving them.
+INVITATION_WORDS = ("follow me", "come with me", "this way", "let me show you")
+ESCORT_CLOSING_LINE = "Excuse me, I'll be over there if you'd like to come."
+
+
+def is_invitation(text: str) -> bool:
+    lowered = text.lower()
+    return any(w in lowered for w in INVITATION_WORDS)
+
+
 def voice_key(bearing_rad: float) -> str:
     """An unplaced voice, identified by its direction (45° sectors) for rate limits and metrics."""
     return f"voice@{round(bearing_rad / (math.pi / 4)) % 8 * 45}deg"

@@ -52,6 +52,15 @@ def setting_lines(game_map: dict[str, Any]) -> list[str]:
     return lines
 
 
+def places(game_map: dict[str, Any]) -> dict[str, dict[str, float]]:
+    """Public floor-plan places (zone centers), for guiding someone there (FN-8, D-115)."""
+    out = {}
+    for zone in game_map["zones"]:
+        a = zone["area"]
+        out[zone["zone_id"]] = {"x": round((a["x_min"] + a["x_max"]) / 2, 2), "z": round((a["z_min"] + a["z_max"]) / 2, 2)}
+    return out
+
+
 def spawn_point(entry: dict[str, Any], game_map: dict[str, Any]) -> dict[str, float] | None:
     """Where the agent starts: its post (G3c-2)."""
     sp = next((s for s in game_map.get("spawn_points", []) if s["spawn_id"] == entry.get("spawn")), None)
@@ -113,5 +122,6 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
             style=dict(full_persona.get("style", {})),     # G4b (D-98): for the Director's sliders only, never a prompt
             own_private_goal=own_goal, prewarm=prewarm, pa_operator=avatar_id in scenario.get("pa_operators", []),
             pulse=pulse if (entry["controller"] == "LLM_AGENT" or agent_gateway is not None) else None, seed=seed,
-            post=spawn_point(entry, game_map), post_duty=bool(entry.get("post_duty")), survey_area=floor_area(game_map))
+            post=spawn_point(entry, game_map), post_duty=bool(entry.get("post_duty")), survey_area=floor_area(game_map),
+            places=places(game_map))
     return out

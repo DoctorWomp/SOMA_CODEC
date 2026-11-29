@@ -92,7 +92,7 @@ def test_run_report_counts_offered_accepted_latency_and_fn1(tmp_path):
     assert r["response_latency_ms"]["p50"] == 200 and r["response_latency_ms"]["unanswered"] == 0
     assert r["model_calls"] == 1 and r["timeouts"] == 1 and r["fallbacks"] == {"TIMEOUT": 1}
     assert r["glances_accepted"] == 1
-    assert r["fn1"] == {"departures_mid_conversation": 2, "with_goodbye_first": 1, "without_goodbye": 1}
+    assert r["fn1"] == {"departures_mid_conversation": 2, "with_goodbye_first": 1, "without_goodbye": 1, "escort_moves": 0}
 
 
 def test_rendered_runs_declare_resolution_and_preset_and_record_frames(tmp_path):
@@ -181,3 +181,30 @@ def test_fn1_report_agrees_with_the_runtime_definition_d108(tmp_path):
     far = run_report(tmp_path, talk + [_resolved(5000, "m1", "MOVE_TO", args=AWAY)] + _poses(6000, visitor=(15.0, 4.0)),
                      ["robot_r"])["robot_r"]["fn1"]
     assert far["departures_mid_conversation"] == 0                                    # partner 6 m away: no conversation
+
+
+def test_an_escort_is_not_a_departure_d115(tmp_path):
+    """FN-8 (D-115): an invitation to the partner before the move (a line they could hear with
+    "follow me" and the like, or a BECKON at them) makes the move an escort: neither a departure nor
+    a violation, as in the runtime (tests/test_escort.py). Without it the same move is a departure."""
+    (tmp_path / "sidecar").mkdir()
+    (tmp_path / "viewer").mkdir()
+    (tmp_path / "viewer" / "truth_tracks.json").write_text(json.dumps({"robot_r": {"anon_xxxxxxxxxx": "visitor_x"}}),
+                                                           encoding="utf-8")
+    talk = [_say(1000, "visitor_x", "robot_r", "Could you please show me the demo?")]
+    beckon = {"gesture": "BECKON", "target_id": "anon_xxxxxxxxxx"}
+    cases = {
+        "invited_by_speech": (talk + [_say(1500, "robot_r", "visitor_x", "Please follow me, this way."),
+                                      _resolved(1600, "m1", "MOVE_TO", args=AWAY)], (0, 0, 1)),
+        "invited_by_beckon": (talk + [_resolved(1500, "g1", "GESTURE", args=beckon),
+                                      _resolved(1600, "m1", "MOVE_TO", args=AWAY)], (0, 0, 1)),
+        "beckon_at_someone_else": (talk + [_resolved(1500, "g1", "GESTURE", args={"gesture": "BECKON", "target_id": "anon_zzzzzzzzzz"}),
+                                           _resolved(1600, "m1", "MOVE_TO", args=AWAY)], (1, 0, 0)),
+        "no_invitation": (talk + [_say(1500, "robot_r", "visitor_x", "The demo is on the platform."),
+                                  _resolved(1600, "m1", "MOVE_TO", args=AWAY)], (1, 0, 0)),
+        "invitation_after_the_move": (talk + [_resolved(1500, "m1", "MOVE_TO", args=AWAY),
+                                              _say(1600, "robot_r", "visitor_x", "Follow me!")], (1, 0, 0)),
+    }
+    for name, (journal, (dep, good, escorts)) in cases.items():
+        r = run_report(tmp_path, journal + _poses(3000), ["robot_r"])["robot_r"]["fn1"]
+        assert (r["departures_mid_conversation"], r["with_goodbye_first"], r["escort_moves"]) == (dep, good, escorts), name

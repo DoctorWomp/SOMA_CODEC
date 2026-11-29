@@ -154,13 +154,41 @@ def _at(poses: list[tuple[int, float, float]], t: int) -> tuple[float, float] | 
     return best
 
 
+def _invited(aid: str, partner: str, since_ms: int, until_ms: int, accepted: list[dict[str, Any]],
+             speech: list[dict[str, Any]], poses: dict[str, list[tuple[int, float, float]]], tracks: dict[str, str]) -> bool:
+    """FN-8 (D-115): an invitation by ``aid`` to ``partner`` in [since, until] (the same instant as the
+    move counts: an answer's actions land in one tick, the journal keeps their order): a line the partner could
+    hear ("follow me", "come with me", "this way", "let me show you"; addressed to them, or LOCAL within
+    earshot) or a BECKON at them (its target is the agent's own track id: truth_tracks names it)."""
+    from range_service.agents.pulse import is_invitation   # noqa: PLC0415
+
+    for s in speech:
+        p = s["payload"]
+        if p["avatar_id"] != aid or not since_ms <= s["sim_time_ms"] <= until_ms or not is_invitation(p.get("text") or ""):
+            continue
+        to = p.get("addressee_id")
+        here, there = _at(poses.get(aid, []), s["sim_time_ms"]), _at(poses.get(partner, []), s["sim_time_ms"])
+        near = here is not None and there is not None and math.hypot(here[0] - there[0], here[1] - there[1]) <= CONVERSATION_RANGE_M
+        if to == partner or (to is None and p.get("channel", "LOCAL") == "LOCAL" and near):
+            return True
+    for e in accepted:
+        req = e["payload"]["request"]
+        args = req.get("args") or {}
+        if req["action"] == "GESTURE" and args.get("gesture") == "BECKON" and since_ms <= e["sim_time_ms"] <= until_ms \
+                and tracks.get(str(args.get("target_id"))) == partner:
+            return True
+    return False
+
+
 def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[str, Any]],
-                   poses: dict[str, list[tuple[int, float, float]]], tracks: dict[str, str]) -> tuple[int, int]:
-    """(departures from an open conversation, of which after a goodbye the partner could hear)."""
+                   poses: dict[str, list[tuple[int, float, float]]], tracks: dict[str, str]) -> tuple[int, int, int]:
+    """(departures from an open conversation, of which after a goodbye the partner could hear,
+    escort moves: guiding the partner after an invitation, FN-8, D-115)."""
     from range_service.agents.policy_demo import is_farewell   # noqa: PLC0415
     from range_service.agents.pulse import is_closing   # noqa: PLC0415
 
-    departures = with_goodbye = 0
+    departures = with_goodbye = escorts = 0
+    left: dict[str, int] = {}                              # partner -> when the agent left them (D-119)
     for e in accepted:
         req = e["payload"]["request"]
         if req["action"] != "MOVE_TO":
@@ -176,6 +204,9 @@ def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[s
         if any(s["payload"]["avatar_id"] == partner and s["payload"].get("addressee_id") == aid
                and is_farewell(s["payload"].get("text") or "") for s in exchanges):
             continue                                       # the partner said goodbye: the conversation is closing
+        if partner in left and not any(s["payload"]["avatar_id"] == partner and s["payload"].get("addressee_id") == aid
+                                       and s["sim_time_ms"] > left[partner] for s in exchanges):
+            continue                                       # it left them with a goodbye (D-119): over until they talk to it again
         me, them = _at(poses.get(aid, []), t), _at(poses.get(partner, []), t)
         if me is None or them is None or math.hypot(me[0] - them[0], me[1] - them[1]) > CONVERSATION_RANGE_M:
             continue                                       # not in a conversation any more (out of range)
@@ -187,6 +218,9 @@ def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[s
             d = args["destination"]
             if math.hypot(d["x"] - them[0], d["z"] - them[1]) <= math.hypot(me[0] - them[0], me[1] - them[1]) + 0.5:
                 continue                                   # not away from the partner
+        if _invited(aid, partner, last["sim_time_ms"] - 1, t, accepted, speech, poses, tracks):
+            escorts += 1                                   # guiding the partner (FN-8, D-115): not leaving
+            continue
         departures += 1
         for s in speech:
             if s["payload"]["avatar_id"] != aid or s["sim_time_ms"] > t or s["sim_time_ms"] < last["sim_time_ms"] - 1:
@@ -199,8 +233,9 @@ def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[s
             near = here is not None and there is not None and math.hypot(here[0] - there[0], here[1] - there[1]) <= CONVERSATION_RANGE_M
             if to == partner or (to is None and s["payload"].get("channel", "LOCAL") == "LOCAL" and near):
                 with_goodbye += 1
+                left[partner] = t                          # left after a goodbye: the conversation is over (D-119)
                 break
-    return departures, with_goodbye
+    return departures, with_goodbye, escorts
 
 
 def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) -> dict[str, Any]:
@@ -235,7 +270,7 @@ def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) 
             else:
                 lat.append(nxt - s["sim_time_ms"])
         # Conversation continuity (FN-1), from what the world saw (D-108: the runtime's definition).
-        departures, with_goodbye = fn1_departures(aid, accepted, speech, poses, tracks.get(aid, {}))
+        departures, with_goodbye, escort_moves = fn1_departures(aid, accepted, speech, poses, tracks.get(aid, {}))
         if not (mine or recs):
             continue
         out[aid] = {
@@ -250,6 +285,6 @@ def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) 
             "fallbacks": fallbacks, "decisions": len(recs),
             "glances_accepted": sum(1 for e in accepted if e["payload"]["request"]["action"] == "LOOK_AT"),
             "fn1": {"departures_mid_conversation": departures, "with_goodbye_first": with_goodbye,
-                    "without_goodbye": departures - with_goodbye},
+                    "without_goodbye": departures - with_goodbye, "escort_moves": escort_moves},
         }
     return out

@@ -808,6 +808,45 @@ def director_checks(results: dict, marking: tuple) -> tuple[list[str], str]:
                       f"canary clean with a recipe; LIVE verbose model zombie {z}")
 
 
+def g4c_specs() -> tuple[dict[str, dict], dict[str, dict]]:
+    """G4c-1 runs: SB-04 with Visitor X asking to be shown the chairs and staying put (FN-8, D-115)."""
+    first = {"SB04_show_me_stay": {"scenario": "SB04_POLITE_BID", "model": "fake", "recipe": "show_me_stay"}}
+    return first, {}
+
+
+def g4c_checks(results: dict) -> tuple[list[str], str]:
+    """G4c-1: guiding is not leaving (FN-8, D-115)."""
+    from range_service.agents.policy_demo import GUIDE_LINE
+    from range_service.agents.pulse import ESCORT_CLOSING_LINE
+    from range_service.eval.runner import read_journal
+
+    problems: list[str] = []
+    r = results["SB04_show_me_stay"]
+    journal = read_journal(r.run_dir / "journal.jsonl")
+    said = [(e["sim_time_ms"], e["payload"]["text"], e["payload"].get("addressee_id")) for e in journal
+            if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "robot_r"]
+    pulse = [json.loads(x) for x in (r.run_dir / "pulse.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    robot = [e for e in pulse if e.get("agent_id") == "robot_r"]
+    kinds = [e["event"] for e in robot]
+    invite = next((t for t, text, to in said if text == GUIDE_LINE and to == "visitor_x"), None)
+    closing = next((t for t, text, to in said if text == ESCORT_CLOSING_LINE and to == "visitor_x"), None)
+    if invite is None:
+        problems.append("show_me_stay: Robot R never said its invitation to Visitor X (FN-8)")
+    if "FN1_HELD" in kinds or "FN1_VIOLATION" in kinds:
+        problems.append(f"show_me_stay: FN-1 held or violated while guiding: {[k for k in kinds if k.startswith('FN1')]}")
+    if "ESCORT_START" not in kinds or "ESCORT_WAIT" not in kinds:
+        problems.append(f"show_me_stay: no escort start and wait: {[k for k in kinds if k.startswith('ESCORT')]}")
+    if closing is None or "ESCORT_CLOSED" not in kinds:
+        problems.append("show_me_stay: Visitor X stayed put but Robot R never said a closing line before going on")
+    rep = (r.summary.get("report") or {}).get("robot_r", {}).get("fn1", {})
+    if rep.get("departures_mid_conversation") or rep.get("without_goodbye"):
+        problems.append(f"show_me_stay: the run report counts a departure: {rep}")
+    if r.summary["agents"]["robot_r"].get("fallbacks"):
+        problems.append(f"show_me_stay: Robot R fallbacks {r.summary['agents']['robot_r']['fallbacks']}")
+    return problems, (f"escort (FN-8): invitation at {invite} ms, wait, closing line at {closing} ms, "
+                      f"no FN-1 hold, report departures {rep.get('departures_mid_conversation')}")
+
+
 def npc_model_checks(results: dict, root: Path, marking: tuple) -> tuple[list[str], str]:
     """G3c-1: NPCs model-driven (fake model) are deterministic and replayable; the canary finds
     no private goal or evaluator label outside an NPC's own labelled prompt line."""
@@ -934,10 +973,12 @@ def scenario_checks(godot: str) -> int:
         npc_first, npc_second, marking = npc_specs()
         pulse_first, pulse_second = pulse_specs()
         director_first, director_second = director_specs(marking[0])
+        g4c_first, g4c_second = g4c_specs()
+        first.update(g4c_first)
         first.update(npc_first)
         first.update(pulse_first)
         first.update(director_first)
-        second = dict(npc_second, **pulse_second, **director_second)
+        second = dict(npc_second, **pulse_second, **director_second, **g4c_second)
         for spec in second.values():
             spec["model"] = spec["model"].replace("{root}", root.as_posix())
         jobs = scenario_jobs()
@@ -991,6 +1032,8 @@ def scenario_checks(godot: str) -> int:
         problems += pulse_problems
         director_problems, director_note = director_checks(everything, marking)
         problems += director_problems
+        g4c_problems, g4c_note = g4c_checks(everything)
+        problems += g4c_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1002,6 +1045,7 @@ def scenario_checks(godot: str) -> int:
               f"NPCs and Robot R perceive only through the observer filter")
         print(f"  PASS  pulse (D-61): {pulse_note}; FN-1 held, FN-2 glances within 0.5 s, no zombie time, no pacing")
         print(f"  PASS  Director (G4b): {director_note}")
+        print(f"  PASS  G4c-1: {g4c_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)

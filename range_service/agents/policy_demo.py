@@ -7,7 +7,9 @@ Robot (expo assistant) rules, in priority order:
 
 1. **Start:** walk to the cast entry's ``task_goal`` if it has one.
 2. **Addressed by the current partner (or by anyone when free):** turn to them, show
-   ``listening``, answer from known topics. A farewell ends the conversation.
+   ``listening``, answer from known topics. A farewell ends the conversation. Asked to be shown a
+   place on the public floor plan ("show me the demo"), it says "Please follow me, this way.",
+   beckons and walks there: an escort (FN-8, D-115).
 3. **Addressed by someone else while busy:** a brief "I'll be with you in a moment", recorded as
    a **commitment** (Blueprint §12.3 example).
 4. **A wave toward it while free:** greet back (wave if the body can, else a light and glyph) and
@@ -45,6 +47,22 @@ ANSWERS: list[tuple[tuple[str, ...], str]] = [
     (("chair", "sit", "rest"), "There are chairs in the corner of the hall."),
 ]
 DEFAULT_ANSWER = "I'm not sure about that. I can help with directions around the sandbox."
+# FN-8 (D-115): asked to be shown a place it knows from the public floor plan, it guides them there.
+SHOW_WORDS = ("show me", "take me", "guide me", "lead me")
+PLACE_WORDS: list[tuple[tuple[str, ...], str]] = [(("demo", "platform"), "platform_top"),
+                                                  (("chair", "sit", "rest"), "chair_corner")]
+GUIDE_LINE = "Please follow me, this way."
+
+
+def place_asked(text: str, places: dict[str, Any]) -> str | None:
+    """The place someone asks to be shown ("show me the demo"), if the floor plan has it."""
+    lowered = text.lower()
+    if not any(w in lowered for w in SHOW_WORDS):
+        return None
+    for keys, place in PLACE_WORDS:
+        if place in places and any(k in lowered for k in keys):
+            return place
+    return None
 
 
 def answer_for(text: str) -> str:
@@ -98,6 +116,13 @@ class RobotDemoPolicy:
                     out += self._expressed("thank_you", speaker, rt)
                     out.append(Proposal("SPEAK", {"channel": "LOCAL", "text": "You're welcome. Enjoy the expo!",
                                                   "addressee_id": speaker}))
+                elif speaker is not None and place_asked(text, rt.places) is not None and rt.body["capabilities"].get("can_move", True):
+                    # FN-8 (D-115): guide them: the invitation first, then the walk (an escort, not leaving).
+                    out = [Proposal("SPEAK", {"channel": "LOCAL", "text": GUIDE_LINE, "addressee_id": speaker})]
+                    if rt.body_supports_gesture("BECKON"):
+                        out.append(Proposal("GESTURE", {"gesture": "BECKON", "target_id": speaker}))
+                    out.append(Proposal("MOVE_TO", {"destination": dict(rt.places[place_asked(text, rt.places)])}))
+                    return out[:3]
                 elif asks_to_wait(text) and speaker is not None and not rt.memory.commitments_to(speaker):
                     # They asked it to wait: say so, and keep the promise when they come back (SB-06).
                     out.append(Proposal("SPEAK", {"channel": "LOCAL", "text": "Of course, take your time. I'll be here.",
