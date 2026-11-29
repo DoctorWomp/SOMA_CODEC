@@ -228,7 +228,7 @@ P3 reveal, P4 possession, P5 tape capture (G4c-2); spawning a participant after 
 
 ## G4c-1 results (cloud, 2026-11-29)
 
-**Checks:** see "Checks" below (filled in after the final run of `tools/check.py --require-godot`).
+**Checks:** `uv run python tools/install_godot.py` (4.7.2 already installed), then `uv run python tools/check.py --require-godot`: **all passed** (Contracts, Configs, Godot data, Tests, Godot: 80 Godot tests, 37 scenario runs; 13 min 25 s on 4 cores), the scenario step ending with the `G4c-1:` line (escort; P1 declared; P2 incognito; panels). `uv run pytest`: all passed.
 
 **Journals: unchanged everywhere.** Each scenario three times on this branch (viewer off; the live feed and lines with 25 ms random sidecar delays; the viewer and both panels open, headless), and SB-04 (fake) also with the panels collapsed; main from an untouched checkout. Every hash equals main's; the escort, NPC-handle and FN-1 fixes changed none (the Demo policy never moves away mid-conversation and the fake model answers from the Demo hint; checked after each of A1, A2, A3 too):
 
