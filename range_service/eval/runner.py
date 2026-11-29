@@ -528,6 +528,9 @@ def _start_live_feed(opts: RunOptions, cs: ConfigSet, scenario: dict[str, Any], 
                                   {a["avatar_id"]: a["body_id"] for a in cards}, settings.get("focal.answer")))
     builder.truth(scenario, cs.items["personas"])
     live = feed.LiveFeed(run_dir / "viewer", builder)
+    from range_service.viewer.lines import LiveLines   # noqa: PLC0415
+
+    live.lines = LiveLines(run_dir / "viewer", run_dir / "journal.jsonl")   # G4c-1: the readable panels' lines
     live.flush()
     return live
 
@@ -549,11 +552,19 @@ def _finish_viewer(opts: RunOptions, cs: ConfigSet, run_dir: Path, was_live: boo
     out: dict[str, Any] = {"mode": viewer_mode(opts), "seat": opts.seat, "observer_records": len(obs),
                            "evaluator_records": len(ev), "lanes": dict(sorted(lanes.items())),
                            "observer_feed_bytes": (run_dir / "viewer" / feed.OBSERVER_FILE).stat().st_size}
+    from range_service.viewer import lines   # noqa: PLC0415
+
+    live_global = lines.read_jsonl(run_dir / "viewer" / lines.GLOBAL_FILE) if was_live else None
+    live_lines = lines.read_jsonl(run_dir / "viewer" / lines.OBSERVER_FILE) if was_live else None
+    glob, obs_lines = lines.build_run(run_dir, obs)          # G4c-1 (D-117, D-118): the panels' lines
+    out["lines"] = {"global": len(glob), "local": sum(1 for r in obs_lines if r["panel"] == "LOCAL"),
+                    "cues": sum(1 for r in obs_lines if r["panel"] == "CUES")}
     if live is not None:
         # The end-of-run feed adds Godot's truth_tracks; everything else must be what the live run wrote.
         out["live_matches_replay"] = feed.compare(live, obs)
         out["live_matches_replay_evaluator"] = feed.compare(
             live_eval or [], [r for r in ev if r["lane"] != "truth_tracks"])
+        out["lines_live_matches_replay"] = lines.same(live_global or [], glob) and lines.same(live_lines or [], obs_lines)
     return out
 
 

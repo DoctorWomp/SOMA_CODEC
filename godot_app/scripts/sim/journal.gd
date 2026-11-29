@@ -30,7 +30,7 @@ func is_open() -> bool:
 	return _file != null
 
 
-const FLUSHED_KINDS := ["SPEECH_EMITTED", "INTERVENTION", "RUN_STARTED", "RUN_ENDED"]
+const FLUSHED_KINDS := ["SPEECH_EMITTED", "COMMS_EVENT", "INTERVENTION", "RUN_STARTED", "RUN_ENDED"]
 
 
 func write(kind: String, tick: int, actor_id, payload: Dictionary) -> void:

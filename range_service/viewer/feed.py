@@ -446,6 +446,7 @@ class LiveFeed:
         self._delivery_done: dict[str, int] = {}
         self._decision_ticks: dict[str, int] = {}
         self.written = {"OBSERVER": 0, "EVALUATOR": 0}
+        self.lines: Any = None             # G4c-1 (D-117, D-118): viewer/lines.LiveLines, fed the same records
 
     def records(self, records: list[dict[str, Any]], prompts: list[dict[str, Any]]) -> None:
         for record in records:
@@ -478,11 +479,16 @@ class LiveFeed:
                 fh.write(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n")
             fh.flush()
             self.written[audience] += len(recs)
+        if self.lines is not None:
+            self.lines.records(obs)
+            self.lines.flush()
 
     def close(self) -> None:
         self.flush()
         for fh in self._files.values():
             fh.close()
+        if self.lines is not None:
+            self.lines.close()
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:

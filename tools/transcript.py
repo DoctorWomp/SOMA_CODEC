@@ -23,6 +23,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from range_service.eval.run_paths import RunPathError, resolve_run   # noqa: E402
+from range_service.viewer import lines as panel_lines   # noqa: E402  (one formatter: the panels' lines, D-117)
 
 TICK_HZ = 60
 ANON = re.compile(r"\banon_[a-z0-9]{10}\b")
@@ -58,7 +59,7 @@ class Names:
 
 
 def _t(ms: Any) -> str:
-    return f"{float(ms) / 1000.0:6.1f} s"
+    return panel_lines.stamp(ms)
 
 
 def _wanted(answer: str | None, agent: str, names: Names, decision_id: str) -> str:
@@ -128,12 +129,16 @@ def build(run: Path, show_all: bool = False, only: str | None = None) -> list[st
         seq += 1
         rows.append((float(ms), seq, f"{_t(ms)}  {line}"))
 
-    for e in _jsonl(run / "journal.jsonl"):
+    journal = _jsonl(run / "journal.jsonl")
+    # Speech and PA lines exactly as the speech log's GLOBAL tab shows them (one formatter, D-117).
+    for line in panel_lines.global_lines(journal):
+        seq += 1
+        rows.append((float(line["t_ms"]), seq, line["text"]))
+    for e in journal:
         kind, p, ms = e["kind"], e.get("payload", {}), e.get("sim_time_ms", 0)
         actor = e.get("actor_id")
         if kind == "SPEECH_EMITTED":
-            to = p.get("addressee_id")
-            add(ms, f"{p['avatar_id']} → {to if to else 'anyone nearby'} [{p.get('channel', '?')}]: “{p.get('text', '')}”", actor)
+            continue
         elif kind == "GESTURE_PERFORMED":
             add(ms, f"{p['avatar_id']} gestures {p.get('gesture')}", actor)
         elif kind == "GESTURE_REFUSED":
@@ -180,10 +185,25 @@ def build(run: Path, show_all: bool = False, only: str | None = None) -> list[st
             err = names.text(agent, str((calls[-1].get("error") if calls else "") or ""))[:140]
             add(ms, f"{agent}: unusable answer ({reason}) → waited. {err}", agent)
 
+    if only:
+        rows[:] = [r for r in rows if f" {only} " in f" {r[2]} " or "[DIRECTOR]" in r[2] or "— run" in r[2]]
     rows.sort()
     return [f"# Transcript: {run.name}", "",
             "Evaluator-level: real names and raw answers of held decisions. Keep it local (D-90).", "",
             "```text", *[line for _, _, line in rows], "```"]
+
+
+def cues(run: Path, avatar: str) -> list[str]:
+    """One avatar's inner cues (D-118), the same lines as the panel: from viewer/lines_observer.jsonl,
+    rebuilt from the run's logs when the run has none."""
+    path = run / "viewer" / panel_lines.OBSERVER_FILE
+    rows = panel_lines.read_jsonl(path)
+    if not rows:
+        from range_service.viewer import feed   # noqa: PLC0415
+
+        obs, _ = feed.build_run(run, None, write=False)
+        _, rows = panel_lines.build_run(run, obs, write=False)
+    return [r["text"] for r in panel_lines.in_order(rows) if r["panel"] == "CUES" and r["observer"] == avatar]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -192,12 +212,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("run", help="a run folder (as printed after 'Run folder:'), or 'latest'")
     parser.add_argument("--all", action="store_true", help="also glances, turns, waits and ambient displays")
     parser.add_argument("--agent", default=None, help="only this avatar (Director lines always shown)")
+    parser.add_argument("--cues", default=None, metavar="AVATAR",
+                        help="G4c-1: that avatar's inner cues, as the F8 panel shows them (D-118)")
     args = parser.parse_args(argv)
     try:
         run = resolve_run(args.run)
     except RunPathError as exc:
         print(f"FAIL  {exc}")
         return 2
+    if args.cues:
+        cue = cues(run, args.cues)
+        print("\n".join(cue))
+        return 0
     lines = build(run, args.all, args.agent)
     out = run / "transcript.md"
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
