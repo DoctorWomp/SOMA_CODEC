@@ -225,3 +225,37 @@ In every branch run with the live feed, the live feed equals the one rebuilt fro
 ### Not in G4c-1
 
 P3 reveal, P4 possession, P5 tape capture (G4c-2); spawning a participant after the start (G4c-2); carrying props; GROUP chat for the participant; microphone (never by default).
+
+## G4c-1 results (cloud, 2026-11-29)
+
+**Checks:** see "Checks" below (filled in after the final run of `tools/check.py --require-godot`).
+
+**Journals: unchanged everywhere.** Each scenario three times on this branch (viewer off; the live feed and lines with 25 ms random sidecar delays; the viewer and both panels open, headless), and SB-04 (fake) also with the panels collapsed; main from an untouched checkout. Every hash equals main's; the escort, NPC-handle and FN-1 fixes changed none (the Demo policy never moves away mid-conversation and the fake model answers from the Demo hint; checked after each of A1, A2, A3 too):
+
+| Scenario | Model | main | this branch |
+|---|---|---|---|
+| SB-04 | Demo | `50048b7e3d42` | same ×3 |
+| SB-04 | fake | `aa3fc375a358` | same ×3, and with the panels collapsed |
+| SB-04 + `director_tour` | fake | `88927c6eca1b` | same ×3 |
+| SB-05 | Demo | `3ef2e2e0e63c` | same ×3 |
+| SB-06 | Demo / fake | `f560027f0f10` / `09a53392e80c` | same ×3 each |
+| SB-07 | Demo | `a486ddb7a471` | same ×3 |
+| SB-08 | Demo | `de7aa9efba44` | same ×3 |
+| SB-09 (21 min) | Demo | `4ba247a95742` | same ×3 |
+| SB-10 | Demo | `ab5964d77f57` | same ×3 |
+| SB-11 | Demo / fake | `855d8e628f80` / `7f14d482df00` | same ×3 each |
+| SB-11 + `sign_booth_c` | Demo | `b6f542e6a032` | same ×3 |
+| SB-04 + `show_me_stay` (new) | fake | – | `b23193110fd1` ×3 |
+
+Participant runs (SB-12) are LIVE and unrepeatable by design; they are checked by their content, not their hash.
+
+**Part A.**
+- *FN-8 escort (D-115):* `tests/test_escort.py` (10, written first: they failed on main for want of the escort, and the held-answer test on the old LOOK_AT + WAIT). SB-04 + `show_me_stay` (fake model): Robot R says "Please follow me, this way." with a beckon at 12.1 s and walks toward the chairs, no FN-1 hold; Visitor X stays put; R stops and waits facing X (out of sight 1.5 s, then not following); X's question at 25 s restarts the wait; at 35.1 s R says "Excuse me, I'll be over there if you'd like to come." and the move goes out only then; the report counts no departure. A *scripted follower* could not be shown in SB-04 (with the fake model Visitor X is model-driven, and its own TURN_TO answers cancel the tape's walks), so following is proven by the unit tests, and on the owner's PC by walking after the robot as the participant (checklist §6).
+- *NPC handles (D-116):* NPC prompts carry no anonymous id (`tests/test_npc_handles.py`); `bakeoff/prompts_v5.jsonl` (44 NPC prompts, all with handles; v4's 41 had none). NPC validity before/after needs real models (owner's PC, checklist §8).
+- *NPC FN-1 counts (D-119):* reproduced as two cases in `tests/test_fn1_agree.py` (the runtime let an agent walk away from a partner standing behind it; the report counted 3 departures after one goodbye-and-leave where the runtime counts 1). Both fixed; with either fix undone its test fails (checked).
+
+**Part B (T10-T12).** Godot `test_participant_controls_t10` (walks and stops through the gate, looks, the person in front by its own track id, a typed line heard through the hearing model with no trace of how it was made in the robot's packet, TEXT_TYPED in the journal only, the rate limit and the 200-character cap refused and logged and never said, WAVE from the body's list, every other body, camera and view refused and logged). `tools/godot_check.py` plays SB-12 twice with a participant script (fake model): **P1 declared by directive**: 3 typed lines (the too-soon and too-long lines refused and logged), all answered by Robot R, the directive line in all 12 of its prompts, the refusals of evaluator truth, another avatar's sensor and layer views and the free camera in the operator log, no runtime for the person; **P2 incognito**: entered out of view, 3 lines answered, **no trace of "human", "participant", "tester", the seat or controller ids or `visitor_x` in any of Robot R's prompts**. Robot R's response time to the person's lines is in `summary.participant` (fake model: 100 ms p50, one 5.1 s while it was still turning; real numbers from the owner's PC).
+
+**Part C (D-117, D-118).** The panels on a replay of SB-04 + `director_tour` (Evaluator seat): [screenshot](G4c1_screenshots/panels_replay_evaluator.png). Live lines equal the rebuilt ones (`summary.viewer.lines_live_matches_replay`, checked in `godot_check.py` and on a participant run). **Godot's rendered panels equal `tools/transcript.py` line for line** (13 speech lines, 41 cues for Robot R). No panel line is in any prompt; no agent can open either panel, and no agent module imports the viewer (`tests/test_panel_lines.py`). Godot `test_speech_log_and_cues_panels_d117_d118`: per-seat reading (the participant: its own LOCAL and cues, GLOBAL refused and logged), the render rule as Python's, collapse by button, tab and F7/F8 in agreement, new lines counted while collapsed, the cues tab only while focus is locked and back as left, the state only in the user:// file, tabs clear of the status panel, the Director console and each other at 1280×720 and 1920×1080.
+
+**Not validated in the cloud:** a person at the keyboard (WASD, the mouse, the chat line, the gesture menu: the controller's methods are tested, the key handling only by compilation); real models' responses to a person, P1 vs P2 behavior, response times; NPC validity with handles; frame times on a GPU. These are the [owner checklist](G4c1_OWNER_CHECKLIST.md).
