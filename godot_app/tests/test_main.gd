@@ -87,6 +87,7 @@ const TESTS := [
 	"test_run_ended_when_the_scene_is_torn_down",
 	"test_director_inspect_refuses_an_unknown_avatar",
 	"test_restart_key_is_off_during_a_recorded_run",
+	"test_participant_controls_t10",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -3425,3 +3426,130 @@ func test_restart_key_is_off_during_a_recorded_run() -> String:
 	scenario_main.free()
 	demo_main.free()
 	return result
+
+
+## G4c-1 (T10, D-120): a participant drives its own HUMAN_INPUT body through the dispatcher and the
+## unchanged action gate: it walks (and stops), looks, speaks a typed line that is ordinary speech
+## (heard through the hearing model; TEXT_TYPED in the journal only), gestures from its body's list.
+## The world caps and rate-limits the chat; every other body, camera and view is refused and logged.
+func test_participant_controls_t10() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var av := await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 15.0, 8.5, PI],
+		["visitor_y", "human_walker", 20.0, 15.0, 0.0]])
+	w.avatars["robot_r"].controller = "LLM_AGENT"
+	var path := artifacts_dir.path_join("participant.jsonl")
+	if not w.start_run(9, path, 10):
+		return "could not start a journaled run"
+	DirAccess.make_dir_recursive_absolute(artifacts_dir.path_join("operator"))
+	var log_path := artifacts_dir.path_join("operator/participant_operator.jsonl")
+	if FileAccess.file_exists(log_path):
+		DirAccess.remove_absolute(log_path)
+	w.dispatcher.operator_log_path = log_path
+	w.set_controller("visitor_x", "HUMAN_INPUT")       # only a HUMAN_INPUT body can be taken (D-91)
+	w.dispatcher.set_seat("PARTICIPANT", "visitor_x")
+	var pc := ParticipantController.new()
+	add_child(pc)
+	pc.setup(w, w.dispatcher, "visitor_x")
+	var problem := await _participant_checks(w, av, pc, log_path)
+	w.end_run()
+	pc.queue_free()
+	if problem != "":
+		return problem
+	var text := FileAccess.get_file_as_string(log_path)
+	for want in ["RATE_LIMITED", "TEXT_TOO_LONG", "VIEW_EVALUATOR_TRUTH", "CAMERA_FREE", "NOT_OWN_AVATAR"]:
+		if not text.contains(want):
+			return "the operator log has no %s line" % want
+	var typed := 0
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		var e = JSON.parse_string(line)
+		if e is Dictionary and e["kind"] == "SPEECH_EMITTED":
+			if String(e["payload"]["avatar_id"]) == "visitor_x" and String(e["payload"].get("modality", "")) == "TEXT_TYPED":
+				typed += 1
+			elif e["payload"].has("modality"):
+				return "a line not typed by the participant has a modality: %s" % e
+			if String(e["payload"]["text"]).begins_with("Again") or String(e["payload"]["text"]).begins_with("xxx"):
+				return "a refused line reached the journal"
+	if typed != 1:
+		return "the journal should hold exactly one typed line (TEXT_TYPED), got %d" % typed
+	return ""
+
+
+func _participant_checks(w: RangeWorld, av: Dictionary, pc: ParticipantController, _log_path: String) -> String:
+	for i in 12:
+		await get_tree().physics_frame
+	# Look at the robot (the head turns through LOOK_AT) and say a line to the person in front.
+	var to_r: Vector3 = av["robot_r"].global_position - av["visitor_x"].global_position
+	pc.look(atan2(-to_r.x, -to_r.z))
+	if pc.results.is_empty() or String(pc.results[-1]["request"]["action"]) != "LOOK_AT" or not bool(pc.results[-1]["result"].get("accepted", false)):
+		return "the look did not reach the gate as an accepted LOOK_AT: %s" % [pc.results]
+	var front := pc.person_in_front()
+	if front == "" or front != w.senses.track_id_for("visitor_x", "robot_r"):
+		return "the person in front should be the robot, by the participant's own track id (got '%s')" % front
+	var robot_packets: Array = []
+	var keep := func(_tick: int, packets: Dictionary) -> void:
+		if packets.has("robot_r"):
+			robot_packets.append(packets["robot_r"])
+	w.senses.sampled.connect(keep)
+	var said := pc.say("Hello! Where is the demo?", true)
+	if not bool(said.get("accepted", false)):
+		return "the typed line was refused: %s" % said
+	for i in 12:
+		await get_tree().physics_frame
+	w.senses.sampled.disconnect(keep)
+	var items: Array = []
+	for packet in robot_packets:
+		items += packet["observations"]
+	var heard := false
+	for item in items:
+		if item["kind"] == "AUDIO_SPEECH" and String(item["value"].get("text", "")) == "Hello! Where is the demo?":
+			heard = true
+			var flat := JSON.stringify(item)
+			if flat.contains("TEXT_TYPED") or flat.contains("HUMAN") or flat.contains("modality"):
+				return "the robot's packet tells how the line was made: %s" % item
+	if not heard:
+		return "the robot did not hear the typed line through the hearing model"
+	# The world's chat limits: too soon, then too long. Refused, logged, never said.
+	var spoken_before := w.spoken_since(0).size()
+	if String(pc.say("Again, too soon.", true).get("code", "")) != "RATE_LIMITED":
+		return "a second line within 1.5 s was not refused RATE_LIMITED"
+	for i in 100:
+		await get_tree().physics_frame
+	var long_line := "x".repeat(WorldDispatcher.MAX_CHAT_CHARS + 1)
+	if String(pc.say(long_line).get("code", "")) != "TEXT_TOO_LONG":
+		return "a %d-character line was not refused TEXT_TOO_LONG" % long_line.length()
+	if w.spoken_since(0).size() != spoken_before:
+		return "a refused line was spoken"
+	# A gesture from its body's list; the menu lists exactly those.
+	var g := pc.gesture("WAVE", true)
+	if not bool(g.get("accepted", false)):
+		return "WAVE was refused: %s" % g
+	if pc.gestures() != Array(av["visitor_x"].body["gestures"]):
+		return "the gesture menu does not list exactly the body's gestures"
+	# Walk forward, then stop: the body moves through navigation (the gate's MOVE_TO), then halts.
+	var start: Vector3 = av["visitor_x"].global_position
+	pc.look(PI / 2.0)                          # face -x (west), away from the others
+	for i in 40:
+		pc.move(Vector2(0, 1))
+		await get_tree().physics_frame
+	pc.move(Vector2.ZERO)
+	var moved: float = (av["visitor_x"].global_position - start).length()
+	var stop_at: Vector3 = av["visitor_x"].global_position
+	for i in 30:
+		await get_tree().physics_frame
+	if moved < 0.3:
+		return "the participant's body did not walk (moved %.2f m)" % moved
+	if (av["visitor_x"].global_position - stop_at).length() > 0.4:
+		return "the body did not stop when the keys were released"
+	# Never another body, never another avatar's views or the free camera.
+	var other := w.dispatcher.seat_action(_req("visitor_y", w.clock.tick, "NO_OP", {}, 5501))
+	if String(other.get("code", "")) != "NOT_OWN_AVATAR":
+		return "a participant drove another avatar: %s" % other
+	for cap in ["VIEW_EVALUATOR_TRUTH", "CAMERA_FREE", "CAMERA_ORBIT"]:
+		if pc.open_view(cap, "robot_r")["code"] == "OK":
+			return "the participant was allowed %s" % cap
+	for cap in ["VIEW_SENSOR", "VIEW_LAYERS", "CAMERA_POV", "CAMERA_FOLLOW", "SELECT_AVATAR"]:
+		if pc.open_view(cap, "robot_r")["code"] != "NOT_OWN_AVATAR":
+			return "the participant opened %s of another avatar" % cap
+		if pc.open_view(cap, "visitor_x")["code"] != "OK":
+			return "the participant was refused %s of its own avatar" % cap
+	return ""

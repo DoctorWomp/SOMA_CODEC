@@ -34,6 +34,10 @@ var _next := 0
 var _per := 6                    # world ticks per scenario tick
 ## G4b (D-102): a recipe's interventions, played on the tape as the Director's pre-scheduled work.
 var recipe_id := ""
+## G4c-1 (D-121): {avatar_id: spawn_id} in place of the cast's spawn (a P2 participant enters out of
+## Robot R's view), and the avatar a participant drives (HUMAN_INPUT: the tape never acts for it).
+var spawn_overrides := {}
+var participant_avatar := ""
 
 
 func _init() -> void:
@@ -69,16 +73,21 @@ func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 		else:
 			appearance = {"badge": str(robots + 1), "trim": ROBOT_TRIMS[robots % ROBOT_TRIMS.size()], "bands": robots % 3 + 1}
 			robots += 1
-		var spawned := world.spawn_at(String(avatar_id), body_id, String(scen["cast"][avatar_id]["spawn"]), appearance)
+		var spawn_id := String(spawn_overrides.get(avatar_id, scen["cast"][avatar_id]["spawn"]))
+		var spawned := world.spawn_at(String(avatar_id), body_id, spawn_id, appearance)
 		if spawned == null:
 			return false
 		# The presence dial's baseline (G3e, D-74), resolved by Python from persona and directive.
 		spawned.controller = String(scen["cast"][avatar_id].get("controller", "SCRIPTED"))   # D-91
+		if String(avatar_id) == participant_avatar:
+			spawned.controller = "HUMAN_INPUT"
 		spawned.presence_baseline = float(scen["cast"][avatar_id].get("presence_amplitude", spawned.presence_baseline))
 	for operator_id in scen.get("pa_operators", []):
 		world.comms.pa_operators[String(operator_id)] = true
 	for i in scen["events"].size():
 		var e: Dictionary = scen["events"][i]
+		if participant_avatar != "" and String(e.get("actor", "")) == participant_avatar:
+			continue                     # a person drives that body: the tape does not speak or move for them
 		_events.append({"index": i, "at": int(e["at_tick"]) * _per, "event": e})
 	if recipe_id != "":
 		var recipe := WorldData.load_config("recipes", recipe_id)

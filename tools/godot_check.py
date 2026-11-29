@@ -458,13 +458,18 @@ def _stop_cpu_load(procs: list[multiprocessing.Process]) -> None:
 
 def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, posing: bool = True,
                   model: str = "none", configs=None, viewer: str = "auto", recipe: str | None = None,
-                  mode: str = "STEPPED"):
+                  mode: str = "STEPPED", participant: dict | None = None):
     import asyncio
 
     from range_service.eval.runner import RunOptions, run_scenario
+    extra = {}
+    if participant:
+        # G4c-1: a participant run, its input played from a script (the same controller calls the keys make).
+        extra = {"seat": "PARTICIPANT", "participant_as": participant["as"], "entry": participant["entry"],
+                 "participant_script": PROJECT_DIR / "tests" / "fixtures" / "participant" / participant["script"]}
     return asyncio.run(run_scenario(RunOptions(scenario_id, godot, out_dir=out, jitter_ms=jitter_ms, timeout_s=900,
                                                posing=posing, model=model, configs=configs, viewer=viewer,
-                                               recipe=recipe, mode=mode)))
+                                               recipe=recipe, mode=mode, **extra)))
 
 
 def scenario_jobs() -> int:
@@ -489,7 +494,7 @@ def run_many(godot: str, root: Path, specs: dict[str, dict], jobs: int) -> dict:
         try:
             return _scenario_run(godot, spec["scenario"], root / name, spec.get("jitter", 0), spec.get("posing", True),
                                  spec.get("model", "none"), spec.get("configs"), spec.get("viewer", "auto"),
-                                 spec.get("recipe"), spec.get("mode", "STEPPED"))
+                                 spec.get("recipe"), spec.get("mode", "STEPPED"), spec.get("participant"))
         except RunError as exc:
             return exc
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -809,8 +814,12 @@ def director_checks(results: dict, marking: tuple) -> tuple[list[str], str]:
 
 
 def g4c_specs() -> tuple[dict[str, dict], dict[str, dict]]:
-    """G4c-1 runs: SB-04 with Visitor X asking to be shown the chairs and staying put (FN-8, D-115)."""
+    """G4c-1 runs: SB-04 with Visitor X asking to be shown the chairs and staying put (FN-8, D-115);
+    SB-12 with a scripted participant as Visitor X, P1 declared (T10, T11) and P2 incognito (T12)."""
     first = {"SB04_show_me_stay": {"scenario": "SB04_POLITE_BID", "model": "fake", "recipe": "show_me_stay"}}
+    for name, entry, script in (("SB12_p1", "DECLARED", "sb12_declared.jsonl"), ("SB12_p2", "INCOGNITO", "sb12_incognito.jsonl")):
+        first[name] = {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                       "participant": {"as": "visitor_x", "entry": entry, "script": script}}
     return first, {}
 
 
@@ -843,8 +852,61 @@ def g4c_checks(results: dict) -> tuple[list[str], str]:
         problems.append(f"show_me_stay: the run report counts a departure: {rep}")
     if r.summary["agents"]["robot_r"].get("fallbacks"):
         problems.append(f"show_me_stay: Robot R fallbacks {r.summary['agents']['robot_r']['fallbacks']}")
+    p_problems, p_note = participant_checks(results)
+    problems += p_problems
     return problems, (f"escort (FN-8): invitation at {invite} ms, wait, closing line at {closing} ms, "
-                      f"no FN-1 hold, report departures {rep.get('departures_mid_conversation')}")
+                      f"no FN-1 hold, report departures {rep.get('departures_mid_conversation')}; {p_note}")
+
+
+def participant_checks(results: dict) -> tuple[list[str], str]:
+    """G4c-1 (T10-T12, D-120, D-121): scripted participant runs of SB-12."""
+    from range_service import contracts
+    from range_service.eval.participant import declared_line_seen, prompt_leaks
+    from range_service.eval.runner import DECLARED_LINE, read_journal
+
+    problems: list[str] = []
+    notes = []
+    for name, entry in (("SB12_p1", "DECLARED"), ("SB12_p2", "INCOGNITO")):
+        r = results[name]
+        s = r.summary
+        if r.exit_code != 0 or r.godot_errors or s["sidecar_problems"]:
+            problems.append(f"{name}: exit {r.exit_code}, errors {r.godot_errors[:2]}, sidecar {s['sidecar_problems'][:2]}")
+        manifest = json.loads((r.run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+        problems += [f"{name} run manifest: {p}" for p in contracts.problems("run_manifest", manifest)[:2]]
+        part = manifest.get("participant") or {}
+        if part.get("entry") != entry or part.get("exploratory") is not True or part.get("repeatable") is not False:
+            problems.append(f"{name}: the manifest does not mark a {entry} participant run: {part}")
+        journal = read_journal(r.run_dir / "journal.jsonl")
+        for number, e in enumerate(journal, start=1):
+            for p in contracts.problems("journal_entry", e)[:1]:
+                problems.append(f"{name} journal line {number}: {p}")
+        if (r.run_dir / "sidecar" / "decision_records.jsonl").read_text(encoding="utf-8").count('"agent_id": "visitor_x"'):
+            problems.append(f"{name}: an agent runtime decided for the person's avatar")
+        pt = s.get("participant") or {}
+        answered = (pt.get("robot_r") or {}).get("response_ms", {}).get("n", 0)
+        if not pt.get("typed") or pt.get("typed") != pt.get("lines") or not answered:
+            problems.append(f"{name}: typed lines {pt.get('typed')}/{pt.get('lines')}, Robot R answered {answered}")
+        if name == "SB12_p1":
+            seen, total = declared_line_seen(r.run_dir, DECLARED_LINE)
+            if not total or seen != total:
+                problems.append(f"SB12_p1: the declared line is in {seen} of Robot R's {total} prompts (P1 by directive: all)")
+            log = (r.run_dir / "operator.jsonl").read_text(encoding="utf-8")
+            for want in ("RATE_LIMITED", "TEXT_TOO_LONG", "VIEW_EVALUATOR_TRUTH", "NOT_OWN_AVATAR", "CAMERA_FREE"):
+                if want not in log:
+                    problems.append(f"SB12_p1: no {want} refusal in the operator log")
+            if pt.get("lines") != 3:
+                problems.append(f"SB12_p1: expected 3 lines said (one too soon, one too long refused), got {pt.get('lines')}")
+            notes.append(f"P1 declared: {pt.get('lines')} typed lines answered {answered}, refusals logged, "
+                         f"directive line in {seen}/{total} prompts")
+        else:
+            leaks = prompt_leaks(r.run_dir, "visitor_x")
+            if leaks:
+                problems.append(f"SB12_p2: operator metadata in Robot R's prompts (T12): {leaks[:2]}")
+            if part.get("spawn") != "spawn_walk_behind":
+                problems.append(f"SB12_p2: the person did not enter out of Robot R's view: {part.get('spawn')}")
+            notes.append(f"P2 incognito: no trace in {declared_line_seen(r.run_dir, DECLARED_LINE)[1]} prompts, "
+                         f"{answered} lines answered")
+    return problems, "; ".join(notes)
 
 
 def npc_model_checks(results: dict, root: Path, marking: tuple) -> tuple[list[str], str]:

@@ -30,6 +30,9 @@ func is_open() -> bool:
 	return _file != null
 
 
+const FLUSHED_KINDS := ["SPEECH_EMITTED", "INTERVENTION", "RUN_STARTED", "RUN_ENDED"]
+
+
 func write(kind: String, tick: int, actor_id, payload: Dictionary) -> void:
 	if _file == null:
 		return
@@ -46,6 +49,10 @@ func write(kind: String, tick: int, actor_id, payload: Dictionary) -> void:
 	_file.store_line(line)
 	_hash.update((line + "\n").to_utf8_buffer())
 	seq += 1
+	if FLUSHED_KINDS.has(kind):
+		# G4c-1 (D-117): the speech log's GLOBAL tab is built live from these lines by the sidecar,
+		# so they reach the file at once. The bytes written are the same either way.
+		_file.flush()
 
 
 ## Close the file and return the SHA-256 of everything written, as hex.

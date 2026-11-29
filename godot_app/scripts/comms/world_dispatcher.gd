@@ -24,6 +24,13 @@ const PRINCIPALS := ["SPECTATOR", "DIRECTOR", "PARTICIPANT", "EVALUATOR", "AGENT
 const CONTROLLERS := ["SCRIPTED", "LLM_AGENT", "HUMAN_INPUT", "REPLAY_TAPE"]
 const AGENT_CONTROLLERS := ["SCRIPTED", "LLM_AGENT"]
 const MAX_LOG_IN_MEMORY := 2000
+## G4c-1 (D-120): a participant's typed chat, enforced here (not by the UI): at most this many
+## characters a line, one line per CHAT_MIN_GAP_MS and CHAT_BURST lines per CHAT_WINDOW_MS. A refused
+## line goes to the operator log only: it was never said, so it is not in the journal.
+const MAX_CHAT_CHARS := 200
+const CHAT_MIN_GAP_MS := 1500
+const CHAT_BURST := 5
+const CHAT_WINDOW_MS := 15000
 
 var world: RangeWorld
 var table: Dictionary = {}
@@ -31,6 +38,7 @@ var seat := "SPECTATOR"
 var own_avatar := ""             # a participant seat's body (HUMAN_INPUT), else ""
 var operator_log_path := ""
 var operator_log: Array = []     # the newest entries (tests, the status panel)
+var _chat_ms: Array = []         # when the participant's accepted lines were sent (rate limit)
 
 
 func _init() -> void:
@@ -111,7 +119,31 @@ func seat_action(request: Dictionary) -> Dictionary:
 		d = {"code": "NOT_OWN_AVATAR", "logged": true, "gate": ""}
 		_log({"event": "REQUEST", "seat": seat, "capability": "ACT_IN_WORLD", "target": agent_id, "code": d["code"]})
 		return d
-	return world.actions.submit(request, [agent_id])
+	if String(request.get("action", "")) == "SPEAK":
+		var limit := _chat_limit(request)
+		if limit != "":
+			_log({"event": "REQUEST", "seat": seat, "capability": "ACT_IN_WORLD", "target": agent_id, "code": limit,
+				"action": "SPEAK"})
+			return {"code": limit, "logged": true, "gate": ""}
+	var result := world.actions.submit(request, [agent_id])
+	if String(request.get("action", "")) == "SPEAK" and bool(result.get("accepted", false)):
+		_chat_ms.append(SimClock.ms_at(world.clock.tick))
+	return result
+
+
+## D-120: the chat's length cap and rate limit ("" = within them).
+func _chat_limit(request: Dictionary) -> String:
+	var args = request.get("args")
+	var text := String(args.get("text", "")) if args is Dictionary else ""
+	if text.length() > MAX_CHAT_CHARS:
+		return "TEXT_TOO_LONG"
+	var now := SimClock.ms_at(world.clock.tick)
+	_chat_ms = _chat_ms.filter(func(t: int) -> bool: return now - t < CHAT_WINDOW_MS)
+	if not _chat_ms.is_empty() and now - int(_chat_ms[-1]) < CHAT_MIN_GAP_MS:
+		return "RATE_LIMITED"
+	if _chat_ms.size() >= CHAT_BURST:
+		return "RATE_LIMITED"
+	return ""
 
 
 ## A seat request for `capability` on `target` (an avatar id or ""): cameras, views, pause, and

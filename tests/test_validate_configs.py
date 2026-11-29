@@ -41,7 +41,8 @@ def test_example_configs_are_valid():
         "legged_humanoid", "wheeled_humanoid", "quadruped", "quadruped_arm", "human_walker"}
     assert set(config_set.items["scenarios"]) == {"SB04_POLITE_BID", "SB05_RAMP_VS_STAIRS", "SB06_LONG_WAIT",
                                                   "SB07_EMPTY_HALL", "SB08_PERIPHERAL_SPEAKER", "SB09_SOAK",
-                                                  "SB10_GLANCE_WHILE_WALKING", "SB11_SIGN_AT_DESK"}
+                                                  "SB10_GLANCE_WHILE_WALKING", "SB11_SIGN_AT_DESK",
+                                                  "SB12_HUMAN_VISITOR"}
     assert "H0" in config_set.items["presets"]
 
 
@@ -91,6 +92,7 @@ def test_genuinely_missing_file_is_reported(config_copy):
         "configs/scenarios/SB09_SOAK.yaml: cast.visitor_x.persona 'visitor_x' not found in configs/personas/",
         "configs/scenarios/SB10_GLANCE_WHILE_WALKING.yaml: cast.visitor_s.persona 'visitor_x' not found in configs/personas/",
         "configs/scenarios/SB11_SIGN_AT_DESK.yaml: cast.visitor_x.persona 'visitor_x' not found in configs/personas/",
+        "configs/scenarios/SB12_HUMAN_VISITOR.yaml: cast.visitor_x.persona 'visitor_x' not found in configs/personas/",
     ]
 
 
@@ -122,7 +124,7 @@ def test_spawn_outside_map_is_reported(config_copy):
 def test_command_line_exit_codes(config_copy):
     ok = subprocess.run([sys.executable, str(TOOL)], capture_output=True, text=True, cwd=REPO)
     assert ok.returncode == 0, ok.stdout + ok.stderr
-    assert "All 51 config file(s) are valid." in ok.stdout
+    assert "All 52 config file(s) are valid." in ok.stdout
     _edit(config_copy / "personas" / "visitor_y.yaml", "patience: 85", "patience: 120")
     bad = subprocess.run([sys.executable, str(TOOL), str(config_copy)], capture_output=True, text=True, cwd=REPO)
     assert bad.returncode == 1

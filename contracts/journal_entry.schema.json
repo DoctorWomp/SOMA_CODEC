@@ -565,6 +565,13 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 60000
+        },
+        "modality": {
+          "description": "G4c-1 (D-120): present only for a participant's typed line (TEXT_TYPED); an agent's or the tape's speech has none. Journal only: listeners never receive it.",
+          "enum": [
+            "TEXT_TYPED",
+            "ASR_TRANSCRIPT"
+          ]
         }
       }
     },

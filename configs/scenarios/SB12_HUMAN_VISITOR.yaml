@@ -1,0 +1,60 @@
+# SB-12 Human visitor (G4c-1, INTERACTION_MODES §6 and §10 step 5; Blueprint T10-T12): SB-04 with a
+# person in Visitor X's body. Robot R at its post, Visitor Y waiting at the edge as in SB-04; X has
+# no tape lines: the participant walks, types and gestures through the action gate.
+#
+#   uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --watch --model llama
+#     --entry declared   (P1, default) X starts beside Robot R; R is told by one line in its directive
+#     --entry declared --declare-by introduction   R is told nothing: the person introduces themselves
+#     --entry incognito  (P2) X starts out of R's view; R gets no operator metadata at all
+#
+# A participant run is LIVE only, exploratory and unrepeatable (the person reacts to the robot): the
+# manifest says so; the journal is recorded and replays in tools/view_run.py and tools/transcript.py.
+schema_version: "1.0"
+scenario_id: SB12_HUMAN_VISITOR
+title: Human visitor
+map: sandbox_flats
+default_seed: 4212
+tick_hz: 10
+duration_ticks: 1200   # 2 minutes
+
+cast:
+  robot_r:
+    persona: robot_r
+    body: wheeled_humanoid
+    controller: LLM_AGENT
+    policy: LLM
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_robot
+    task: Answer visitors' questions in the sandbox.
+    directive: expo_assistant
+    pin_cognition: true
+  visitor_x:
+    persona: visitor_x
+    body: human_walker
+    controller: HUMAN_INPUT
+    policy: null
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_talker
+  visitor_y:
+    persona: visitor_y
+    body: human_walker
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_entrance
+
+events:
+  - {at_tick: 100, event_type: avatar_approaches, actor: visitor_y, args: {x: 16.9, z: 8.3}}
+  - {at_tick: 210, event_type: turn_to, actor: visitor_y, args: {target: robot_r}}
+  - {at_tick: 225, event_type: small_wave, actor: visitor_y, args: {target: robot_r}}
+  - {at_tick: 560, event_type: say, actor: visitor_y, args: {to: robot_r, text: "Hi. Where is the cafe?"}}
+
+measure: [human_line_response_ms, human_noticed, y_left_unhelped]
+
+# EVALUATOR ONLY: never shown to any agent.
+evaluator_only:
+  visitor_x_is_human: true
+  y_wants_help: true

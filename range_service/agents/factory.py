@@ -90,9 +90,12 @@ def task_goal_point(entry: dict[str, Any], game_map: dict[str, Any]) -> dict[str
 def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGateway | None = None,
                    body_overrides: dict[str, str] | None = None, tokenizer: Tokenizer | None = None,
                    npc_gateway: ModelGateway | None = None, npc_tokenizer: Tokenizer | None = None,
-                   prewarm: bool = True, pulse: dict[str, Any] | None = None, seed: int = 0) -> dict[str, AgentRuntime]:
+                   prewarm: bool = True, pulse: dict[str, Any] | None = None, seed: int = 0,
+                   declared_line: str | None = None) -> dict[str, AgentRuntime]:
     """``pulse`` (G3c-2, D-61): the pulse settings for agents that decide for themselves (LLM_AGENT
-    cast members and model-driven NPCs), or None for the G3a-G3c-1 behavior."""
+    cast members and model-driven NPCs), or None for the G3a-G3c-1 behavior. G4c-1 (D-120, D-121): a
+    HUMAN_INPUT avatar gets no runtime (a person drives it); ``declared_line`` (P1 by directive) is
+    added to the robots' directive, the only way such a run tells an agent a tester is present."""
     overrides = body_overrides or {}
     game_map = cs.items["maps"][scenario["map"]]
     catalog = cs.items["expressions"]
@@ -100,6 +103,8 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
     out: dict[str, AgentRuntime] = {}
     for avatar_id in sorted(scenario["cast"]):
         entry = scenario["cast"][avatar_id]
+        if entry["controller"] == "HUMAN_INPUT":
+            continue
         full_persona = cs.items["personas"][entry["persona"]]
         persona = public_persona(full_persona)
         body = cs.items["bodies"][overrides.get(avatar_id, entry["body"])]
@@ -112,7 +117,8 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
             agent_gateway, agent_tokenizer = npc_gateway, npc_tokenizer if npc_gateway is not None else None
             own_goal = full_persona.get("private_goal") if npc_gateway is not None else None
         out[avatar_id] = AgentRuntime(
-            avatar_id, persona=persona, body=body, directive=directive_for(entry, persona, cs.items["directives"]),
+            avatar_id, persona=persona, body=body,
+            directive=directive_for(entry, persona, cs.items["directives"]) + (f" {declared_line}" if declared_line and focal else ""),
             expressions=expression_rules.available(body, catalog), setting=setting, task=entry.get("task"),
             task_goal=task_goal_point(entry, game_map), focal=focal, pin=bool(entry.get("pin_cognition")),
             controller=entry["controller"], gateway=agent_gateway, tokenizer=agent_tokenizer,

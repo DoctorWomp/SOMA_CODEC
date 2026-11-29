@@ -194,6 +194,79 @@
           }
         }
       }
+    },
+    "participant": {
+      "description": "G4c-1 (D-120, D-121): a person drove one avatar through the Participant seat. Such a run is LIVE, exploratory and unrepeatable (the person reacts to the agents). Evaluator-facing: never sent to an agent.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seat",
+        "avatar_id",
+        "entry",
+        "declared_by",
+        "spawn",
+        "live",
+        "repeatable",
+        "exploratory",
+        "scripted"
+      ],
+      "properties": {
+        "seat": {
+          "const": "PARTICIPANT"
+        },
+        "avatar_id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "entry": {
+          "enum": [
+            "DECLARED",
+            "INCOGNITO"
+          ],
+          "description": "P1 Declared (T11) or P2 Incognito (T12), INTERACTION_MODES §6.3."
+        },
+        "declared_by": {
+          "oneOf": [
+            {
+              "enum": [
+                "DIRECTIVE_LINE",
+                "INTRODUCTION"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "P1 only: how Robot R learns a tester is present (a line in its directive, or the person introduces themselves in the world). Null for P2."
+        },
+        "directive_line": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The exact line added to the robots' directive (DIRECTIVE_LINE only)."
+        },
+        "spawn": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "live": {
+          "const": true
+        },
+        "repeatable": {
+          "const": false
+        },
+        "exploratory": {
+          "const": true
+        },
+        "scripted": {
+          "type": "boolean",
+          "description": "A participant script played the person's input (tests), not a person at the keyboard."
+        }
+      }
     }
   },
   "allOf": [

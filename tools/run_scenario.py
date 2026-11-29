@@ -18,6 +18,8 @@
     uv run python tools/view_run.py runs/<run>                         # replay a finished run in the viewer
     uv run python tools/run_scenario.py SB04_POLITE_BID --mode live --model fake-gpu --npc-load 3 --gpu-guard on
         # G3f: Robot R (F3) and NPCs (N3) on a simulated shared GPU, with a condition (D-75 to D-78)
+    uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --watch --model llama
+        # G4c-1: you are Visitor X (WASD, mouse, Enter to chat, G gestures); --entry declared|incognito
 
 Modes: STEPPED (default) holds the world at each sample until every agent has answered, so a
 run is exactly repeatable; LIVE never waits (use it to watch responsiveness). No model is ever
@@ -50,7 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tools/run_scenario.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("scenario", help="scenario id, e.g. SB04_POLITE_BID")
-    parser.add_argument("--mode", default="stepped", choices=["stepped", "live"])
+    parser.add_argument("--mode", default=None, choices=["stepped", "live"],
+                        help="default: stepped; live for a participant (a person cannot be stepped)")
     parser.add_argument("--model", default="none")
     parser.add_argument("--npc-model", default="auto",
                         help="what drives C1/C2 NPCs: auto (follow --model), none, fake, replay:FILE, llama:MODEL")
@@ -64,8 +67,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--viewer", default="auto", choices=["auto", "off", "closed", "open"],
                         help="G4a: the live layer-viewer feed and panel (auto: closed when watched, off headless; "
                              "every run's feed is rebuilt at its end for tools/view_run.py)")
-    parser.add_argument("--seat", default="spectator", choices=["spectator", "director", "evaluator"],
-                        help="G4a: the client's seat (only evaluator sees EVALUATOR TRUTH, D-90)")
+    parser.add_argument("--seat", default="spectator", choices=["spectator", "director", "evaluator", "participant"],
+                        help="G4a: the client's seat (only evaluator sees EVALUATOR TRUTH, D-90); G4c-1: participant")
+    parser.add_argument("--as", dest="participant_as", default=None,
+                        help="G4c-1: with --seat participant, the avatar you drive (e.g. visitor_x)")
+    parser.add_argument("--entry", default="declared", choices=["declared", "incognito"],
+                        help="G4c-1: P1 declared (Robot R is told a tester is present) or P2 incognito (it is told nothing)")
+    parser.add_argument("--declare-by", default="directive", choices=["directive", "introduction"],
+                        help="G4c-1, P1: a line in Robot R's directive, or you introduce yourself in the world")
+    parser.add_argument("--participant-script", type=Path, default=None,
+                        help="tests: play a participant's input from a file (JSON lines: at_s, op, ...)")
     parser.add_argument("--observer", default=None, help="G4a: the avatar the views open on (default: Robot R)")
     parser.add_argument("--recipe", default=None, help="G4b: schedule a recipe's interventions (configs/recipes/ID.yaml)")
     parser.add_argument("--frame-stats", action="store_true",
@@ -104,13 +115,17 @@ def main(argv: list[str] | None = None) -> int:
     for spec in args.body:
         avatar_id, _, body_id = spec.partition("=")
         overrides[avatar_id] = body_id
-    opts = RunOptions(args.scenario, godot, mode=args.mode.upper(), model=args.model, seed=args.seed,
+    mode = (args.mode or ("live" if args.seat == "participant" else "stepped")).upper()
+    opts = RunOptions(args.scenario, godot, mode=mode, model=args.model, seed=args.seed,
                       body_overrides=overrides, out_dir=args.out, headless=not args.watch, jitter_ms=args.jitter_ms,
                       godot_args=args.godot_arg, posing=not args.no_pose, npc_model=args.npc_model,
                       prewarm=False if args.no_prewarm else None, pulse="off" if args.no_pulse else args.pulse,
                       resolution=args.resolution, render_preset=args.render_preset,
                       frame_stats=True if args.frame_stats else None, presence=args.presence,
                       viewer=args.viewer, seat=args.seat.upper(), observer=args.observer, recipe=args.recipe,
+                      participant_as=args.participant_as, entry=args.entry.upper(),
+                      declare_by={"directive": "DIRECTIVE_LINE", "introduction": "INTRODUCTION"}[args.declare_by],
+                      participant_script=args.participant_script,
                       conditions=Conditions(args.focal_layout, args.focal_answer,
                                             None if args.gpu_guard is None else args.gpu_guard == "on", args.npc_cap,
                                             args.guard_hold, False if args.no_salvage else None),
@@ -173,6 +188,13 @@ def main(argv: list[str] | None = None) -> int:
               f"(n={lat['n']}, unanswered {lat['unanswered']}); {r['model_calls']} model calls, {r['timeouts']} timeouts, "
               f"fallbacks {r['fallbacks'] or 0}; {r['glances_accepted']} glances; FN-1 departures mid-conversation "
               f"{r['fn1']['departures_mid_conversation']} ({r['fn1']['without_goodbye']} without a goodbye first)")
+    pt = s.get("participant")
+    if pt:
+        r = pt.get("robot_r", {})
+        rm = r.get("response_ms", {})
+        print(f"  participant {pt['avatar_id']}: {pt['lines']} lines ({pt['typed']} typed); Robot R answered "
+              f"{rm.get('n')} (p50 {rm.get('p50')} / p95 {rm.get('p95')} / max {rm.get('max')} ms), "
+              f"{r.get('unanswered')} unanswered within {10} s")
     iv = s.get("interventions") or {}
     if iv.get("applied") or iv.get("refused"):
         print(f"  interventions: {iv['applied']} applied, {iv['refused']} refused, {iv['scheduled']} scheduled "

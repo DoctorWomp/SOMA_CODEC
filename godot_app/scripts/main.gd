@@ -20,6 +20,10 @@ extends Node3D
 ## Replay: -- --replay=RUN/viewer opens the layer viewer on a finished run without a world
 ## (tools/view_run.py); --viewer-self-test scrubs to every decision of the observer, prints a summary
 ## line and quits (tools/godot_check.py).
+##
+## G4c-1 (D-120, D-121): -- --seat=participant --as=AVATAR drives that avatar (HUMAN_INPUT) through
+## the action gate; --spawn=AVATAR:SPAWN starts an avatar at another spawn point (a P2 entrance);
+## --participant-script=PATH plays a participant's moves and lines (tests only).
 
 const MAP_ID := "sandbox_flats"
 
@@ -69,6 +73,10 @@ var viewer_store: ViewerStore
 var layer_viewer: LayerViewer
 var evaluator_panel: EvaluatorPanel
 var director_panel: DirectorPanel       # G4b: the Director console (Director seat only, F6)
+var participant_as := ""                # G4c-1: the avatar a participant drives (HUMAN_INPUT)
+var participant_script := ""
+var spawn_overrides := {}
+var participant: ParticipantController
 var viewer_open_s := 0.0
 
 
@@ -163,6 +171,15 @@ func _read_args() -> void:
 			screenshot_path = arg.trim_prefix("--screenshot=")
 		elif arg.begins_with("--recipe="):
 			recipe_id = arg.trim_prefix("--recipe=")
+		elif arg.begins_with("--as="):
+			participant_as = arg.trim_prefix("--as=")
+		elif arg.begins_with("--participant-script="):
+			participant_script = arg.trim_prefix("--participant-script=")
+		elif arg.begins_with("--spawn="):
+			for pair in arg.trim_prefix("--spawn=").split(",", false):
+				var parts := pair.split(":")
+				if parts.size() == 2:
+					spawn_overrides[parts[0]] = parts[1]
 		elif arg.begins_with("--decision="):
 			screenshot_decision = int(arg.trim_prefix("--decision="))
 
@@ -191,6 +208,9 @@ func _run_scenario() -> void:
 	scenario_player = ScenarioPlayer.new()
 	scenario_player.run_seed = run_seed if _seed_given else int(scen["default_seed"])
 	scenario_player.recipe_id = recipe_id
+	scenario_player.spawn_overrides = spawn_overrides
+	if seat_name == "PARTICIPANT":
+		scenario_player.participant_avatar = participant_as
 	scenario_player.journal_path = journal_path
 	if journal_path == "auto":
 		scenario_player.journal_path = Journal.new_default_path("%s_%s" % [scenario_id, Time.get_datetime_string_from_system().replace(":", "-")])
@@ -204,11 +224,12 @@ func _run_scenario() -> void:
 	add_child(camera_rig)
 	camera_rig.set_targets(world.avatar_list())
 	camera_rig.look_from(Vector3(15, 24, 33), Vector3(15, 0, 9))
-	if viewer_observer != "":
+	if viewer_observer != "" and seat_name != "PARTICIPANT":
 		camera_rig.select_avatar(viewer_observer)
 	hud = Hud.new()
 	hud.setup(world, camera_rig, null)
 	add_child(hud)
+	_setup_participant()
 	sense_view = SenseView.new()
 	sense_view.setup(world, camera_rig)
 	add_child(sense_view)
@@ -275,10 +296,34 @@ func _start_link_if_asked() -> void:
 func _take_seat() -> void:
 	dispatcher = world.dispatcher
 	dispatcher.operator_log_path = operator_log_path
+	if seat_name == "PARTICIPANT":
+		# G4c-1 (D-120): a participant takes a body; only a HUMAN_INPUT one (D-91).
+		if participant_as == "" or not world.set_controller(participant_as, "HUMAN_INPUT"):
+			push_warning("main: a participant needs --as=AVATAR (one of the cast); taking the SPECTATOR seat")
+			seat_name = "SPECTATOR"
+		else:
+			dispatcher.set_seat("PARTICIPANT", participant_as)
+			seat_name = dispatcher.seat
+			return
 	if not dispatcher.set_seat(seat_name if seat_name != "PARTICIPANT" else "SPECTATOR"):
 		push_warning("main: unknown seat '%s'; taking the SPECTATOR seat" % seat_name)
 		dispatcher.set_seat("SPECTATOR")
 	seat_name = dispatcher.seat
+
+
+## G4c-1 (D-120): the participant's controls, its own avatar's third-person camera (C: first person).
+func _setup_participant() -> void:
+	if seat_name != "PARTICIPANT":
+		return
+	participant = ParticipantController.new()
+	add_child(participant)
+	participant.setup(world, dispatcher, participant_as)
+	camera_rig.select_avatar(participant_as)
+	camera_rig.set_mode(CameraRig.Mode.FOLLOW)
+	if participant_script != "":
+		participant.load_script(participant_script)
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _setup_viewer(dir: String, live: bool, first_observer: String) -> void:

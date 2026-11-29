@@ -288,3 +288,26 @@ def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) 
                     "without_goodbye": departures - with_goodbye, "escort_moves": escort_moves},
         }
     return out
+
+
+def participant_report(journal: list[dict[str, Any]], human: str, robots: tuple[str, ...] = ("robot_r",)) -> dict[str, Any]:
+    """G4c-1 (D-120): Robot R's response to a person's lines, from the journal: each line the
+    participant typed (SPEECH_EMITTED by their avatar) to Robot R's first SPEAK addressed to them.
+    A line with no such answer within UNANSWERED_AFTER_MS counts as unanswered."""
+    speech = sorted((e for e in journal if e["kind"] == "SPEECH_EMITTED"), key=lambda e: e["sim_time_ms"])
+    lines = [e for e in speech if e["payload"]["avatar_id"] == human]
+    out: dict[str, Any] = {"avatar_id": human, "lines": len(lines),
+                           "typed": sum(1 for e in lines if e["payload"].get("modality") == "TEXT_TYPED")}
+    for robot in robots:
+        lat, unanswered = [], 0
+        for line in lines:
+            t0 = line["sim_time_ms"]
+            reply = next((e["sim_time_ms"] for e in speech if e["payload"]["avatar_id"] == robot
+                          and e["payload"].get("addressee_id") == human and e["sim_time_ms"] > t0), None)
+            if reply is None or reply - t0 > UNANSWERED_AFTER_MS:
+                unanswered += 1
+            else:
+                lat.append(reply - t0)
+        out[robot] = {"response_ms": {"p50": _pct(lat, 0.5), "p95": _pct(lat, 0.95), "max": max(lat) if lat else None,
+                                      "n": len(lat)}, "unanswered": unanswered}
+    return out

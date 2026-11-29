@@ -277,8 +277,13 @@ func emit_speech(speaker: Avatar, text: String, addressee_id, level_db: float) -
 	var duration_ms := maxi(1000, text.length() * 70)
 	_spoken.append({"event_id": event_id, "speaker_id": speaker.avatar_id, "text": text,
 		"addressee_id": addressee_id, "level_db": level_db, "tick": clock.tick})
-	journal_write("SPEECH_EMITTED", speaker.avatar_id, {"avatar_id": speaker.avatar_id, "event_id": event_id,
-		"channel": "LOCAL", "text": text, "addressee_id": addressee_id, "level_db": level_db, "duration_ms": duration_ms})
+	var payload := {"avatar_id": speaker.avatar_id, "event_id": event_id,
+		"channel": "LOCAL", "text": text, "addressee_id": addressee_id, "level_db": level_db, "duration_ms": duration_ms}
+	if speaker.controller == "HUMAN_INPUT":
+		# G4c-1 (INTERACTION_MODES §6.2, D-120): an honest label for typed text, in the journal only:
+		# listeners hear speech, never how it was produced (no operator metadata reaches an agent, T12).
+		payload["modality"] = "TEXT_TYPED"
+	journal_write("SPEECH_EMITTED", speaker.avatar_id, payload)
 	return event_id
 
 
