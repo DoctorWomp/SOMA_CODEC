@@ -77,6 +77,10 @@ var participant_as := ""                # G4c-1: the avatar a participant drives
 var participant_script := ""
 var spawn_overrides := {}
 var participant: ParticipantController
+var lines_store: LinesStore             # G4c-1 (D-117, D-118): the speech log and inner cues lines
+var panel_dock: PanelDock
+var panels_initial := ""                # --panels=open|collapsed (tests); else the viewer preference
+var panels_dump := ""                   # replay: write the panels' rendered text to PATH and quit (tests)
 var viewer_open_s := 0.0
 
 
@@ -171,6 +175,10 @@ func _read_args() -> void:
 			screenshot_path = arg.trim_prefix("--screenshot=")
 		elif arg.begins_with("--recipe="):
 			recipe_id = arg.trim_prefix("--recipe=")
+		elif arg.begins_with("--panels-dump="):
+			panels_dump = arg.trim_prefix("--panels-dump=")
+		elif arg.begins_with("--panels="):
+			panels_initial = arg.trim_prefix("--panels=")
 		elif arg.begins_with("--as="):
 			participant_as = arg.trim_prefix("--as=")
 		elif arg.begins_with("--participant-script="):
@@ -355,6 +363,21 @@ func _setup_viewer(dir: String, live: bool, first_observer: String) -> void:
 		layer_viewer.decision_selected.connect(func(id: String) -> void: evaluator_panel.show_for(layer_viewer.observer, id))
 	if viewer_mode == "open" or replay_dir != "":
 		toggle_viewer()
+	_setup_panels(dir, live)
+
+
+## G4c-1 (D-117, D-118): the speech log (F7) and the inner cues panel (F8), from the run's lines.
+func _setup_panels(dir: String, live: bool) -> void:
+	lines_store = LinesStore.new()
+	add_child(lines_store)
+	lines_store.open(dir, dispatcher, live)
+	var layer := CanvasLayer.new()
+	layer.name = "PanelLayer"
+	layer.layer = 7
+	add_child(layer)
+	panel_dock = PanelDock.new()
+	layer.add_child(panel_dock)
+	panel_dock.setup(lines_store, dispatcher, camera_rig, layer_viewer, participant, replay_dir != "", panels_initial)
 
 
 ## G4b: the Director console, created only for the Director seat (F6 shows it).
@@ -366,11 +389,7 @@ func _setup_director_panel() -> void:
 	layer.name = "DirectorLayer"
 	layer.layer = 6
 	add_child(layer)
-	director_panel.anchor_top = 0.55
-	director_panel.anchor_right = 0.41
-	director_panel.anchor_bottom = 1.0
-	director_panel.offset_left = 8
-	director_panel.offset_bottom = -8
+	DirectorPanel.place(director_panel)
 	layer.add_child(director_panel)
 
 
@@ -438,12 +457,20 @@ func _run_replay() -> void:
 	back.anchor_bottom = 1.0
 	bg.add_child(back)
 	var help := Label.new()
-	help.text = "SOMA RANGE · layer viewer · REPLAY · seat %s\n[ ] observer · F3 viewer · F4 EVALUATOR TRUTH (Evaluator seat)\n, . step 1 s (Shift 10 s) · N / P decision · - = zoom" % seat_name
+	help.text = "SOMA RANGE · layer viewer · REPLAY · seat %s\n[ ] observer · F3 viewer · F4 EVALUATOR TRUTH (Evaluator seat)\n, . step 1 s (Shift 10 s) · N / P decision · - = zoom · F7 speech log · F8 inner cues (click a line to seek)" % seat_name
 	help.position = Vector2(12, 12)
 	help.add_theme_color_override("font_color", Color("#e6eef2"))
 	bg.add_child(help)
 	_setup_viewer(replay_dir, false, viewer_observer)
-	if viewer_self_test:
+	if panels_dump != "":
+		# G4c-1 (D-117, D-118): the panels' text exactly as rendered, for the comparison with transcript.py.
+		var observer := layer_viewer.observer
+		var out := {"observer": observer, "global": TextPanel.rendered(lines_store.global_lines, lines_store.handles),
+			"local": TextPanel.rendered(lines_store.local_lines.get(observer, []), lines_store.handles),
+			"cues": TextPanel.rendered(lines_store.cue_lines.get(observer, []), lines_store.handles)}
+		_write_json(panels_dump, out)
+		get_tree().quit(0)
+	elif viewer_self_test:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var code := self_test()

@@ -203,7 +203,9 @@ def cues(run: Path, avatar: str) -> list[str]:
 
         obs, _ = feed.build_run(run, None, write=False)
         _, rows = panel_lines.build_run(run, obs, write=False)
-    return [r["text"] for r in panel_lines.in_order(rows) if r["panel"] == "CUES" and r["observer"] == avatar]
+    handles = panel_lines.handles_of(rows)
+    return [panel_lines.render(r, handles) for r in panel_lines.in_order(rows)
+            if r["panel"] == "CUES" and r["observer"] == avatar]
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -36,6 +36,15 @@ static func create(target_world: RangeWorld, camera_rig: CameraRig) -> DirectorP
 	return p
 
 
+## Where the console sits (bottom left), also used by the panel layout test (G4c-1).
+static func place(p: Control) -> void:
+	p.anchor_top = 0.55
+	p.anchor_right = 0.41
+	p.anchor_bottom = 1.0
+	p.offset_left = 8
+	p.offset_bottom = -8
+
+
 func _init() -> void:
 	name = "DirectorPanel"
 	process_mode = Node.PROCESS_MODE_ALWAYS

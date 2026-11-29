@@ -142,6 +142,7 @@ class RunOptions:
     entry: str = "DECLARED"            # G4c-1 (D-121): DECLARED (P1) or INCOGNITO (P2)
     declare_by: str = "DIRECTIVE_LINE" # P1: DIRECTIVE_LINE or INTRODUCTION
     participant_script: Path | None = None   # tests: a participant's input played from a file
+    panels: str | None = None          # G4c-1 (D-117, D-118): open or collapsed at start (else the viewer preference)
 
 
 @dataclass
@@ -288,6 +289,8 @@ def godot_command(opts: RunOptions, scenario: dict[str, Any], run_dir: Path, por
     if viewer != "off":
         cmd += [f"--viewer-dir={(run_dir / 'viewer').as_posix()}", f"--viewer={viewer}",
                 f"--observer={opts.observer or default_observer(scenario)}"]
+        if opts.panels:
+            cmd.append(f"--panels={opts.panels}")
     return cmd
 
 

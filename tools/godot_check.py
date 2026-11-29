@@ -817,6 +817,8 @@ def g4c_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     """G4c-1 runs: SB-04 with Visitor X asking to be shown the chairs and staying put (FN-8, D-115);
     SB-12 with a scripted participant as Visitor X, P1 declared (T10, T11) and P2 incognito (T12)."""
     first = {"SB04_show_me_stay": {"scenario": "SB04_POLITE_BID", "model": "fake", "recipe": "show_me_stay"}}
+    # D-117, D-118: the panels' lines written live (viewer closed), with every kind of Director line.
+    first["SB04_lines"] = {"scenario": "SB04_POLITE_BID", "model": "fake", "recipe": "director_tour", "viewer": "closed"}
     for name, entry, script in (("SB12_p1", "DECLARED", "sb12_declared.jsonl"), ("SB12_p2", "INCOGNITO", "sb12_incognito.jsonl")):
         first[name] = {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
                        "participant": {"as": "visitor_x", "entry": entry, "script": script}}
@@ -854,8 +856,48 @@ def g4c_checks(results: dict) -> tuple[list[str], str]:
         problems.append(f"show_me_stay: Robot R fallbacks {r.summary['agents']['robot_r']['fallbacks']}")
     p_problems, p_note = participant_checks(results)
     problems += p_problems
+    l_problems, l_note = panel_checks(results)
+    problems += l_problems
+    p_note += "; " + l_note
     return problems, (f"escort (FN-8): invitation at {invite} ms, wait, closing line at {closing} ms, "
                       f"no FN-1 hold, report departures {rep.get('departures_mid_conversation')}; {p_note}")
+
+
+def panel_checks(results: dict) -> tuple[list[str], str]:
+    """G4c-1 (D-117, D-118): live lines equal the rebuilt ones; Godot's panels render the same text
+    as tools/transcript.py; no panel line is in any prompt (display only)."""
+    sys.path.insert(0, str(REPO / "tools"))
+    import transcript   # noqa: PLC0415
+
+    from range_service.viewer import lines   # noqa: PLC0415
+
+    problems: list[str] = []
+    r = results["SB04_lines"]
+    v = r.summary.get("viewer") or {}
+    if v.get("lines_live_matches_replay") is not True:
+        problems.append(f"SB04_lines: the live panel lines differ from the rebuilt ones ({v.get('lines')})")
+    dump = r.run_dir / "panels_dump.json"
+    code, out = _godot_cli([sys.executable, str(REPO / "tools" / "view_run.py"), str(r.run_dir), "--panels-dump", str(dump)])
+    if code != 0 or not dump.is_file():
+        problems.append(f"SB04_lines: the panels dump failed (exit {code})")
+        return problems, "panels: dump failed"
+    d = json.loads(dump.read_text(encoding="utf-8"))
+    speech_rows = [x for x in transcript.build(r.run_dir) if "→" in x and "[" in x and not x.startswith("#")]
+    if d["global"] != speech_rows:
+        problems.append("SB04_lines: the speech log's GLOBAL text differs from transcript.py's speech lines")
+    if d["cues"] != transcript.cues(r.run_dir, d["observer"]) or not d["cues"]:
+        problems.append("SB04_lines: the inner cues panel's text differs from transcript.py --cues")
+    prompts = (r.run_dir / "sidecar" / "prompts.jsonl").read_text(encoding="utf-8")
+    leaked = [x for x in d["cues"] + d["local"] if x[len(lines.stamp(0)) + 2:] and x[len(lines.stamp(0)) + 2:] in prompts]
+    if leaked:
+        problems.append(f"SB04_lines: a panel line is in a prompt: {leaked[:1]}")
+    return problems, (f"panels: {len(d['global'])} speech lines and {len(d['cues'])} cues for {d['observer']}, "
+                      f"live = rebuilt, Godot = transcript.py, none in a prompt")
+
+
+def _godot_cli(cmd: list[str]) -> tuple[int, str]:
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    return proc.returncode, proc.stdout + proc.stderr
 
 
 def participant_checks(results: dict) -> tuple[list[str], str]:

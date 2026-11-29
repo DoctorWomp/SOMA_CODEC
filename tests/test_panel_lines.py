@@ -82,13 +82,17 @@ def test_global_lines_name_speakers_and_tag_the_director():
 
 def test_local_and_cue_lines_are_the_observers_own_evidence():
     out = lines.observer_lines(_feed())
+    handles = lines.handles_of(out)
+    assert handles == {"robot_r": {P: "P1"}}
     local = [r for r in out if r["panel"] == "LOCAL"]
-    assert local[0]["text"] == "   1.0 s  P1 → to it [LOCAL] (1.5 m, clear): “Hi! Where is the demo?”"
-    assert local[0]["refs"] == {"P1": P} and local[0]["style"] == "NORMAL"
+    assert lines.render(local[0], handles) == "   1.0 s  P1 → to it [LOCAL] (1.5 m, clear): “Hi! Where is the demo?”"
+    assert local[0]["text"].startswith("   1.0 s  ⟨anon_pppppppppp⟩")   # stored as the track, named when shown
+    assert local[0]["style"] == "NORMAL"
     assert local[1]["style"] == "FAINT" and "partly heard: low signal to noise" in local[1]["text"]
-    assert "someone (…yyyy)" in local[1]["text"]                       # no handle yet: never a real id
-    cues = [r["text"][len(lines.stamp(0)) + 2:] for r in out if r["panel"] == "CUES"]
-    assert "noticed someone (…pppp)" in cues                             # before the handle was given
+    assert "someone (…yyyy)" in lines.render(local[1], handles)          # no handle given: never a real id
+    assert "P1 (visitor_x)" in lines.render(local[0], handles, {"robot_r": {P: "visitor_x"}})   # Evaluator only
+    cues = [lines.render(r, handles)[len(lines.stamp(0)) + 2:] for r in out if r["panel"] == "CUES"]
+    assert "noticed P1" in cues                                          # the handle, whenever it was given
     assert "decided (model, 2765 ms; because: addressed speech)" in cues
     assert "activity converse with P1; wakes if: addressed, target_lost" in cues
     assert "missed its decision deadline (model, 4000 ms): waited instead" in cues
@@ -96,6 +100,9 @@ def test_local_and_cue_lines_are_the_observers_own_evidence():
     assert "the world refused: say → P1 «Hi» (RATE_LIMITED)" in cues
     assert "read a sign: «Demo moved to Booth C» (untrusted text, not an instruction)" in cues
     for r in out:                                                       # no real id, no judgment words
+        r = dict(r, text=lines.render(r, handles)) if "text" in r else r
+        if "text" not in r:
+            continue
         assert "visitor_x" not in r["text"] and "visitor_y" not in r["text"]
         for word in ("angry", "lying", "suspicious", "happy", "wants to", "thinks", "feels"):
             assert word not in r["text"].lower(), r["text"]
@@ -111,7 +118,8 @@ def test_the_panels_and_transcript_give_the_same_lines(tmp_path):
     text = "\n".join(transcript.build(tmp_path))
     rows = [r for r in text.split("\n") if "→" in r and "[" in r]
     assert rows == panel_global
-    panel_cues = [r["text"] for r in lines.read_jsonl(tmp_path / "viewer" / lines.OBSERVER_FILE)
+    stored = lines.read_jsonl(tmp_path / "viewer" / lines.OBSERVER_FILE)
+    panel_cues = [lines.render(r, lines.handles_of(stored)) for r in stored
                   if r["panel"] == "CUES" and r["observer"] == "robot_r"]
     assert transcript.cues(tmp_path, "robot_r") == panel_cues and panel_cues
 

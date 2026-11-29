@@ -17,14 +17,19 @@ Display only: none of these lines ever reaches an agent's prompt.
   guided someone (FN-8), an action refused or dropped. Evidence and decisions only: no invented
   monologue, no judgment about people (D-13), no new model output.
 
-Each line record: ``{"schema_version", "panel", "observer", "t_ms", "text", "who", "style", "director",
-"refs"}``; ``who`` keys a color per speaker; ``refs`` maps the handles in the text to the observer's
-track ids, so only the Evaluator seat can name them (D-90) and nothing else has to parse text.
+Each line record: ``{"schema_version", "panel", "observer", "t_ms", "text", "who", "style", "director"}``;
+``who`` keys a color per speaker. People in LOCAL and CUES text are written as the observer's track
+placeholders ``⟨anon_…⟩``, and ``HANDLES`` records carry the observer's handles as it gives them (its
+prompts, D-111/D-116). ``render`` resolves a placeholder to the handle (P1), else "someone (…ab12)",
+and for the Evaluator seat adds who it really was (D-90). The stored lines therefore do not depend on
+when a handle became known: live and rebuilt lines are the same records; a live panel fills names
+in as handles arrive. Godot's panels render with the same rule (text_panel.gd, ``render``).
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -43,10 +48,37 @@ def speech_text(ms: Any, speaker: str, to: Any, channel: str, text: str, directo
             f"[{channel}]: “{text}”")
 
 
+PLACEHOLDER = re.compile(r"⟨(anon_[a-z0-9]{10})⟩")
+
+
 def _rec(panel: str, observer: str | None, t_ms: int, text: str, who: str | None, style: str = "NORMAL",
-         director: bool = False, refs: dict[str, str] | None = None) -> dict[str, Any]:
+         director: bool = False, **_ignored: Any) -> dict[str, Any]:
     return {"schema_version": SCHEMA_VERSION, "panel": panel, "observer": observer, "t_ms": int(t_ms), "text": text,
-            "who": who, "style": style, "director": director, "refs": dict(sorted((refs or {}).items()))}
+            "who": who, "style": style, "director": director}
+
+
+def handles_of(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, str]]:
+    """observer -> {track: handle}, from the HANDLES records (a handle once given is kept, D-111)."""
+    out: dict[str, dict[str, str]] = {}
+    for r in rows:
+        if r.get("panel") == "HANDLES":
+            per = out.setdefault(str(r["observer"]), {})
+            for h, track in (r.get("handles") or {}).items():
+                per.setdefault(str(track), str(h))
+    return out
+
+
+def render(rec: dict[str, Any], handles: dict[str, dict[str, str]], real: dict[str, dict[str, str]] | None = None) -> str:
+    """A line's text as shown: each ⟨track⟩ as the observer's handle (P1) or "someone (…ab12)"; with
+    ``real`` (the Evaluator seat's truth: observer -> track -> avatar) followed by "(visitor_x)"."""
+    per = handles.get(str(rec.get("observer")), {})
+    truth = (real or {}).get(str(rec.get("observer")), {})
+
+    def name(m: re.Match) -> str:
+        track = m.group(1)
+        shown = per.get(track) or f"someone (…{track[-4:]})"
+        return f"{shown} ({truth[track]})" if track in truth else shown
+    return PLACEHOLDER.sub(name, str(rec.get("text", "")))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -128,14 +160,10 @@ class ObserverLines:
 
     # ---- names ----
     def who(self, observer: str, track: Any) -> tuple[str, dict[str, str]]:
-        """A person as this observer names them: its handle (P1), else "someone (…ab12)"."""
+        """A person, as a placeholder for the observer's own track (``render`` names it)."""
         if not track:
             return "someone unseen", {}
-        track = str(track)
-        h = self._handles.get(observer, {}).get(track)
-        if h:
-            return h, {h: track}
-        return f"someone (…{track[-4:]})", {}
+        return f"⟨{track}⟩", {}
 
     def _cue(self, observer: str, t: int, text: str, refs: dict[str, str] | None = None, style: str = "NORMAL") -> None:
         self._out.append(_rec("CUES", observer, t, f"{stamp(t)}  {text}", None, style, refs=refs))
@@ -165,9 +193,8 @@ class ObserverLines:
         if obs is None:
             return
         if lane == "handles":
-            per = self._handles.setdefault(obs, {})
-            for h, track in d.get("handles", {}).items():
-                per[str(track)] = h
+            self._out.append({"schema_version": SCHEMA_VERSION, "panel": "HANDLES", "observer": obs, "t_ms": t,
+                              "handles": dict(sorted((d.get("handles") or {}).items()))})
         elif lane == "hearing":
             self._hearing(obs, t, d)
         elif lane == "tracks":
@@ -266,11 +293,16 @@ class ObserverLines:
         return out
 
 
+LANE_ORDER = {lane: i for i, lane in enumerate(("meta", "handles", "sight", "tracks", "hearing", "pulse", "decision",
+                                                "action", "delivery", "result", "beacon", "intervention"))}
+
+
 def observer_lines(records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Replay: the records in the order a live run meets them (by time; an action before its result)."""
     o = ObserverLines()
-    for r in records:
-        if r.get("audience", "OBSERVER") == "OBSERVER":
-            o.record(r)
+    rows = [r for r in records if r.get("audience", "OBSERVER") == "OBSERVER"]
+    for r in sorted(rows, key=lambda r: (int(r["t_ms"]), LANE_ORDER.get(r["lane"], 99))):
+        o.record(r)
     return o.take()
 
 

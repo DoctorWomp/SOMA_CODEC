@@ -75,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="G4c-1: P1 declared (Robot R is told a tester is present) or P2 incognito (it is told nothing)")
     parser.add_argument("--declare-by", default="directive", choices=["directive", "introduction"],
                         help="G4c-1, P1: a line in Robot R's directive, or you introduce yourself in the world")
+    parser.add_argument("--panels", default=None, choices=["open", "collapsed"],
+                        help="G4c-1: the speech log and inner cues panels open or collapsed at start (F7, F8)")
     parser.add_argument("--participant-script", type=Path, default=None,
                         help="tests: play a participant's input from a file (JSON lines: at_s, op, ...)")
     parser.add_argument("--observer", default=None, help="G4a: the avatar the views open on (default: Robot R)")
@@ -125,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
                       viewer=args.viewer, seat=args.seat.upper(), observer=args.observer, recipe=args.recipe,
                       participant_as=args.participant_as, entry=args.entry.upper(),
                       declare_by={"directive": "DIRECTIVE_LINE", "introduction": "INTRODUCTION"}[args.declare_by],
-                      participant_script=args.participant_script,
+                      participant_script=args.participant_script, panels=args.panels,
                       conditions=Conditions(args.focal_layout, args.focal_answer,
                                             None if args.gpu_guard is None else args.gpu_guard == "on", args.npc_cap,
                                             args.guard_hold, False if args.no_salvage else None),
