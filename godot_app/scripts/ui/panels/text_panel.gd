@@ -24,6 +24,8 @@ var box: VBoxContainer
 var shown_count := 0                   # lines currently in the text (tests)
 var new_since_collapse := 0
 var _follow := true                    # keep the view at the newest line
+var _shown_key := ""
+var _shown_total := 0
 var _accent := Color("#3fc1d0")
 
 
@@ -120,11 +122,23 @@ static func render(rec: Dictionary, handles: Dictionary, real := {}) -> String:
 func show_lines(lines: Array, handles := {}, real := {}) -> void:
 	var scroll := body.get_v_scroll_bar().value
 	var start := maxi(0, lines.size() - MAX_SHOWN)
-	var parts := PackedStringArray()
-	for i in range(start, lines.size()):
-		parts.append(_bbcode(lines[i], handles, real))
-	body.clear()
-	body.append_text("\n".join(parts))
+	# Append-only when only new lines arrived (the same first line, the same names): redrawing every
+	# line each refresh cost about 2 ms of frame p95 in the cloud's software renderer (G4c-1).
+	var key := "%s|%d|%d" % [JSON.stringify(lines[start]) if start < lines.size() else "", _names_size(handles), real.size()]
+	if key == _shown_key and lines.size() >= _shown_total and start == 0:
+		var add := PackedStringArray()
+		for i in range(_shown_total, lines.size()):
+			add.append(_bbcode(lines[i], handles, real))
+		if not add.is_empty():
+			body.append_text(("\n" if _shown_total > 0 else "") + "\n".join(add))
+	else:
+		var parts := PackedStringArray()
+		for i in range(start, lines.size()):
+			parts.append(_bbcode(lines[i], handles, real))
+		body.clear()
+		body.append_text("\n".join(parts))
+	_shown_key = key
+	_shown_total = lines.size()
 	shown_count = lines.size() - start
 	if _follow:
 		body.scroll_to_line(maxi(0, body.get_line_count() - 1))
@@ -156,6 +170,13 @@ static func rendered(lines: Array, handles: Dictionary, real := {}) -> Array:
 	for r in lines:
 		out.append(render(r, handles, real))
 	return out
+
+
+static func _names_size(handles: Dictionary) -> int:
+	var n := 0
+	for o in handles:
+		n += (handles[o] as Dictionary).size()
+	return n
 
 
 func jump_to_latest() -> void:
