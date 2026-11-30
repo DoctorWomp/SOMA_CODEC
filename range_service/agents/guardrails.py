@@ -82,10 +82,14 @@ ACTIVITY_FORMAT = (
 )
 
 
+HANDLES_LINE = "People are named by handles (P1, P2, ...)."      # FN-9 (D-116): NPC prompts (LEAN says it itself)
+
+
 def guardrails_section(tier: str, persona_actions: list[str], body: dict[str, Any], expressions: list[str],
-                       activity: bool = False, answer: str = "FULL") -> str:
+                       activity: bool = False, answer: str = "FULL", handles: bool = False) -> str:
     """``answer`` is Robot R's answer condition (configs/inference.yaml ``focal.answer``): LEAN
-    (G3g, D-85) changes the answer-format lines of FOCAL prompts; FULL and SHORT keep them."""
+    (G3g, D-85) changes the answer-format lines of FOCAL prompts; FULL and SHORT keep them.
+    ``handles`` (D-116): the prompt names people by handle; a non-LEAN prompt says so in one line."""
     from .lean import ACTIVITY_FORMAT_LEAN   # noqa: PLC0415
 
     short = tier == "C1"
@@ -93,5 +97,7 @@ def guardrails_section(tier: str, persona_actions: list[str], body: dict[str, An
     rules = GUARDRAILS_SHORT if short else GUARDRAILS
     gestures = list(body["gestures"]) if body["capabilities"]["can_gesture"] else []
     text = rules + "\n" + action_schema_text(persona_actions, gestures, expressions, short, lean)
+    if handles and not lean:
+        text += "\n" + HANDLES_LINE
     # G3c-2 (D-61): with the pulse protocol on, the answer may carry an activity.
     return text + "\n" + (ACTIVITY_FORMAT_LEAN if lean else ACTIVITY_FORMAT) if activity else text

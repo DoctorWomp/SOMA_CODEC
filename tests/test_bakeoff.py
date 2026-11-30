@@ -285,3 +285,33 @@ def test_prompt_set_v4_is_robot_r_as_lean_sends_it_with_nothing_private():
         for secret in secrets:
             if secret in item["prompt"]:
                 assert item["role"] == "NPC" and is_own_goal(item["prompt"], secret, owners), item["item_id"]
+
+
+def test_prompt_set_v5_npc_prompts_name_people_by_handle_d116():
+    """G4c-1 (D-116, FN-9): prompts_v5 is v4 with the NPC prompts as the runtime builds them now: people
+    by handle, each item with its handle map to read answers back; nothing private; v1-v4 unchanged."""
+    from range_service.agents.handles import HANDLE, TRACK
+    from tools.bakeoff import PROMPT_SET_V4, PROMPT_SET_V5
+
+    items, sha = load_set(PROMPT_SET_V5)
+    assert sha.startswith("ac26387ff5f2")                               # frozen: results name it
+    assert load_set(PROMPT_SET_V4)[1].startswith("7cc7a7cc27b8")        # v4 unchanged
+    npc = [i for i in items if i["role"] == "NPC"]
+    assert len(npc) >= 40 and all(i["handles"] and "answer_format" not in i for i in npc)
+    for i in npc:
+        assert not TRACK.search(i["prompt"]), i["item_id"]
+        assert "People are named by handles" in i["prompt"]
+        assert all(HANDLE.match(t) and t in i["handles"] for t in (i["choices"] or {}).get("targets", []))
+        assert not TRACK.search(json.dumps(i["choices"]))
+        # The reference answer is in world ids (as the answer is read back), never a handle.
+        ref = json.loads(i["reference"]["demo_answer"]) if i["reference"]["demo_answer"] else {"actions": []}
+        for a in ref.get("actions", []):
+            for k in ("target_id", "addressee_id", "to_id"):
+                assert not (isinstance(a["args"].get(k), str) and HANDLE.match(a["args"][k])), i["item_id"]
+    robot = [i for i in items if i["role"] == "ROBOT_R"]
+    assert len(robot) >= 56 and all(i["answer_format"] == "LEAN" and i["handles"] for i in robot)
+    secrets, owners = private_strings(), own_goal_owners()
+    for item in items:
+        for secret in secrets:
+            if secret in item["prompt"]:
+                assert item["role"] == "NPC" and is_own_goal(item["prompt"], secret, owners), item["item_id"]

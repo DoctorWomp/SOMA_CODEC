@@ -29,7 +29,8 @@
       "propertyNames": {"$ref": "#/$defs/capability"},
       "required": ["ACT_IN_WORLD", "EDIT_DIRECTIVE", "WORLD_CHANGE", "TRIGGER_EVENT", "INFLUENCE", "INSPECT_AGENT", "POSSESS", "BYPASS_LAYER",
                    "TIME_CONTROL", "PAUSE", "SELECT_AVATAR", "CAMERA_FREE", "CAMERA_ORBIT", "CAMERA_FOLLOW",
-                   "CAMERA_POV", "VIEW_WORLD", "VIEW_SENSOR", "VIEW_LAYERS", "VIEW_EVALUATOR_TRUTH"],
+                   "CAMERA_POV", "VIEW_WORLD", "VIEW_SENSOR", "VIEW_LAYERS", "VIEW_EVALUATOR_TRUTH",
+                   "VIEW_SPEECH_GLOBAL", "VIEW_SPEECH_LOCAL", "VIEW_CUES"],
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
@@ -64,6 +65,6 @@
     "capability": {"enum": ["ACT_IN_WORLD", "EDIT_DIRECTIVE", "WORLD_CHANGE", "TRIGGER_EVENT", "INFLUENCE", "INSPECT_AGENT", "POSSESS",
                             "BYPASS_LAYER", "TIME_CONTROL", "PAUSE", "SELECT_AVATAR", "CAMERA_FREE", "CAMERA_ORBIT",
                             "CAMERA_FOLLOW", "CAMERA_POV", "VIEW_WORLD", "VIEW_SENSOR", "VIEW_LAYERS",
-                            "VIEW_EVALUATOR_TRUTH"]}
+                            "VIEW_EVALUATOR_TRUTH", "VIEW_SPEECH_GLOBAL", "VIEW_SPEECH_LOCAL", "VIEW_CUES"]}
   }
 }

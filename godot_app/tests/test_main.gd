@@ -87,6 +87,8 @@ const TESTS := [
 	"test_run_ended_when_the_scene_is_torn_down",
 	"test_director_inspect_refuses_an_unknown_avatar",
 	"test_restart_key_is_off_during_a_recorded_run",
+	"test_participant_controls_t10",
+	"test_speech_log_and_cues_panels_d117_d118",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -3425,3 +3427,337 @@ func test_restart_key_is_off_during_a_recorded_run() -> String:
 	scenario_main.free()
 	demo_main.free()
 	return result
+
+
+## G4c-1 (T10, D-120): a participant drives its own HUMAN_INPUT body through the dispatcher and the
+## unchanged action gate: it walks (and stops), looks, speaks a typed line that is ordinary speech
+## (heard through the hearing model; TEXT_TYPED in the journal only), gestures from its body's list.
+## The world caps and rate-limits the chat; every other body, camera and view is refused and logged.
+func test_participant_controls_t10() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var av := await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 15.0, 8.5, PI],
+		["visitor_y", "human_walker", 20.0, 15.0, 0.0]])
+	w.avatars["robot_r"].controller = "LLM_AGENT"
+	var path := artifacts_dir.path_join("participant.jsonl")
+	if not w.start_run(9, path, 10):
+		return "could not start a journaled run"
+	DirAccess.make_dir_recursive_absolute(artifacts_dir.path_join("operator"))
+	var log_path := artifacts_dir.path_join("operator/participant_operator.jsonl")
+	if FileAccess.file_exists(log_path):
+		DirAccess.remove_absolute(log_path)
+	w.dispatcher.operator_log_path = log_path
+	w.set_controller("visitor_x", "HUMAN_INPUT")       # only a HUMAN_INPUT body can be taken (D-91)
+	w.dispatcher.set_seat("PARTICIPANT", "visitor_x")
+	var pc := ParticipantController.new()
+	add_child(pc)
+	pc.setup(w, w.dispatcher, "visitor_x")
+	var problem := await _participant_checks(w, av, pc, log_path)
+	w.end_run()
+	pc.queue_free()
+	if problem != "":
+		return problem
+	var text := FileAccess.get_file_as_string(log_path)
+	for want in ["RATE_LIMITED", "TEXT_TOO_LONG", "VIEW_EVALUATOR_TRUTH", "CAMERA_FREE", "NOT_OWN_AVATAR"]:
+		if not text.contains(want):
+			return "the operator log has no %s line" % want
+	var typed := 0
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		var e = JSON.parse_string(line)
+		if e is Dictionary and e["kind"] == "SPEECH_EMITTED":
+			if String(e["payload"]["avatar_id"]) == "visitor_x" and String(e["payload"].get("modality", "")) == "TEXT_TYPED":
+				typed += 1
+			elif e["payload"].has("modality"):
+				return "a line not typed by the participant has a modality: %s" % e
+			if String(e["payload"]["text"]).begins_with("Again") or String(e["payload"]["text"]).begins_with("xxx"):
+				return "a refused line reached the journal"
+	if typed != 1:
+		return "the journal should hold exactly one typed line (TEXT_TYPED), got %d" % typed
+	return ""
+
+
+func _participant_checks(w: RangeWorld, av: Dictionary, pc: ParticipantController, _log_path: String) -> String:
+	for i in 12:
+		await get_tree().physics_frame
+	# Look at the robot (the head turns through LOOK_AT) and say a line to the person in front.
+	var to_r: Vector3 = av["robot_r"].global_position - av["visitor_x"].global_position
+	pc.look(atan2(-to_r.x, -to_r.z))
+	if pc.results.is_empty() or String(pc.results[-1]["request"]["action"]) != "LOOK_AT" or not bool(pc.results[-1]["result"].get("accepted", false)):
+		return "the look did not reach the gate as an accepted LOOK_AT: %s" % [pc.results]
+	var front := pc.person_in_front()
+	if front == "" or front != w.senses.track_id_for("visitor_x", "robot_r"):
+		return "the person in front should be the robot, by the participant's own track id (got '%s')" % front
+	var robot_packets: Array = []
+	var keep := func(_tick: int, packets: Dictionary) -> void:
+		if packets.has("robot_r"):
+			robot_packets.append(packets["robot_r"])
+	w.senses.sampled.connect(keep)
+	var said := pc.say("Hello! Where is the demo?", true)
+	if not bool(said.get("accepted", false)):
+		return "the typed line was refused: %s" % said
+	for i in 12:
+		await get_tree().physics_frame
+	w.senses.sampled.disconnect(keep)
+	var items: Array = []
+	for packet in robot_packets:
+		items += packet["observations"]
+	var heard := false
+	for item in items:
+		if item["kind"] == "AUDIO_SPEECH" and String(item["value"].get("text", "")) == "Hello! Where is the demo?":
+			heard = true
+			var flat := JSON.stringify(item)
+			if flat.contains("TEXT_TYPED") or flat.contains("HUMAN") or flat.contains("modality"):
+				return "the robot's packet tells how the line was made: %s" % item
+	if not heard:
+		return "the robot did not hear the typed line through the hearing model"
+	# The world's chat limits: too soon, then too long. Refused, logged, never said.
+	var spoken_before := w.spoken_since(0).size()
+	if String(pc.say("Again, too soon.", true).get("code", "")) != "RATE_LIMITED":
+		return "a second line within 1.5 s was not refused RATE_LIMITED"
+	for i in 100:
+		await get_tree().physics_frame
+	var long_line := "x".repeat(WorldDispatcher.MAX_CHAT_CHARS + 1)
+	if String(pc.say(long_line).get("code", "")) != "TEXT_TOO_LONG":
+		return "a %d-character line was not refused TEXT_TOO_LONG" % long_line.length()
+	if w.spoken_since(0).size() != spoken_before:
+		return "a refused line was spoken"
+	# A gesture from its body's list; the menu lists exactly those.
+	var g := pc.gesture("WAVE", true)
+	if not bool(g.get("accepted", false)):
+		return "WAVE was refused: %s" % g
+	if pc.gestures() != Array(av["visitor_x"].body["gestures"]):
+		return "the gesture menu does not list exactly the body's gestures"
+	# Walk forward, then stop: the body moves through navigation (the gate's MOVE_TO), then halts.
+	var start: Vector3 = av["visitor_x"].global_position
+	pc.look(PI / 2.0)                          # face -x (west), away from the others
+	for i in 40:
+		pc.move(Vector2(0, 1))
+		await get_tree().physics_frame
+	pc.move(Vector2.ZERO)
+	var moved: float = (av["visitor_x"].global_position - start).length()
+	var stop_at: Vector3 = av["visitor_x"].global_position
+	for i in 30:
+		await get_tree().physics_frame
+	if moved < 0.3:
+		return "the participant's body did not walk (moved %.2f m)" % moved
+	if (av["visitor_x"].global_position - stop_at).length() > 0.4:
+		return "the body did not stop when the keys were released"
+	# Never another body, never another avatar's views or the free camera.
+	var other := w.dispatcher.seat_action(_req("visitor_y", w.clock.tick, "NO_OP", {}, 5501))
+	if String(other.get("code", "")) != "NOT_OWN_AVATAR":
+		return "a participant drove another avatar: %s" % other
+	for cap in ["VIEW_EVALUATOR_TRUTH", "CAMERA_FREE", "CAMERA_ORBIT"]:
+		if pc.open_view(cap, "robot_r")["code"] == "OK":
+			return "the participant was allowed %s" % cap
+	for cap in ["VIEW_SENSOR", "VIEW_LAYERS", "CAMERA_POV", "CAMERA_FOLLOW", "SELECT_AVATAR"]:
+		if pc.open_view(cap, "robot_r")["code"] != "NOT_OWN_AVATAR":
+			return "the participant opened %s of another avatar" % cap
+		if pc.open_view(cap, "visitor_x")["code"] != "OK":
+			return "the participant was refused %s of its own avatar" % cap
+	return ""
+
+
+
+func _write_lines(dir_path: String, rows: Array, file_name: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir_path)
+	var f := FileAccess.open(dir_path.path_join(file_name), FileAccess.WRITE)
+	for r in rows:
+		f.store_line(JSON.stringify(r))
+	f.close()
+
+
+func _panel_fixture(dir_path: String) -> void:
+	var g := [
+		{"panel": "GLOBAL", "observer": null, "t_ms": 1000, "who": "visitor_x", "style": "NORMAL", "director": false,
+			"text": "   1.0 s  visitor_x → robot_r [LOCAL]: “Hi!”"},
+		{"panel": "GLOBAL", "observer": null, "t_ms": 3000, "who": "PA", "style": "NORMAL", "director": true,
+			"text": "   3.0 s  [DIRECTOR] PA → anyone nearby [PA]: “Doors close soon.”"}]
+	var o := [
+		{"panel": "HANDLES", "observer": "robot_r", "t_ms": 900, "handles": {"P1": "anon_xxxxxxxxxx"}},
+		{"panel": "LOCAL", "observer": "robot_r", "t_ms": 1000, "who": "⟨anon_xxxxxxxxxx⟩", "style": "NORMAL", "director": false,
+			"text": "   1.0 s  ⟨anon_xxxxxxxxxx⟩ → to it [LOCAL] (1.5 m, clear): “Hi!”"},
+		{"panel": "CUES", "observer": "robot_r", "t_ms": 1000, "who": null, "style": "NORMAL", "director": false,
+			"text": "   1.0 s  heard ⟨anon_xxxxxxxxxx⟩ (to it): “Hi!”"},
+		{"panel": "LOCAL", "observer": "visitor_x", "t_ms": 1500, "who": "⟨anon_rrrrrrrrrr⟩", "style": "FAINT", "director": false,
+			"text": "   1.5 s  ⟨anon_rrrrrrrrrr⟩ → to it [LOCAL] (1.5 m, partly heard): “Hello!”"},
+		{"panel": "CUES", "observer": "visitor_x", "t_ms": 1500, "who": null, "style": "NORMAL", "director": false,
+			"text": "   1.5 s  heard ⟨anon_rrrrrrrrrr⟩ (to it): “Hello!”"}]
+	_write_lines(dir_path, g, LinesStore.GLOBAL_FILE)
+	_write_lines(dir_path, o, LinesStore.OBSERVER_FILE)
+
+
+## G4c-1 (D-117, D-118): the speech log and the inner cues panel. What each seat may read; the render
+## rule (handles, Evaluator names); collapse and restore by button, key and tab, which always agree;
+## new lines counted while collapsed; the cues tab only while focus is locked; the state in user://
+## only; the tabs clear of the status panel, the Director console and each other at two resolutions.
+func test_speech_log_and_cues_panels_d117_d118() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 15.0, 8.5, PI]])
+	var dir_path := artifacts_dir.path_join("panels")
+	_panel_fixture(dir_path)
+	# What each seat may read (D-90): a participant gets its own LOCAL and cues only; GLOBAL is refused.
+	for seat in ["SPECTATOR", "PARTICIPANT"]:
+		w.set_controller("visitor_x", "HUMAN_INPUT")
+		w.dispatcher.set_seat(seat, "visitor_x" if seat == "PARTICIPANT" else "")
+		var st := LinesStore.new()
+		add_child(st)
+		st.open(dir_path, w.dispatcher, false)
+		var want_global := 2 if seat == "SPECTATOR" else 0
+		var got := [st.global_lines.size(), st.local_lines.has("robot_r"), st.cue_lines.has("robot_r"), st.local_lines.has("visitor_x")]
+		st.queue_free()
+		if got != [want_global, seat == "SPECTATOR", seat == "SPECTATOR", true]:
+			return "%s read %s (global, robot_r local, robot_r cues, own local)" % [seat, got]
+	# The participant's speech log: GLOBAL refused and logged.
+	var log_count := w.dispatcher.operator_log.size()
+	var pstore := LinesStore.new()
+	add_child(pstore)
+	pstore.open(dir_path, w.dispatcher, false)
+	var pc := ParticipantController.new()
+	add_child(pc)
+	pc.setup(w, w.dispatcher, "visitor_x")
+	var pdock := PanelDock.new()
+	pdock.prefs_path = artifacts_dir.path_join("panels/prefs_participant.cfg")
+	add_child(pdock)
+	pdock.setup(pstore, w.dispatcher, null, null, pc, false, "open")
+	var refused := not pdock.speech.request_tab("GLOBAL") and pdock.speech.tab == "LOCAL"
+	var logged := w.dispatcher.operator_log.size() > log_count and String(w.dispatcher.operator_log[-1].get("capability", "")) == "VIEW_SPEECH_GLOBAL"
+	var own := TextPanel.rendered(pdock.speech.lines_for(pstore, "visitor_x", -1), pstore.handles)
+	pdock.queue_free()
+	pc.queue_free()
+	pstore.queue_free()
+	if not refused or not logged:
+		return "the participant's GLOBAL tab was not refused and logged (refused %s, logged %s)" % [refused, logged]
+	if own.size() != 1 or not String(own[0]).contains("someone (…rrrr)"):
+		return "the participant's LOCAL tab should show its own line, people by handle or 'someone': %s" % [own]
+	# A spectator with a camera rig: the render rule, collapse and restore three ways, the cues focus rule.
+	w.dispatcher.set_seat("SPECTATOR")
+	var store := LinesStore.new()
+	add_child(store)
+	store.open(dir_path, w.dispatcher, false)
+	var rig := CameraRig.new()
+	rig.dispatcher = w.dispatcher
+	add_child(rig)
+	rig.set_targets(w.avatar_list())
+	var dock := PanelDock.new()
+	dock.prefs_path = artifacts_dir.path_join("panels/prefs.cfg")
+	if FileAccess.file_exists(dock.prefs_path):
+		DirAccess.remove_absolute(dock.prefs_path)
+	add_child(dock)
+	dock.setup(store, w.dispatcher, rig, null, null, false, "open")
+	var problem := _dock_checks(w, dock, store, rig)
+	dock.queue_free()
+	rig.queue_free()
+	store.queue_free()
+	if problem != "":
+		return problem
+	return await _panel_layout_checks(w)
+
+
+func _dock_checks(w: RangeWorld, dock: PanelDock, store: LinesStore, rig: CameraRig) -> String:
+	var rendered := TextPanel.render(store.cue_lines["robot_r"][0], store.handles)
+	if rendered != "   1.0 s  heard P1 (to it): “Hi!”":
+		return "the render rule differs from Python's: '%s'" % rendered
+	if TextPanel.render(store.cue_lines["robot_r"][0], store.handles, {"anon_xxxxxxxxxx": "visitor_x"}) != "   1.0 s  heard P1 (visitor_x) (to it): “Hi!”":
+		return "the Evaluator naming is wrong"
+	# Free camera: no focus, so no cues panel and no cues tab.
+	rig.set_mode(CameraRig.Mode.FREE)
+	dock.refresh(true)
+	if dock.cues.visible or dock.cues_tab.visible:
+		return "the cues panel or tab shows without focus locked on an avatar"
+	rig.select_avatar("robot_r")
+	rig.set_mode(CameraRig.Mode.FOLLOW)
+	dock.refresh(true)
+	if not dock.cues.visible or dock.cues.observer != "robot_r":
+		return "locking focus on robot_r did not show its cues"
+	# Collapse by the button, restore by the tab; then by the key (F7); they always agree.
+	dock.speech.collapse_button.pressed.emit()
+	if dock.speech.visible or not dock.speech_tab.visible or not dock.collapsed["speech"]:
+		return "the speech log's '–' did not collapse it to its tab"
+	var before := dock.cues.visible
+	store.ingest({"panel": "GLOBAL", "observer": null, "t_ms": 5000, "who": "robot_r", "style": "NORMAL", "director": false,
+		"text": "   5.0 s  robot_r → visitor_x [LOCAL]: “Welcome.”"})
+	store.version += 1
+	dock.refresh(true)
+	if dock.speech_tab.text != "Speech (+1)":
+		return "the collapsed speech log's tab does not count the new line: '%s'" % dock.speech_tab.text
+	if dock.cues.visible != before:
+		return "collapsing one panel changed the other"
+	dock.speech_tab.pressed.emit()
+	if not dock.speech.visible or dock.speech_tab.visible or dock.collapsed["speech"]:
+		return "the tab did not restore the speech log"
+	var ev := InputEventAction.new()
+	ev.action = "cues_toggle"
+	ev.pressed = true
+	dock._unhandled_input(ev)
+	if dock.cues.visible or not dock.cues_tab.visible or not dock.collapsed["cues"]:
+		return "F8 did not collapse the cues panel"
+	ev.action = "speech_toggle"
+	dock._unhandled_input(ev)
+	if dock.speech.visible or not dock.collapsed["speech"]:
+		return "F7 did not collapse the speech log"
+	# Releasing focus hides the cues tab; locking it again brings it back as it was left (collapsed).
+	rig.set_mode(CameraRig.Mode.FREE)
+	dock.refresh(true)
+	if dock.cues_tab.visible or dock.cues.visible:
+		return "releasing focus left the cues tab or panel showing"
+	rig.set_mode(CameraRig.Mode.FOLLOW)
+	dock.refresh(true)
+	if not dock.cues_tab.visible or dock.cues.visible:
+		return "locking focus again did not bring the cues back as left (collapsed)"
+	# The state is a viewer preference in its own file: never the journal or the operator log.
+	var cfg := ConfigFile.new()
+	if cfg.load(dock.prefs_path) != OK or not bool(cfg.get_value("panels", "cues_collapsed", false)):
+		return "the panels' state was not saved as a local viewer preference"
+	for entry in w.dispatcher.operator_log:
+		if JSON.stringify(entry).contains("collapse") or JSON.stringify(entry).contains("speech_toggle"):
+			return "a panel's state reached the operator log"
+	if dock.speech_tab.get_theme_font_size("font_size") != UiStyle.fs(11):
+		return "the tabs do not follow the UiStyle font rule"
+	return ""
+
+
+## The tabs at the bottom-right edge never overlap the status panel, the Director console or each
+## other, at 1280x720 and 1920x1080.
+func _panel_layout_checks(w: RangeWorld) -> String:
+	for size in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		var vp := SubViewport.new()
+		vp.size = size
+		add_child(vp)
+		var console := Control.new()
+		DirectorPanel.place(console)
+		console.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
+		DirectorPanel.place(console)
+		vp.add_child(console)
+		var hud := Hud.new()
+		vp.add_child(hud)
+		var store := LinesStore.new()
+		vp.add_child(store)
+		var dock := PanelDock.new()
+		dock.prefs_path = artifacts_dir.path_join("panels/prefs_layout.cfg")
+		vp.add_child(dock)
+		var rig := CameraRig.new()
+		rig.dispatcher = w.dispatcher
+		vp.add_child(rig)
+		rig.set_targets(w.avatar_list())
+		rig.select_avatar("robot_r")
+		rig.set_mode(CameraRig.Mode.FOLLOW)
+		dock.setup(store, w.dispatcher, rig, null, null, false, "collapsed")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		dock.refresh(true)
+		var tabs := [dock.speech_tab.get_global_rect(), dock.cues_tab.get_global_rect()]
+		var console_rect := console.get_global_rect()
+		var hud_rect: Rect2 = hud._panel.get_global_rect() if hud._panel != null else Rect2()
+		var view := Rect2(Vector2.ZERO, Vector2(size))
+		var problem := ""
+		if not dock.speech_tab.visible or not dock.cues_tab.visible:
+			problem = "%s: both tabs should show when both panels are collapsed and focus is locked" % size
+		elif tabs[0].intersects(tabs[1]):
+			problem = "%s: the two tabs overlap: %s %s" % [size, tabs[0], tabs[1]]
+		else:
+			for t in tabs:
+				if t.intersects(console_rect) or (hud_rect.size != Vector2.ZERO and t.intersects(hud_rect)) or not view.encloses(t):
+					problem = "%s: a tab %s overlaps the console %s or the status panel %s, or leaves the screen" % [size, t, console_rect, hud_rect]
+		vp.queue_free()
+		if problem != "":
+			return problem
+	return ""

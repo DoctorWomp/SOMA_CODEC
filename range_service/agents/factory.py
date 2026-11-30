@@ -52,6 +52,15 @@ def setting_lines(game_map: dict[str, Any]) -> list[str]:
     return lines
 
 
+def places(game_map: dict[str, Any]) -> dict[str, dict[str, float]]:
+    """Public floor-plan places (zone centers), for guiding someone there (FN-8, D-115)."""
+    out = {}
+    for zone in game_map["zones"]:
+        a = zone["area"]
+        out[zone["zone_id"]] = {"x": round((a["x_min"] + a["x_max"]) / 2, 2), "z": round((a["z_min"] + a["z_max"]) / 2, 2)}
+    return out
+
+
 def spawn_point(entry: dict[str, Any], game_map: dict[str, Any]) -> dict[str, float] | None:
     """Where the agent starts: its post (G3c-2)."""
     sp = next((s for s in game_map.get("spawn_points", []) if s["spawn_id"] == entry.get("spawn")), None)
@@ -81,9 +90,12 @@ def task_goal_point(entry: dict[str, Any], game_map: dict[str, Any]) -> dict[str
 def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGateway | None = None,
                    body_overrides: dict[str, str] | None = None, tokenizer: Tokenizer | None = None,
                    npc_gateway: ModelGateway | None = None, npc_tokenizer: Tokenizer | None = None,
-                   prewarm: bool = True, pulse: dict[str, Any] | None = None, seed: int = 0) -> dict[str, AgentRuntime]:
+                   prewarm: bool = True, pulse: dict[str, Any] | None = None, seed: int = 0,
+                   declared_line: str | None = None) -> dict[str, AgentRuntime]:
     """``pulse`` (G3c-2, D-61): the pulse settings for agents that decide for themselves (LLM_AGENT
-    cast members and model-driven NPCs), or None for the G3a-G3c-1 behavior."""
+    cast members and model-driven NPCs), or None for the G3a-G3c-1 behavior. G4c-1 (D-120, D-121): a
+    HUMAN_INPUT avatar gets no runtime (a person drives it); ``declared_line`` (P1 by directive) is
+    added to the robots' directive, the only way such a run tells an agent a tester is present."""
     overrides = body_overrides or {}
     game_map = cs.items["maps"][scenario["map"]]
     catalog = cs.items["expressions"]
@@ -91,6 +103,8 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
     out: dict[str, AgentRuntime] = {}
     for avatar_id in sorted(scenario["cast"]):
         entry = scenario["cast"][avatar_id]
+        if entry["controller"] == "HUMAN_INPUT":
+            continue
         full_persona = cs.items["personas"][entry["persona"]]
         persona = public_persona(full_persona)
         body = cs.items["bodies"][overrides.get(avatar_id, entry["body"])]
@@ -103,7 +117,8 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
             agent_gateway, agent_tokenizer = npc_gateway, npc_tokenizer if npc_gateway is not None else None
             own_goal = full_persona.get("private_goal") if npc_gateway is not None else None
         out[avatar_id] = AgentRuntime(
-            avatar_id, persona=persona, body=body, directive=directive_for(entry, persona, cs.items["directives"]),
+            avatar_id, persona=persona, body=body,
+            directive=directive_for(entry, persona, cs.items["directives"]) + (f" {declared_line}" if declared_line and focal else ""),
             expressions=expression_rules.available(body, catalog), setting=setting, task=entry.get("task"),
             task_goal=task_goal_point(entry, game_map), focal=focal, pin=bool(entry.get("pin_cognition")),
             controller=entry["controller"], gateway=agent_gateway, tokenizer=agent_tokenizer,
@@ -113,5 +128,6 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
             style=dict(full_persona.get("style", {})),     # G4b (D-98): for the Director's sliders only, never a prompt
             own_private_goal=own_goal, prewarm=prewarm, pa_operator=avatar_id in scenario.get("pa_operators", []),
             pulse=pulse if (entry["controller"] == "LLM_AGENT" or agent_gateway is not None) else None, seed=seed,
-            post=spawn_point(entry, game_map), post_duty=bool(entry.get("post_duty")), survey_area=floor_area(game_map))
+            post=spawn_point(entry, game_map), post_duty=bool(entry.get("post_duty")), survey_area=floor_area(game_map),
+            places=places(game_map))
     return out

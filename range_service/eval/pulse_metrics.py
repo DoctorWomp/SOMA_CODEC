@@ -139,6 +139,12 @@ def _agent(log: list[dict[str, Any]], end_ms: int) -> dict[str, Any]:
         "idle_debits": len(by("IDLE_DEBIT")),
         "survey_moves": len(by("SURVEY")), "returns_to_post": len(by("RETURN_TO_POST")),
         "fn1_held": len(by("FN1_HELD")), "fn1_violations": len(by("FN1_VIOLATION")), "fn1_stayed": len(by("FN1_STAYED")),
+        # D-119: departures from an open conversation that reached the world (after a goodbye, or not:
+        # a violation), as the run report counts them.
+        "fn1_departures": len(by("FN1_DEPARTURE")) + len(by("FN1_VIOLATION")),
+        # FN-8 (D-115): guiding the partner is neither a departure nor a violation; counted apart.
+        "escorts": {"started": len(by("ESCORT_START")), "waited": len(by("ESCORT_WAIT")),
+                    "resumed": len(by("ESCORT_RESUME")), "closed": len(by("ESCORT_CLOSED"))},
         "wake_latency_ms": {"p50": waits[len(waits) // 2] if waits else None, "max": waits[-1] if waits else None,
                             "n": len(waits)},
         # Headline: what the world accepted. "proposed" counts what the agent sent, accepted or not.

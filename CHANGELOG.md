@@ -2,7 +2,25 @@
 
 All notable changes, by gate. Dates are when the work was done.
 
-## G4b — The Director (Creative Mode) (2026-11-24; draft PR)
+## G4c-1 — Participant, P1/P2, the speech log and inner cues (2026-11-29; draft PR)
+
+`docs/gates/G4_PLAN.md` (G4c-1 plan and results), D-115 to D-121 PROPOSED, `docs/gates/G4c1_OWNER_CHECKLIST.md`.
+
+### Fixed (each reproduced first, with a failing test)
+- FN-8 (D-115): an invitation before a move ("follow me", a beckon) opens an escort instead of an FN-1 hold; the agent waits for a partner who stops following, then says a closing line; a held answer keeps its words.
+- FN-9 (D-116): NPC prompts and answers name people by handle (P1, P2); `bakeoff/prompts_v5.jsonl`.
+- NPC FN-1 counts (D-119): a partner behind the agent is still in the conversation; after leaving with a goodbye later moves are not more departures; the report and the pulse log count the same.
+
+### Added
+- The Participant seat (D-120): `run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x`: WASD, look, typed chat (world-enforced 200-character cap and rate limit), gestures, own cameras only; every other view refused and logged; typed lines `TEXT_TYPED` in the journal only; Robot R's response time to the person's lines in the summary.
+- P1 Declared and P2 Incognito (D-121): a recorded directive line or nothing; P2 out of view with a prompt-leak search.
+- The speech log (F7, D-117) and the inner cues panel (F8, D-118): one Python formatter for both panels and `tools/transcript.py` (`--cues AVATAR`); live lines equal the rebuilt ones; collapse to tabs; state in user:// only.
+- Recipe `show_me_stay`, scenario SB-12, `tools/view_run.py --panels-dump`, `run_scenario.py --panels`.
+
+### Unchanged
+- Every existing journal (each scenario three times, panels open and collapsed; G4_PLAN "G4c-1 results").
+
+## G4b — The Director (Creative Mode) (2026-11-24; merged)
 
 `docs/gates/G4_PLAN.md` (G4b plan and results), D-97 to D-109 PROPOSED, `docs/gates/G4b_OWNER_CHECKLIST.md`. Owner decisions recorded: D-90 to D-96 APPROVED (including the separate Evaluator seat); D-114 deferred until VRAM headroom exists (the owner's G4a measurement).
 

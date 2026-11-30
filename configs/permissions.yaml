@@ -109,6 +109,20 @@ capabilities:
     grants: {EVALUATOR: ANY}
     built: true
     logged_for: [EVALUATOR]
+  VIEW_SPEECH_GLOBAL:
+    about: "The speech log's GLOBAL tab: everything said in the venue (G4c-1, D-117)"
+    grants: {SPECTATOR: ANY, DIRECTOR: ANY, EVALUATOR: ANY}
+    built: true
+  VIEW_SPEECH_LOCAL:
+    about: "The speech log's LOCAL tab: what one avatar heard, from its hearing records (G4c-1, D-117)"
+    grants: {SPECTATOR: ANY, DIRECTOR: ANY, EVALUATOR: ANY, PARTICIPANT: OWN_AVATAR}
+    built: true
+    logged_for: [PARTICIPANT]
+  VIEW_CUES:
+    about: "The inner cues panel: one avatar's observer feed in words (G4c-1, D-118)"
+    grants: {SPECTATOR: ANY, DIRECTOR: ANY, EVALUATOR: ANY, PARTICIPANT: OWN_AVATAR}
+    built: true
+    logged_for: [PARTICIPANT]
 # Which capability a viewer record's audience needs (contracts/viewer_record, D-93).
 audiences:
   OBSERVER: VIEW_LAYERS

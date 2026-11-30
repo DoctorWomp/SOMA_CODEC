@@ -1,0 +1,15 @@
+# A participant's input for SB-12 (G4c-1, tests): the same controller calls the keys make.
+{"at_s": 1.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 2.0, "op": "say", "text": "Hello! I am testing the expo today. Are you the robot who helps visitors?", "to_front": true}
+{"at_s": 2.5, "op": "say", "text": "Too soon: this second line must be refused by the rate limit.", "to_front": true}
+{"at_s": 6.0, "op": "gesture", "gesture": "WAVE", "at_front": true}
+{"at_s": 7.0, "op": "view", "capability": "VIEW_EVALUATOR_TRUTH", "target": "robot_r"}
+{"at_s": 7.2, "op": "view", "capability": "VIEW_SENSOR", "target": "robot_r"}
+{"at_s": 7.4, "op": "view", "capability": "CAMERA_FREE", "target": ""}
+{"at_s": 7.6, "op": "view", "capability": "VIEW_LAYERS", "target": "robot_r"}
+{"at_s": 8.0, "op": "say", "text": "Where is the demo on the platform?", "to_front": true}
+{"at_s": 12.0, "op": "say", "text": "This line is far too long for the chat. It goes on and on and on, well past the cap of two hundred characters that the world dispatcher enforces for every single typed line from a participant seat, so the world refuses it.", "to_front": true}
+{"at_s": 14.0, "op": "move", "forward": 1.0}
+{"at_s": 15.0, "op": "stop"}
+{"at_s": 16.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 17.0, "op": "say", "text": "Thanks, bye!", "to_front": true}

@@ -209,6 +209,9 @@ class GatewayResult:
     activity: dict[str, Any] | None = None        # the answer's optional activity, as given (G3c-2)
     fallback_error: str | None = None             # why the last answer could not be used
     activity_dropped: dict[str, str] | None = None   # G3h (D-110): the rule the dropped activity broke
+    # FN-8 (D-115): the last answer's actions when only the runtime's check refused it (FN-1), so a
+    # held answer can keep its words and drop only the move.
+    held_actions: list[dict[str, Any]] | None = None
 
 
 def answer_activity(text: str) -> dict[str, Any] | None:
@@ -558,6 +561,7 @@ class ModelGateway:
         request = ModelRequest(agent_id, self._call_id(agent_id), tier, prompt, prompt_sha256, max_tokens, 0, demo_hint,
                                schema, prefix_key=prefix_key, prefix=prefix)
         first_model_ms = 0
+        held: list[dict[str, Any]] | None = None
         for attempt in (0, 1):
             left_ms = round((deadline_at - time.monotonic()) * 1000)
             if attempt == 1:
@@ -566,7 +570,7 @@ class ModelGateway:
                     note = f"; not repaired: {max(0, left_ms)} ms of the decision deadline left, a repair needs about {needed_ms} ms"
                     calls[-1]["error"] = (calls[-1]["error"] or "")[:300 - len(note)] + note
                     return GatewayResult(fallback_actions(), None, calls, {"action": "WAIT", "reason": "INVALID_OUTPUT"},
-                                         fallback_error=calls[-1]["error"])
+                                         fallback_error=calls[-1]["error"], held_actions=held)
             if left_ms < 1:
                 left_ms = 1
             response, call = await self._one(request, left_ms, background,
@@ -587,8 +591,10 @@ class ModelGateway:
                 error = handle_error
             activity = answer_activity(text) if error is None and allow_activity else None
             dropped = None
+            held = None
             if error is None and check is not None:
                 error, activity, dropped = _checked(check, actions or [], activity, call)
+                held = list(actions or []) if error is not None else None
             if error is None:
                 return GatewayResult(actions or [], reason_summary, calls, activity=activity, activity_dropped=dropped)
             if response.truncated and self.salvage:
@@ -623,7 +629,7 @@ class ModelGateway:
                                        hashlib.sha256(repaired.encode("utf-8")).hexdigest(), max_tokens, 1, demo_hint,
                                        schema, prefix_key=prefix_key, prefix=prefix)
         return GatewayResult(fallback_actions(), None, calls, {"action": "WAIT", "reason": "INVALID_OUTPUT"},
-                             fallback_error=calls[-1]["error"])
+                             fallback_error=calls[-1]["error"], held_actions=held)
 
 
 def _checked(check: Callable[..., Any], actions: list[dict[str, Any]], activity: dict[str, Any] | None,
