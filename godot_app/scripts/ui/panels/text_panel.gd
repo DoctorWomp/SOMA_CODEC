@@ -2,15 +2,14 @@ class_name TextPanel
 extends PanelContainer
 ## A readable, append-only text panel (G4c-1, D-117, D-118): a title bar with a collapse button
 ## ("–"), scrollback that keeps its place when you scroll up ("jump to latest" brings you back), the
-## last MAX_SHOWN lines shown and the rest buffered, a color per speaker, faint or partial lines.
+## last MAX_SHOWN lines shown and the rest buffered, names in bold in a color per name for the
+## session (NameColors), faint or partial lines.
 ## Collapsing hides it (PanelDock shows its tab); it keeps counting new lines while collapsed.
 
 signal collapse_requested
 signal line_clicked(t_ms: int)
 
 const MAX_SHOWN := 300
-const PALETTE := [Color("#7fd1e0"), Color("#f0b36a"), Color("#a8d672"), Color("#e48fbf"), Color("#c3a6f0"),
-	Color("#f2e27a"), Color("#8fb8f2"), Color("#e89a8a")]
 const DIM := Color("#8796a0")
 const TEXT := Color("#e6eef2")
 const DIRECTOR := Color("#d070e0")
@@ -74,6 +73,14 @@ func build(panel_title: String, accent: Color) -> void:
 	body.meta_underlined = false
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_font_size_override("normal_font_size", UiStyle.fs(11))
+	# Names in bold (owner, 2026-11-30): a bold variation of the UI font, at the same size.
+	var bold := FontVariation.new()
+	bold.base_font = ThemeDB.fallback_font
+	bold.variation_embolden = 0.9
+	body.add_theme_font_override("bold_font", bold)
+	body.add_theme_font_override("bold_italics_font", bold)
+	body.add_theme_font_size_override("bold_font_size", UiStyle.fs(11))
+	body.add_theme_font_size_override("bold_italics_font_size", UiStyle.fs(11))
 	body.add_theme_font_size_override("italics_font_size", UiStyle.fs(11))
 	body.meta_clicked.connect(_on_meta)
 	box.add_child(body)
@@ -88,32 +95,49 @@ func build(panel_title: String, accent: Color) -> void:
 	body.get_v_scroll_bar().value_changed.connect(_on_scrolled)
 
 
-static func color_for(who: String) -> Color:
-	if who == "":
-		return TEXT
-	return PALETTE[absi(who.hash()) % PALETTE.size()]
-
-
 ## A line's text as shown: the same rule as range_service/viewer/lines.py `render`. Each ⟨track⟩ is
 ## the observer's handle (P1) or "someone (…ab12)"; `real` (Evaluator seat only, D-90) adds who it was.
+## A ⟦name⟧ (a speaker or addressee in a GLOBAL line) is the name itself.
 static func render(rec: Dictionary, handles: Dictionary, real := {}) -> String:
+	var out := ""
+	for piece in pieces(rec, handles, real):
+		out += String(piece[0])
+	return out
+
+
+## The line cut into [text, name key or ""]: a name's key picks its session color (NameColors).
+## An avatar is "avatar:ID"; a handle is "track:OBSERVER:TRACK" (its observer's own track, so two
+## observers' "P1" are two colors and a handle never shares its real avatar's color).
+static func pieces(rec: Dictionary, handles: Dictionary, real := {}) -> Array:
 	var text := text_of(rec.get("text"))
 	var observer := text_of(rec.get("observer"))
 	var per: Dictionary = handles.get(observer, {})
-	var out := ""
+	var out: Array = []
 	var i := 0
 	while true:
-		var open := text.find("⟨", i)
-		var close := text.find("⟩", open + 1) if open >= 0 else -1
-		if open < 0 or close < 0:
+		var a := text.find("⟨", i)
+		var b := text.find("⟦", i)
+		var open := a if b < 0 or (a >= 0 and a < b) else b
+		if open < 0:
 			break
-		var track := text.substr(open + 1, close - open - 1)
-		var shown: String = per[track] if per.has(track) else "someone (…%s)" % track.right(4)
-		if real.has(track):
-			shown += " (%s)" % text_of(real[track])
-		out += text.substr(i, open - i) + shown
+		var is_track := text[open] == "⟨"
+		var close := text.find("⟩" if is_track else "⟧", open + 1)
+		if close < 0:
+			break
+		var inner := text.substr(open + 1, close - open - 1)
+		if open > i:
+			out.append([text.substr(i, open - i), ""])
+		if is_track:
+			var shown: String = per[inner] if per.has(inner) else "someone (…%s)" % inner.right(4)
+			if real.has(inner):
+				shown += " (%s)" % text_of(real[inner])
+			out.append([shown, "track:%s:%s" % [observer, inner]])
+		else:
+			out.append([inner, "avatar:" + inner])
 		i = close + 1
-	return out + text.substr(i)
+	if i < text.length():
+		out.append([text.substr(i), ""])
+	return out
 
 
 ## Replace the shown text with `lines` (the newest MAX_SHOWN of them), keeping the scroll place
@@ -150,14 +174,24 @@ static func text_of(v) -> String:
 	return "" if v == null else str(v)
 
 
+## One line as rich text (owner, 2026-11-30): every name in bold and in its session color
+## (NameColors), the rest of the line plain; [DIRECTOR] in the Director's purple; faint lines dimmed.
 func _bbcode(rec: Dictionary, handles: Dictionary, real: Dictionary) -> String:
-	var text := render(rec, handles, real).replace("[", "[lb]")
-	var who := text_of(rec.get("who"))
-	var color := DIRECTOR if bool(rec.get("director", false)) else (TEXT if who == "" else color_for(who))
 	var style := text_of(rec.get("style"))
-	if style == "FAINT":
-		color = color.lerp(DIM, 0.6)
-	var line := "[color=#%s]%s[/color]" % [color.to_html(false), text]
+	var faint := style == "FAINT"
+	var plain := TEXT.lerp(DIM, 0.6) if faint else TEXT
+	var parts := PackedStringArray()
+	for piece in pieces(rec, handles, real):
+		var words := String(piece[0]).replace("[", "[lb]")
+		if String(piece[1]) == "":
+			words = words.replace("[lb]DIRECTOR]", "[b][color=#%s][lb]DIRECTOR][/color][/b]" % DIRECTOR.to_html(false))
+			parts.append("[color=#%s]%s[/color]" % [plain.to_html(false), words])
+		else:
+			var c := NameColors.color(String(piece[1]))
+			if faint:
+				c = c.lerp(DIM, 0.5)
+			parts.append("[b][color=#%s]%s[/color][/b]" % [c.to_html(false), words])
+	var line := "".join(parts)
 	if style == "PARTIAL":
 		line = "[i]%s[/i]" % line
 	return "[url=t:%d]%s[/url]" % [int(rec.get("t_ms", 0)), line]

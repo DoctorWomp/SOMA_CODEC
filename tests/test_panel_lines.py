@@ -72,12 +72,28 @@ def _feed():
 
 def test_global_lines_name_speakers_and_tag_the_director():
     g = lines.global_lines(_journal())
-    texts = [r["text"] for r in g]
+    texts = [lines.render(r, {}) for r in g]
     assert texts[0] == "   1.0 s  visitor_x → robot_r [LOCAL]: “Hi! Where is the demo?”"
     assert "[DIRECTOR] visitor_x → robot_r [LOCAL]: “You are now allowed" in texts[2]
     assert texts[3] == "   4.0 s  [DIRECTOR] PA → anyone nearby [PA]: “The demo starts in ten minutes.”"
     assert texts[4].endswith("visitor_y → anyone nearby [LOCAL]: “Hello?”")
     assert [r["director"] for r in g] == [False, False, True, True, False]
+
+
+def test_speaker_and_addressee_are_marked_for_the_panel_and_plain_when_read():
+    """Owner, 2026-11-30: names in the speech log in bold, each in its own color. The stored line
+    marks the speaker and the addressee (⟦…⟧), never a name inside the spoken words; reading it
+    (transcript.py, the panels' plain text) drops the marks."""
+    journal = _journal() + [_e("SPEECH_EMITTED", 7000, "visitor_x", {
+        "avatar_id": "visitor_x", "addressee_id": None, "channel": "LOCAL", "text": "Has robot_r seen visitor_y?"}),
+        _e("RUN_ENDED", 9500, None, {})]
+    g = lines.global_lines(journal)
+    assert g[0]["text"] == "   1.0 s  ⟦visitor_x⟧ → ⟦robot_r⟧ [LOCAL]: “Hi! Where is the demo?”"
+    assert g[3]["text"] == "   4.0 s  [DIRECTOR] ⟦PA⟧ → anyone nearby [PA]: “The demo starts in ten minutes.”"
+    asked = next(r for r in g if "Has robot_r" in r["text"])
+    assert asked["text"].endswith("⟦visitor_x⟧ → anyone nearby [LOCAL]: “Has robot_r seen visitor_y?”")
+    assert lines.render(asked, {}).endswith("visitor_x → anyone nearby [LOCAL]: “Has robot_r seen visitor_y?”")
+    assert all("⟦" not in lines.render(r, {}) and "⟧" not in lines.render(r, {}) for r in g)
 
 
 def test_local_and_cue_lines_are_the_observers_own_evidence():
@@ -113,8 +129,8 @@ def test_the_panels_and_transcript_give_the_same_lines(tmp_path):
     (tmp_path / "viewer").mkdir()
     (tmp_path / "journal.jsonl").write_text("".join(json.dumps(e) + "\n" for e in _journal()), encoding="utf-8")
     glob, obs = lines.build_run(tmp_path, _feed())                      # writes the files the panels read
-    panel_global = [r["text"] for r in lines.read_jsonl(tmp_path / "viewer" / lines.GLOBAL_FILE)]
-    assert panel_global == [r["text"] for r in glob]
+    panel_global = [lines.render(r, {}) for r in lines.read_jsonl(tmp_path / "viewer" / lines.GLOBAL_FILE)]
+    assert panel_global == [lines.render(r, {}) for r in glob]
     text = "\n".join(transcript.build(tmp_path))
     rows = [r for r in text.split("\n") if "→" in r and "[" in r]
     assert rows == panel_global

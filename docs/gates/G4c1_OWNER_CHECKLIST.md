@@ -35,7 +35,7 @@ Expected: everything passes. New Godot lines `test_participant_controls_t10` and
 uv run python tools/run_scenario.py SB04_POLITE_BID --mode live --model llama --watch
 ```
 
-- [ ] **F7** opens or collapses the speech log (bottom right). GLOBAL shows every line as it is said: run time, speaker, addressee or "anyone nearby", channel; a color per speaker.
+- [ ] **F7** opens or collapses the speech log (bottom right). GLOBAL shows every line as it is said: run time, speaker, addressee or "anyone nearby", channel. **Names are bold, each in its own color** (the rest of the line plain); restart the run and the colors change, but within a run a name keeps its color.
 - [ ] Press **C** until the camera follows Robot R (or `[` `]` then C): the **inner cues** panel slides out beside it (F8). It reads like "heard P1 (to it): …", "decided (model, 2765 ms; because: addressed speech)", "activity converse with P1; wakes if: addressed, target_lost". **There is no invented monologue and no judgment about anyone** (no "he seems annoyed"). Write down any line that reads like one.
 - [ ] The LOCAL tab shows what Robot R heard, with distance and clarity; a line Robot R only partly heard is faint.
 - [ ] Scroll up in either panel: it stays where you are and offers **jump to latest**.

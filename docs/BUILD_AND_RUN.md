@@ -159,7 +159,7 @@ You are Visitor X in SB-12 (SB-04 with a person in X's body; D-120). In the wind
 
 ### The speech log and the inner cues (G4c-1)
 
-In any watched run (the viewer feed on, the default with `--watch`) and in `tools/view_run.py`: **F7** the speech log (bottom right: GLOBAL, everything said; LOCAL, what the focused avatar heard), **F8** the inner cues of the avatar the camera follows (its evidence and decisions in words). The "–" in a title bar collapses a panel to a tab at the bottom-right edge, which counts new lines and restores it. `--panels open|collapsed` sets them at start; otherwise they open as you left them (a local preference). `uv run python tools/transcript.py latest` prints the same speech lines, `--cues robot_r` the same cues (D-117, D-118).
+In any watched run (the viewer feed on, the default with `--watch`) and in `tools/view_run.py`: **F7** the speech log (bottom right: GLOBAL, everything said; LOCAL, what the focused avatar heard), **F8** the inner cues of the avatar the camera follows (its evidence and decisions in words). Names are bold, each in its own color, picked at random when the window opens. The "–" in a title bar collapses a panel to a tab at the bottom-right edge, which counts new lines and restores it. `--panels open|collapsed` sets them at start; otherwise they open as you left them (a local preference). `uv run python tools/transcript.py latest` prints the same speech lines, `--cues robot_r` the same cues (D-117, D-118).
 
 ### Repeat the determinism checks under CPU load
 
