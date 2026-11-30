@@ -44,11 +44,15 @@ def stamp(ms: Any) -> str:
 
 
 def speech_text(ms: Any, speaker: str, to: Any, channel: str, text: str, director: bool = False) -> str:
-    return (f"{stamp(ms)}  {'[DIRECTOR] ' if director else ''}{speaker} → {to if to else 'anyone nearby'} "
+    """A GLOBAL line. The speaker and the addressee are marked ⟦name⟧ so a panel can show names in
+    bold and in their own color without searching the spoken words (owner, 2026-11-30); ``render``
+    drops the marks, so the text read (transcript.py, the panel) is unchanged."""
+    return (f"{stamp(ms)}  {'[DIRECTOR] ' if director else ''}⟦{speaker}⟧ → {f'⟦{to}⟧' if to else 'anyone nearby'} "
             f"[{channel}]: “{text}”")
 
 
 PLACEHOLDER = re.compile(r"⟨(anon_[a-z0-9]{10})⟩")
+NAME = re.compile(r"⟦([^⟦⟧]+)⟧")              # a speaker or addressee in a GLOBAL line (an avatar id, or PA)
 
 
 def _rec(panel: str, observer: str | None, t_ms: int, text: str, who: str | None, style: str = "NORMAL",
@@ -78,7 +82,7 @@ def render(rec: dict[str, Any], handles: dict[str, dict[str, str]], real: dict[s
         track = m.group(1)
         shown = per.get(track) or f"someone (…{track[-4:]})"
         return f"{shown} ({truth[track]})" if track in truth else shown
-    return PLACEHOLDER.sub(name, str(rec.get("text", "")))
+    return NAME.sub(lambda m: m.group(1), PLACEHOLDER.sub(name, str(rec.get("text", ""))))
 
 
 # ---------------------------------------------------------------------------------------------

@@ -3649,7 +3649,62 @@ func test_speech_log_and_cues_panels_d117_d118() -> String:
 	store.queue_free()
 	if problem != "":
 		return problem
+	problem = _name_color_checks()
+	if problem != "":
+		return problem
 	return await _panel_layout_checks(w)
+
+
+## Owner, 2026-11-30: names in bold, each in its own color, random per session launch.
+func _name_color_checks() -> String:
+	var panel := TextPanel.new()
+	add_child(panel)
+	panel.build("TEST", Color.WHITE)
+	NameColors.reset()
+	var a := {"panel": "GLOBAL", "observer": null, "t_ms": 1000, "who": "visitor_x", "style": "NORMAL", "director": false,
+		"text": "   1.0 s  ⟦visitor_x⟧ → ⟦robot_r⟧ [LOCAL]: “Has robot_r seen you?”"}
+	var b := {"panel": "GLOBAL", "observer": null, "t_ms": 2000, "who": "robot_r", "style": "NORMAL", "director": true,
+		"text": "   2.0 s  [DIRECTOR] ⟦robot_r⟧ → ⟦visitor_x⟧ [LOCAL]: “Yes.”"}
+	var x := NameColors.color("avatar:visitor_x").to_html(false)
+	var r := NameColors.color("avatar:robot_r").to_html(false)
+	var line_a := panel._bbcode(a, {}, {})
+	var line_b := panel._bbcode(b, {}, {})
+	var plain := TextPanel.render(a, {})
+	panel.queue_free()
+	if x == r:
+		return "two names got the same color"
+	for want in ["[b][color=#%s]visitor_x[/color][/b]" % x, "[b][color=#%s]robot_r[/color][/b]" % r]:
+		if not line_a.contains(want) or not line_b.contains(want):
+			return "a name is not bold in its own color in both lines: %s / %s" % [line_a, line_b]
+	if line_a.contains("[b][color=#%s]robot_r[/color][/b] seen" % r) or not line_a.contains("Has robot_r seen"):
+		return "a name inside the spoken words was styled as a name: %s" % line_a
+	if not line_b.contains("[lb]DIRECTOR]"):
+		return "the [DIRECTOR] tag is missing: %s" % line_b
+	if plain != "   1.0 s  visitor_x → robot_r [LOCAL]: “Has robot_r seen you?”":
+		return "the plain text (transcript.py's) is not the line without marks: %s" % plain
+	# Observer-local handles: robot_r's P1 and visitor_x's P1 are two people, so two colors.
+	var p1_r := NameColors.color("track:robot_r:anon_aaaaaaaaaa")
+	var p1_x := NameColors.color("track:visitor_x:anon_bbbbbbbbbb")
+	if p1_r == p1_x:
+		return "two observers' P1 got the same color"
+	# A new session starts somewhere else on the color wheel; within a session a name keeps its color.
+	if NameColors.color("avatar:visitor_x").to_html(false) != x:
+		return "a name changed color within the session"
+	# No name takes the [DIRECTOR] tag's purple, wherever the session starts.
+	for start in [0.0, 0.2, 0.5, 0.8, 0.95]:
+		NameColors.reset(start)
+		for n in 12:
+			var h := NameColors.color("avatar:n%d" % n).h
+			if absf(h - NameColors.RESERVED_HUE) < NameColors.RESERVED_WIDTH - 0.001:
+				return "a name took the Director's purple (hue %.3f, session start %.2f)" % [h, start]
+	NameColors.reset(0.0)
+	var first := NameColors.color("avatar:visitor_x")
+	NameColors.reset(0.5)
+	var second := NameColors.color("avatar:visitor_x")
+	NameColors.reset()
+	if first == second:
+		return "a new session did not give new colors"
+	return ""
 
 
 func _dock_checks(w: RangeWorld, dock: PanelDock, store: LinesStore, rig: CameraRig) -> String:

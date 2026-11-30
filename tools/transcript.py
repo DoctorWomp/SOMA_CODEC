@@ -133,7 +133,7 @@ def build(run: Path, show_all: bool = False, only: str | None = None) -> list[st
     # Speech and PA lines exactly as the speech log's GLOBAL tab shows them (one formatter, D-117).
     for line in panel_lines.global_lines(journal):
         seq += 1
-        rows.append((float(line["t_ms"]), seq, line["text"]))
+        rows.append((float(line["t_ms"]), seq, panel_lines.render(line, {})))
     for e in journal:
         kind, p, ms = e["kind"], e.get("payload", {}), e.get("sim_time_ms", 0)
         actor = e.get("actor_id")
