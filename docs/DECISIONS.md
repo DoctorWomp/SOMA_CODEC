@@ -129,6 +129,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-119 | The FN-1 counts agree for every agent (NPCs as D-108 did for Robot R) | PROPOSED (2026-11-29) |
 | D-120 | The Participant seat: a person drives one HUMAN_INPUT body through the action gate (T10) | PROPOSED (2026-11-29) |
 | D-121 | Awareness protocols P1 Declared and P2 Incognito (T11, T12) | PROPOSED (2026-11-29) |
+| D-122 | Walking while keeping a facing: a participant moves like a first-person game | PROPOSED (2026-12-01) |
 
 ---
 
