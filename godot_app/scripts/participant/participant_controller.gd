@@ -48,6 +48,8 @@ var _moving := false
 var _since_move := 99.0
 var _since_look := 99.0
 var _last_look_yaw := INF
+var _last_input := Vector2.ZERO
+var camera_rig: CameraRig            # D-122: the third-person camera follows where the person looks
 var _script: Array = []              # [{"at_s", "op", ...}] not yet played
 var _started_ms := -1
 
@@ -86,6 +88,7 @@ func request(action: String, args: Dictionary) -> Dictionary:
 
 
 ## Walk: `input` is (strafe right, forward) in -1..1, relative to the look direction. Zero stops.
+## A body that can step back and sideways keeps facing the look direction (D-122); another turns to walk.
 func move(input: Vector2) -> void:
 	var a := own()
 	if a == null:
@@ -95,7 +98,7 @@ func move(input: Vector2) -> void:
 			_moving = false
 			request("YIELD", {})                    # the world's stop (YIELD halts the body)
 		return
-	if _moving and _since_move < MOVE_RENEW_S:
+	if _moving and _since_move < MOVE_RENEW_S and input.is_equal_approx(_last_input):
 		return
 	var fwd := Vector3(-sin(look_yaw), 0, -cos(look_yaw))
 	var right := Vector3(cos(look_yaw), 0, -sin(look_yaw))
@@ -103,7 +106,13 @@ func move(input: Vector2) -> void:
 	var to := a.global_position + dir * MOVE_AHEAD_M
 	_since_move = 0.0
 	_moving = true
-	request("MOVE_TO", {"destination": {"x": snappedf(to.x, 0.01), "z": snappedf(to.z, 0.01)}})
+	_last_input = input
+	var args := {"destination": {"x": snappedf(to.x, 0.01), "z": snappedf(to.z, 0.01)}}
+	if a.can_hold_facing():
+		# D-122 (owner, 2026-12-01): like a first-person game, the body keeps facing where the person
+		# looks: W forward, S back, A and D sidestep, at the body's own backward and sideways limits.
+		args["face_yaw_rad"] = snappedf(look_yaw, 0.001)
+	request("MOVE_TO", args)
 
 
 ## Look: the view's yaw and pitch. The head follows through LOOK_AT (rate-limited); the camera
@@ -111,6 +120,8 @@ func move(input: Vector2) -> void:
 func look(yaw: float, pitch := 0.0) -> void:
 	look_yaw = wrapf(yaw, -PI, PI)
 	look_pitch = clampf(pitch, -1.2, 1.2)
+	if camera_rig != null:
+		camera_rig.follow_yaw = look_yaw
 	var a := own()
 	if a == null or _since_look < LOOK_RENEW_S:
 		return

@@ -28,6 +28,7 @@ const ORBIT_FOCUS_HEIGHT := 1.0
 const MIN_ORBIT_DISTANCE := 1.5
 const MAX_ORBIT_DISTANCE := 60.0
 
+var follow_yaw := NAN          # D-122: a participant's view direction for FOLLOW (NAN: behind the body)
 var mode: Mode = Mode.FREE
 var camera: Camera3D
 var targets: Array = []
@@ -180,7 +181,7 @@ func _apply() -> void:
 		global_transform = Transform3D(view_basis, _clip(focus, focus + view_basis.z * orbit_distance))
 	elif mode == Mode.FOLLOW and t != null:
 		var focus := t.global_position + Vector3.UP * ORBIT_FOCUS_HEIGHT
-		var view_basis := Basis.from_euler(Vector3(FOLLOW_PITCH, t.rotation.y, 0))
+		var view_basis := Basis.from_euler(Vector3(FOLLOW_PITCH, t.rotation.y if is_nan(follow_yaw) else follow_yaw, 0))
 		var want := t.global_position + Vector3.UP * FOLLOW_HEIGHT + view_basis.z * follow_distance
 		var at := _clip(focus, want)
 		if (focus - at).length() > 0.01:

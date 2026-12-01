@@ -306,6 +306,12 @@
         },
         "target_id": {
           "$ref": "#/$defs/target_ref"
+        },
+        "face_yaw_rad": {
+          "description": "D-122: keep facing this yaw while walking (backpedal, strafe), at the body's backward and sideways speed limits. Only bodies that declare them; others are refused CAPABILITY_DENIED.",
+          "type": "number",
+          "minimum": -3.15,
+          "maximum": 3.15
         }
       },
       "oneOf": [

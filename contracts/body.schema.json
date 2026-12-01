@@ -108,6 +108,18 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 20
+        },
+        "max_backward_speed_m_s": {
+          "description": "D-122: walking backward while keeping its facing (MOVE_TO with face_yaw_rad). Absent or 0: the body cannot; it turns to walk.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "max_sideways_speed_m_s": {
+          "description": "D-122: stepping sideways while keeping its facing. Absent or 0: the body cannot (a skid-steer base, for example).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
         }
       }
     },

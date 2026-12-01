@@ -90,6 +90,7 @@ const TESTS := [
 	"test_participant_controls_t10",
 	"test_speech_log_and_cues_panels_d117_d118",
 	"test_view_bar_text_sizes_and_chat_default",
+	"test_participant_fps_walking_d122",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -3994,4 +3995,75 @@ func _view_bar_layout_checks(w: RangeWorld) -> String:
 		vp.queue_free()
 		if problem != "":
 			return problem
+	return ""
+
+
+## D-122 (owner, 2026-12-01): as a participant, W A S D all walked forward wherever pressed. Now, like
+## a first-person game: W forward, S back, A and D sidestep, the body keeping the look direction, at
+## the human walker's backward and sideways limits; stopping slows along the step (no lurch forward);
+## a body that declares no such speeds (the wheeled robot) is refused.
+func test_participant_fps_walking_d122() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var av := await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 22.0, 12.0, 0.0]])
+	w.set_controller("visitor_x", "HUMAN_INPUT")
+	w.dispatcher.set_seat("PARTICIPANT", "visitor_x")
+	var pc := ParticipantController.new()
+	add_child(pc)
+	pc.setup(w, w.dispatcher, "visitor_x")
+	var rig := CameraRig.new()
+	add_child(rig)
+	pc.camera_rig = rig
+	for i in 12:
+		await get_tree().physics_frame
+	var x: Avatar = av["visitor_x"]
+	var yaw := x.rotation.y
+	pc.look(yaw)
+	if absf(wrapf(rig.follow_yaw - yaw, -PI, PI)) > 0.001:
+		pc.queue_free()
+		rig.queue_free()
+		return "the third-person camera does not follow the look direction"
+	var facing := Vector3(-sin(yaw), 0, -cos(yaw))
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var problem := ""
+	for case in [["back", Vector2(0, -1), -facing, x.max_backward_speed], ["right", Vector2(1, 0), right, x.max_sideways_speed],
+			["left", Vector2(-1, 0), -right, x.max_sideways_speed], ["forward", Vector2(0, 1), facing, x.max_speed]]:
+		var start := x.global_position
+		var fastest := 0.0
+		var turned := 0.0
+		for i in 60:
+			pc.move(case[1])
+			await get_tree().physics_frame
+			fastest = maxf(fastest, Vector2(x.velocity.x, x.velocity.z).length())
+			turned = maxf(turned, absf(wrapf(x.rotation.y - yaw, -PI, PI)))
+		pc.move(Vector2.ZERO)
+		var at_stop := x.global_position
+		for i in 40:
+			await get_tree().physics_frame
+		var d := x.global_position - start
+		var along := d.dot(case[2])
+		var after := (x.global_position - at_stop).dot(case[2])
+		if not bool(pc.results[-2]["result"].get("accepted", false)):
+			problem = "%s: the walk was refused: %s" % [case[0], pc.results[-2]]
+		elif along < 0.3:
+			problem = "%s: the body did not go that way (%.2f m along it, moved %s)" % [case[0], along, d]
+		elif turned > 0.1:
+			problem = "%s: the body turned %.2f rad instead of keeping the look direction" % [case[0], turned]
+		elif fastest > float(case[3]) + 0.05:
+			problem = "%s: %.2f m/s, over the body's limit %.2f" % [case[0], fastest, case[3]]
+		elif after < -0.01:
+			problem = "%s: stopping moved the body the other way (%.3f m): a lurch" % [case[0], after]
+		if problem != "":
+			break
+	pc.queue_free()
+	rig.queue_free()
+	if problem != "":
+		return problem
+	# A body with no backward or sideways speed is refused (the world's rule, whoever asks).
+	var r := w.actions.submit(_req("robot_r", w.clock.tick, "MOVE_TO", {"destination": {"x": 15.0, "z": 12.0}, "face_yaw_rad": 0.0}, 1),
+		["robot_r"])
+	if String(r["reason_code"]) != "CAPABILITY_DENIED":
+		return "a robot without backward or sideways speeds was not refused: %s" % r
+	var bad := w.actions.submit(_req("robot_r", w.clock.tick, "MOVE_TO", {"face_yaw_rad": 0.0}, 2), ["robot_r"])
+	if String(bad["reason_code"]) != "INVALID_SCHEMA":
+		return "a facing without a destination was not refused: %s" % bad
 	return ""
