@@ -11,12 +11,14 @@ Everything below is on your PC. Close what holds GPU memory first (OWNER_SETUP_W
 
 ## 1. Update
 
+G4c-1 is merged (#40, #41), with a review fix: an invitation anywhere in Robot R's answer now guides (D-115 amended), so work on `main`.
+
 ```powershell
 cd G:\SOMA_CODEC
 ```
 
 ```powershell
-git fetch origin && git checkout claude/youthful-volta-513zpl && git pull
+git checkout main && git pull
 ```
 
 ```powershell
