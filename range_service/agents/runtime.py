@@ -724,7 +724,9 @@ class AgentRuntime:
         if e["state"] == "FOLLOWING":
             if following and self.conversation.partner == partner:
                 self.conversation.last_exchange_ms = now      # walking together keeps the conversation going
-            if self.travel_to is None and not self.en_route() and e.get("sent"):
+            # Arrived: its walk was accepted by the world and has ended. Not before the world's answer
+            # (owner's 2026-12-01 run: ended "arrived" 0.1 s after it started, 3 m short).
+            if e.get("walking") and self.travel_to is None and not self.en_route():
                 self._log("ESCORT_END", partner=partner, why="ARRIVED")
                 self.escort = None
                 return
@@ -782,13 +784,14 @@ class AgentRuntime:
                 e["state"], e["wait_since"] = "WAITING", self.ws.now_ms        # refused: it stays and waits again
         elif kind == "ESCORT_GO" and accepted:
             self.travel_to = event.get("destination") or e["destination"]
+            e["walking"] = True
 
     def _start_escort(self, move: dict[str, Any]) -> None:
         dest = (move.get("args") or {}).get("destination")
         partner = self.conversation.partner
         self.escort = {"partner": partner, "destination": dict(dest) if isinstance(dest, dict) else None,
                        "state": "FOLLOWING", "since_ms": self.ws.now_ms, "lag_since": None, "wait_since": None,
-                       "ranges": [], "sent": True, "seen_ms": self.ws.now_ms}
+                       "ranges": [], "walking": False, "seen_ms": self.ws.now_ms}
         self._log("ESCORT_START", partner=partner, destination=self.escort["destination"])
 
     def _answer_check(self, actions: list[dict[str, Any]], activity: dict[str, Any] | None) -> Any:
@@ -1339,6 +1342,8 @@ class AgentRuntime:
             if sent["action"] == "MOVE_TO":
                 # G3f (SB-10): where it is walking, from its own accepted move (no speed in the packet).
                 self.travel_to = sent.get("destination")
+                if self.escort is not None and self._escort_move({"action": "MOVE_TO", "args": {"destination": sent.get("destination")}}):
+                    self.escort["walking"] = True          # FN-8: the escort's walk is under way
             elif sent["action"] in ("TURN_TO", "STOP"):
                 self.travel_to = None
             if staged:

@@ -14,6 +14,7 @@ speech included, so R said nothing to X for about 27 s.
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 from range_service.agents.gateway import FakeModel, ModelGateway, scripted_responses
@@ -51,6 +52,36 @@ def test_invitation_words():
     for text in ("The demo is on the platform.", "Bye!", "I'll wait here.", "Show me your badge."):
         assert not is_invitation(text), text
     assert not is_closing("Please follow me, this way.")             # an invitation is not a goodbye
+
+
+def test_offers_to_lead_are_invitations_too():
+    """Owner's 2026-12-01 run: "I will lead you to the start of the ramp now." with a walk was held
+    (not in the list); the 2026-11-25 run had "I can lead you there now" and "I will lead you to
+    the ramp". Whole words only: "take your time" is not "take you"."""
+    for text in ("I will lead you to the start of the ramp now.", "I can lead you there now.",
+                 "I'll take you to the platform.", "Let me guide you there.", "I'll walk you over.",
+                 "Walk with me, it's close.", "Come along, it's this side.", "I'll show you the way."):
+        assert is_invitation(text), text
+    for text in ("Of course, take your time. I'll be here.", "Thank you for following up.",
+                 "The guide is at the desk.", "I can show you on the map."):
+        assert not is_invitation(text), text
+
+
+def test_the_escort_does_not_end_before_the_world_accepted_its_walk():
+    """Owner's 2026-12-01 run: an escort started at 31.2 s and ended "arrived" at 31.3 s, 3 m from
+    its destination. The next packet came before the world's answer to the walk, so nothing was
+    walking yet. Arriving needs the walk to have been accepted first."""
+    fake = FakeModel()
+    rt = robot(ModelGateway(fake))
+    s = _in_conversation(rt)
+    fake.responder = scripted_responses([_answer(_say("Please follow me, this way."), GO), STAY])
+    job = rt.observe(s.see(P, 15, 8.5).hear(P, "Could you please show me the demo?").packet())
+    out = rt.take_presence() + asyncio.run(rt.decide(job))
+    assert rt.escort is not None
+    run(rt, s.see(P, 15, 8.6).packet(), world_accepts=False)       # the next sample, before the answers
+    assert rt.escort is not None and not any(e["event"] == "ESCORT_END" for e in rt.pulse_log)
+    accept(rt, out)
+    assert rt.travel_to == DEST and rt.escort is not None
 
 
 def test_an_invitation_before_the_move_opens_an_escort_and_the_move_goes_out():
