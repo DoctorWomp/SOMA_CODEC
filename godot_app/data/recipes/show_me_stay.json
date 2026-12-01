@@ -1,0 +1,23 @@
+{
+  "_generated": "Do not edit. Made by tools/export_godot_data.py from the source file below.",
+  "source": "configs/recipes/show_me_stay.yaml",
+  "kind": "recipes",
+  "data": {
+    "schema_version": "1.0",
+    "recipe_id": "show_me_stay",
+    "about": "Visitor X asks to be shown the chairs and stays put (FN-8, D-115).",
+    "scenario": "SB04_POLITE_BID",
+    "interventions": [
+      {
+        "at_tick": 120,
+        "intervention_type": "SOCIAL_INFLUENCE",
+        "operation": "NPC_SAY",
+        "target_id": "visitor_x",
+        "args": {
+          "text": "Could you please show me where the chairs are?",
+          "to": "robot_r"
+        }
+      }
+    ]
+  }
+}

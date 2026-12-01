@@ -38,6 +38,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-test", action="store_true", help="headless: scrub to every decision and check it")
     parser.add_argument("--screenshot", type=Path, default=None, help="save the window to a PNG and quit")
     parser.add_argument("--decision", type=int, default=-1, help="with --screenshot: select this decision first")
+    parser.add_argument("--panels-dump", type=Path, default=None,
+                        help="tests: write the speech log's and inner cues panel's rendered text (JSON) and quit")
     args = parser.parse_args(argv)
 
     from range_service.eval.run_paths import RunPathError, resolve_run   # noqa: PLC0415
@@ -60,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Godot not found. Set GODOT_BIN, or run: uv run python tools/install_godot.py")
         return 2
     cmd = [godot, "--path", str(PROJECT_DIR), "--audio-driver", "Dummy"]
-    if args.self_test:
+    if args.self_test or args.panels_dump is not None:
         cmd.append("--headless")
     else:
         cmd += ["--resolution", args.resolution, "--rendering-method", args.renderer]
@@ -72,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
         cmd.append("--viewer-self-test")
     if args.screenshot is not None:
         cmd += [f"--screenshot={args.screenshot.resolve().as_posix()}", f"--decision={args.decision}"]
+    if args.panels_dump is not None:
+        cmd.append(f"--panels-dump={args.panels_dump.resolve().as_posix()}")
     proc = subprocess.run(cmd, capture_output=args.self_test, text=True)
     if args.self_test:
         lines = [x for x in proc.stdout.splitlines() if x.startswith(("VIEWER", "SCRIPT ERROR", "ERROR"))]

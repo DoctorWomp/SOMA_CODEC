@@ -20,6 +20,10 @@ extends Node3D
 ## Replay: -- --replay=RUN/viewer opens the layer viewer on a finished run without a world
 ## (tools/view_run.py); --viewer-self-test scrubs to every decision of the observer, prints a summary
 ## line and quits (tools/godot_check.py).
+##
+## G4c-1 (D-120, D-121): -- --seat=participant --as=AVATAR drives that avatar (HUMAN_INPUT) through
+## the action gate; --spawn=AVATAR:SPAWN starts an avatar at another spawn point (a P2 entrance);
+## --participant-script=PATH plays a participant's moves and lines (tests only).
 
 const MAP_ID := "sandbox_flats"
 
@@ -69,6 +73,14 @@ var viewer_store: ViewerStore
 var layer_viewer: LayerViewer
 var evaluator_panel: EvaluatorPanel
 var director_panel: DirectorPanel       # G4b: the Director console (Director seat only, F6)
+var participant_as := ""                # G4c-1: the avatar a participant drives (HUMAN_INPUT)
+var participant_script := ""
+var spawn_overrides := {}
+var participant: ParticipantController
+var lines_store: LinesStore             # G4c-1 (D-117, D-118): the speech log and inner cues lines
+var panel_dock: PanelDock
+var panels_initial := ""                # --panels=open|collapsed (tests); else the viewer preference
+var panels_dump := ""                   # replay: write the panels' rendered text to PATH and quit (tests)
 var viewer_open_s := 0.0
 
 
@@ -163,6 +175,19 @@ func _read_args() -> void:
 			screenshot_path = arg.trim_prefix("--screenshot=")
 		elif arg.begins_with("--recipe="):
 			recipe_id = arg.trim_prefix("--recipe=")
+		elif arg.begins_with("--panels-dump="):
+			panels_dump = arg.trim_prefix("--panels-dump=")
+		elif arg.begins_with("--panels="):
+			panels_initial = arg.trim_prefix("--panels=")
+		elif arg.begins_with("--as="):
+			participant_as = arg.trim_prefix("--as=")
+		elif arg.begins_with("--participant-script="):
+			participant_script = arg.trim_prefix("--participant-script=")
+		elif arg.begins_with("--spawn="):
+			for pair in arg.trim_prefix("--spawn=").split(",", false):
+				var parts := pair.split(":")
+				if parts.size() == 2:
+					spawn_overrides[parts[0]] = parts[1]
 		elif arg.begins_with("--decision="):
 			screenshot_decision = int(arg.trim_prefix("--decision="))
 
@@ -191,6 +216,9 @@ func _run_scenario() -> void:
 	scenario_player = ScenarioPlayer.new()
 	scenario_player.run_seed = run_seed if _seed_given else int(scen["default_seed"])
 	scenario_player.recipe_id = recipe_id
+	scenario_player.spawn_overrides = spawn_overrides
+	if seat_name == "PARTICIPANT":
+		scenario_player.participant_avatar = participant_as
 	scenario_player.journal_path = journal_path
 	if journal_path == "auto":
 		scenario_player.journal_path = Journal.new_default_path("%s_%s" % [scenario_id, Time.get_datetime_string_from_system().replace(":", "-")])
@@ -204,11 +232,12 @@ func _run_scenario() -> void:
 	add_child(camera_rig)
 	camera_rig.set_targets(world.avatar_list())
 	camera_rig.look_from(Vector3(15, 24, 33), Vector3(15, 0, 9))
-	if viewer_observer != "":
+	if viewer_observer != "" and seat_name != "PARTICIPANT":
 		camera_rig.select_avatar(viewer_observer)
 	hud = Hud.new()
 	hud.setup(world, camera_rig, null)
 	add_child(hud)
+	_setup_participant()
 	sense_view = SenseView.new()
 	sense_view.setup(world, camera_rig)
 	add_child(sense_view)
@@ -275,10 +304,34 @@ func _start_link_if_asked() -> void:
 func _take_seat() -> void:
 	dispatcher = world.dispatcher
 	dispatcher.operator_log_path = operator_log_path
+	if seat_name == "PARTICIPANT":
+		# G4c-1 (D-120): a participant takes a body; only a HUMAN_INPUT one (D-91).
+		if participant_as == "" or not world.set_controller(participant_as, "HUMAN_INPUT"):
+			push_warning("main: a participant needs --as=AVATAR (one of the cast); taking the SPECTATOR seat")
+			seat_name = "SPECTATOR"
+		else:
+			dispatcher.set_seat("PARTICIPANT", participant_as)
+			seat_name = dispatcher.seat
+			return
 	if not dispatcher.set_seat(seat_name if seat_name != "PARTICIPANT" else "SPECTATOR"):
 		push_warning("main: unknown seat '%s'; taking the SPECTATOR seat" % seat_name)
 		dispatcher.set_seat("SPECTATOR")
 	seat_name = dispatcher.seat
+
+
+## G4c-1 (D-120): the participant's controls, its own avatar's third-person camera (C: first person).
+func _setup_participant() -> void:
+	if seat_name != "PARTICIPANT":
+		return
+	participant = ParticipantController.new()
+	add_child(participant)
+	participant.setup(world, dispatcher, participant_as)
+	camera_rig.select_avatar(participant_as)
+	camera_rig.set_mode(CameraRig.Mode.FOLLOW)
+	if participant_script != "":
+		participant.load_script(participant_script)
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _setup_viewer(dir: String, live: bool, first_observer: String) -> void:
@@ -310,6 +363,21 @@ func _setup_viewer(dir: String, live: bool, first_observer: String) -> void:
 		layer_viewer.decision_selected.connect(func(id: String) -> void: evaluator_panel.show_for(layer_viewer.observer, id))
 	if viewer_mode == "open" or replay_dir != "":
 		toggle_viewer()
+	_setup_panels(dir, live)
+
+
+## G4c-1 (D-117, D-118): the speech log (F7) and the inner cues panel (F8), from the run's lines.
+func _setup_panels(dir: String, live: bool) -> void:
+	lines_store = LinesStore.new()
+	add_child(lines_store)
+	lines_store.open(dir, dispatcher, live)
+	var layer := CanvasLayer.new()
+	layer.name = "PanelLayer"
+	layer.layer = 7
+	add_child(layer)
+	panel_dock = PanelDock.new()
+	layer.add_child(panel_dock)
+	panel_dock.setup(lines_store, dispatcher, camera_rig, layer_viewer, participant, replay_dir != "", panels_initial)
 
 
 ## G4b: the Director console, created only for the Director seat (F6 shows it).
@@ -321,11 +389,7 @@ func _setup_director_panel() -> void:
 	layer.name = "DirectorLayer"
 	layer.layer = 6
 	add_child(layer)
-	director_panel.anchor_top = 0.55
-	director_panel.anchor_right = 0.41
-	director_panel.anchor_bottom = 1.0
-	director_panel.offset_left = 8
-	director_panel.offset_bottom = -8
+	DirectorPanel.place(director_panel)
 	layer.add_child(director_panel)
 
 
@@ -393,12 +457,20 @@ func _run_replay() -> void:
 	back.anchor_bottom = 1.0
 	bg.add_child(back)
 	var help := Label.new()
-	help.text = "SOMA RANGE · layer viewer · REPLAY · seat %s\n[ ] observer · F3 viewer · F4 EVALUATOR TRUTH (Evaluator seat)\n, . step 1 s (Shift 10 s) · N / P decision · - = zoom" % seat_name
+	help.text = "SOMA RANGE · layer viewer · REPLAY · seat %s\n[ ] observer · F3 viewer · F4 EVALUATOR TRUTH (Evaluator seat)\n, . step 1 s (Shift 10 s) · N / P decision · - = zoom · F7 speech log · F8 inner cues (click a line to seek)" % seat_name
 	help.position = Vector2(12, 12)
 	help.add_theme_color_override("font_color", Color("#e6eef2"))
 	bg.add_child(help)
 	_setup_viewer(replay_dir, false, viewer_observer)
-	if viewer_self_test:
+	if panels_dump != "":
+		# G4c-1 (D-117, D-118): the panels' text exactly as rendered, for the comparison with transcript.py.
+		var observer := layer_viewer.observer
+		var out := {"observer": observer, "global": TextPanel.rendered(lines_store.global_lines, lines_store.handles),
+			"local": TextPanel.rendered(lines_store.local_lines.get(observer, []), lines_store.handles),
+			"cues": TextPanel.rendered(lines_store.cue_lines.get(observer, []), lines_store.handles)}
+		_write_json(panels_dump, out)
+		get_tree().quit(0)
+	elif viewer_self_test:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var code := self_test()

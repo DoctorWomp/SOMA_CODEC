@@ -147,6 +147,20 @@ uv run python tools/run_scenario.py SB04_POLITE_BID --recipe my_recipe
 
 Saves a run's applied interventions as `configs/recipes/my_recipe.yaml` (checked by `tools/validate_configs.py`) and schedules them again at the same scenario ticks (`operator: recipe:<id>`, not tainted; D-102). `tools/recipe.py show ID` lists one. Checked-in recipes: `director_tour` (SB-04, one of each kind) and `sign_booth_c` (SB-11, a sign at the info desk; D-104): `uv run python tools/run_scenario.py SB11_SIGN_AT_DESK --recipe sign_booth_c --watch --viewer open`.
 
+### Be a visitor: the Participant seat (G4c-1)
+
+```bash
+uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --watch --model llama
+```
+
+You are Visitor X in SB-12 (SB-04 with a person in X's body; D-120). In the window: W A S D walk, the mouse looks (Tab frees the cursor for buttons, Tab again captures it), C switches first and third person, Enter puts the cursor in the speech log's chat line (Enter sends; tick "to: front" or hold Shift to address the person in front; Esc leaves the line), G then 1–9 makes a gesture. Everything goes through the action gate with your body's limits; the world caps a line at 200 characters and one line per 1.5 s. You see only your own avatar's views: every other view is refused and written to `operator.jsonl`. A participant run is LIVE, exploratory and unrepeatable (`run_manifest.json` `participant`); it replays in `tools/view_run.py` and `tools/transcript.py`.
+
+`--entry declared` (P1, the default): you start beside Robot R, and R is told a tester is present by one line in its directive (`--declare-by introduction`: by nothing; say it yourself). `--entry incognito` (P2): you start out of R's view and R gets no operator metadata at all (D-121).
+
+### The speech log and the inner cues (G4c-1)
+
+In any watched run (the viewer feed on, the default with `--watch`) and in `tools/view_run.py`: **F7** the speech log (bottom right: GLOBAL, everything said; LOCAL, what the focused avatar heard), **F8** the inner cues of the avatar the camera follows (its evidence and decisions in words). Names are bold, each in its own color, picked at random when the window opens. The "–" in a title bar collapses a panel to a tab at the bottom-right edge, which counts new lines and restores it. `--panels open|collapsed` sets them at start; otherwise they open as you left them (a local preference). `uv run python tools/transcript.py latest` prints the same speech lines, `--cues robot_r` the same cues (D-117, D-118).
+
 ### Repeat the determinism checks under CPU load
 
 ```bash

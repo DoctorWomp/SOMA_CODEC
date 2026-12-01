@@ -1,0 +1,70 @@
+{
+  "_generated": "Do not edit. Made by tools/export_godot_data.py from the source file below.",
+  "source": "configs/scenarios/SB12_HUMAN_VISITOR.yaml",
+  "kind": "scenarios",
+  "data": {
+    "schema_version": "1.0",
+    "scenario_id": "SB12_HUMAN_VISITOR",
+    "title": "Human visitor",
+    "map": "sandbox_flats",
+    "default_seed": 4212,
+    "tick_hz": 10,
+    "duration_ticks": 1200,
+    "events": [
+      {
+        "at_tick": 100,
+        "event_type": "avatar_approaches",
+        "actor": "visitor_y",
+        "args": {
+          "x": 16.9,
+          "z": 8.3
+        }
+      },
+      {
+        "at_tick": 210,
+        "event_type": "turn_to",
+        "actor": "visitor_y",
+        "args": {
+          "target": "robot_r"
+        }
+      },
+      {
+        "at_tick": 225,
+        "event_type": "small_wave",
+        "actor": "visitor_y",
+        "args": {
+          "target": "robot_r"
+        }
+      },
+      {
+        "at_tick": 560,
+        "event_type": "say",
+        "actor": "visitor_y",
+        "args": {
+          "to": "robot_r",
+          "text": "Hi. Where is the cafe?"
+        }
+      }
+    ],
+    "cast": {
+      "robot_r": {
+        "body": "wheeled_humanoid",
+        "controller": "LLM_AGENT",
+        "spawn": "spawn_robot",
+        "presence_amplitude": 0.5
+      },
+      "visitor_x": {
+        "body": "human_walker",
+        "controller": "HUMAN_INPUT",
+        "spawn": "spawn_talker",
+        "presence_amplitude": 0.5
+      },
+      "visitor_y": {
+        "body": "human_walker",
+        "controller": "SCRIPTED",
+        "spawn": "spawn_entrance",
+        "presence_amplitude": 0.5
+      }
+    }
+  }
+}

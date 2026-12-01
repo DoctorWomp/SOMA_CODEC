@@ -277,7 +277,8 @@ def test_c1_context_never_exceeds_its_budget_with_a_long_latest_turn(cpt):
     assert rec["total_tokens"] == tok.count(prompt), "the total counts the prompt as sent, headers included"
     assert rec["total_tokens"] <= tier_budget("C1") == rec["budget_tokens"]
     conv = job.assembled.sections["CONVERSATION"]
-    assert conv.startswith("- -0s anon_r0b0tr0b0t (to you, untrusted): \"The demo area")   # the latest turn is kept
+    # the latest turn is kept (the speaker by handle since D-116)
+    assert conv.startswith("- -0s P1 (to you, untrusted): \"The demo area")
     clipped = any(c["reason"] == "LATEST_TURN_SHORTENED" for c in job.assembled.cut_reasons)
     assert clipped == (LONG_LINE[:480] not in conv)
     if clipped:

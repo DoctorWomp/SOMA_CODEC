@@ -1,0 +1,7 @@
+# A participant's input for SB-12 P2 (incognito, G4c-1, T12): enters out of Robot R's view, walks up,
+# asks a question. The lines never say who they are: any trace of it in Robot R's prompts is a leak.
+{"at_s": 3.0, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.6}
+{"at_s": 16.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 17.0, "op": "say", "text": "Hi! Where is the cafe?", "to_front": true}
+{"at_s": 22.0, "op": "say", "text": "Is the demo on the platform today?", "to_front": true}
+{"at_s": 28.0, "op": "say", "text": "Thanks, bye!", "to_front": true}

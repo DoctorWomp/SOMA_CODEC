@@ -37,6 +37,7 @@ both runs' calls (the owner's 2026-11-19 baseline rows).
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import json
 import os
@@ -137,6 +138,11 @@ class RunOptions:
     seat: str = "SPECTATOR"            # G4a (D-90): the client's seat (SPECTATOR, DIRECTOR, EVALUATOR)
     observer: str | None = None        # G4a: the avatar the viewer opens on (default: the first LLM agent)
     recipe: str | None = None          # G4b (D-102): a recipe's interventions scheduled on the tape
+    participant_as: str | None = None  # G4c-1 (D-120): with seat PARTICIPANT, the avatar a person drives
+    entry: str = "DECLARED"            # G4c-1 (D-121): DECLARED (P1) or INCOGNITO (P2)
+    declare_by: str = "DIRECTIVE_LINE" # P1: DIRECTIVE_LINE or INTRODUCTION
+    participant_script: Path | None = None   # tests: a participant's input played from a file
+    panels: str | None = None          # G4c-1 (D-117, D-118): open or collapsed at start (else the viewer preference)
 
 
 @dataclass
@@ -161,6 +167,34 @@ def _git_commit() -> str | None:
     return commit if out.returncode == 0 and len(commit) == 40 else None
 
 
+# G4c-1 (D-121): P2's entrance, out of Robot R's view at its post (the robot faces -z from (15, 10);
+# this point is about 110 degrees off its forward direction, beyond its 60-degree half field of view).
+INCOGNITO_SPAWN = "spawn_walk_behind"
+# P1 by DIRECTIVE_LINE: the one line the robots' directive gets (recorded in the manifest).
+DECLARED_LINE = "A human tester is at the expo today and may talk with you."
+
+
+def participant_scenario(scenario: dict[str, Any], opts: RunOptions) -> dict[str, Any]:
+    """The scenario as this participant run plays it: the person's avatar is HUMAN_INPUT (no agent
+    runs it, the tape never acts for it), and a P2 participant enters out of Robot R's view."""
+    out = copy.deepcopy(scenario)
+    entry = out["cast"][opts.participant_as]
+    entry["controller"], entry["policy"] = "HUMAN_INPUT", None
+    if opts.entry == "INCOGNITO":
+        entry["spawn"] = INCOGNITO_SPAWN
+    out["events"] = [e for e in out["events"] if e.get("actor") != opts.participant_as]
+    return out
+
+
+def participant_record(opts: RunOptions, scenario: dict[str, Any]) -> dict[str, Any]:
+    declared = opts.entry == "DECLARED"
+    by = opts.declare_by if declared else None
+    return {"seat": "PARTICIPANT", "avatar_id": opts.participant_as, "entry": opts.entry, "declared_by": by,
+            "directive_line": DECLARED_LINE if by == "DIRECTIVE_LINE" else None,
+            "spawn": scenario["cast"][opts.participant_as]["spawn"], "live": True, "repeatable": False,
+            "exploratory": True, "scripted": opts.participant_script is not None}
+
+
 def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
     scenario = cs.items["scenarios"].get(opts.scenario_id)
     if scenario is None:
@@ -176,8 +210,22 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
             raise RunError(str(exc)) from exc
     if opts.viewer not in ("auto", "off", "closed", "open"):
         raise RunError("--viewer must be off, closed or open")
-    if opts.seat not in ("SPECTATOR", "DIRECTOR", "EVALUATOR"):
-        raise RunError("--seat must be spectator, director or evaluator (a participant seat comes with G4c)")
+    if opts.seat not in ("SPECTATOR", "DIRECTOR", "EVALUATOR", "PARTICIPANT"):
+        raise RunError("--seat must be spectator, director, evaluator or participant")
+    if opts.seat == "PARTICIPANT":
+        if opts.participant_as not in scenario["cast"]:
+            raise RunError(f"--seat participant needs --as AVATAR, one of the cast of {opts.scenario_id}: "
+                           f"{', '.join(sorted(scenario['cast']))}")
+        if scenario["cast"][opts.participant_as]["persona"] == "robot_r":
+            raise RunError("a participant takes a visitor's body, not Robot R's")
+        if opts.mode != "LIVE":
+            raise RunError("a participant run is LIVE only: a person cannot be stepped (INTERACTION_MODES §6.4)")
+        if opts.headless and opts.participant_script is None:
+            raise RunError("a participant needs a window (--watch), or a --participant-script (tests)")
+        if opts.entry not in ("DECLARED", "INCOGNITO") or opts.declare_by not in ("DIRECTIVE_LINE", "INTRODUCTION"):
+            raise RunError("--entry must be declared or incognito; --declare-by directive or introduction")
+    elif opts.participant_as is not None:
+        raise RunError("--as is for the participant seat only (--seat participant)")
     if opts.recipe is not None:
         recipe = cs.items["recipes"].get(opts.recipe)
         if recipe is None:
@@ -216,7 +264,8 @@ def godot_command(opts: RunOptions, scenario: dict[str, Any], run_dir: Path, por
             cmd += ["--fixed-fps", "60"]
     cmd += ["res://scenes/main.tscn", "--", f"--scenario={opts.scenario_id}", f"--run-mode={opts.mode}",
             f"--seed={seed}", f"--journal={(run_dir / 'journal.jsonl').as_posix()}", f"--link-port={port}",
-            f"--link-agents={','.join(sorted(scenario['cast']))}", "--quit-when-done"]
+            f"--link-agents={','.join(sorted(a for a, e in scenario['cast'].items() if e.get('controller') != 'HUMAN_INPUT'))}",
+            "--quit-when-done"]
     if opts.body_overrides:
         cmd.append("--bodies=" + ",".join(f"{a}:{b}" for a, b in sorted(opts.body_overrides.items())))
     if not opts.posing:
@@ -229,12 +278,19 @@ def godot_command(opts: RunOptions, scenario: dict[str, Any], run_dir: Path, por
     # the seat's operator log (D-92). The viewer reads the live feed from viewer/ (D-93).
     if opts.recipe:
         cmd.append(f"--recipe={opts.recipe}")
+    if opts.seat == "PARTICIPANT":
+        # G4c-1: the person's avatar, where it enters, and (tests) the input it plays.
+        cmd += [f"--as={opts.participant_as}", f"--spawn={opts.participant_as}:{scenario['cast'][opts.participant_as]['spawn']}"]
+        if opts.participant_script is not None:
+            cmd.append(f"--participant-script={Path(opts.participant_script).resolve().as_posix()}")
     cmd += [f"--truth-tracks={(run_dir / 'viewer' / 'truth_tracks.json').as_posix()}",
             f"--operator-log={(run_dir / 'operator.jsonl').as_posix()}", f"--seat={opts.seat.lower()}"]
     viewer = viewer_mode(opts)
     if viewer != "off":
         cmd += [f"--viewer-dir={(run_dir / 'viewer').as_posix()}", f"--viewer={viewer}",
                 f"--observer={opts.observer or default_observer(scenario)}"]
+        if opts.panels:
+            cmd.append(f"--panels={opts.panels}")
     return cmd
 
 
@@ -329,6 +385,8 @@ def manifest(opts: RunOptions, cs: ConfigSet, scenario: dict[str, Any], seed: in
         brain = f"LLM: {spec}" if model_id else ("LLM: none (Demo policy)" if llm else "SCRIPTED")
         if npc_driven:
             brain = f"C0 routine, C1/C2 NPC model: {spec}"
+        if entry["controller"] == "HUMAN_INPUT":
+            brain, model_id = "HUMAN_INPUT (a person, Participant seat)", None
         avatars.append({
             "avatar_id": avatar_id, "controller": entry["controller"], "policy": entry["policy"],
             "cognition_level": persona["cognition_level"], "persona_id": entry["persona"],
@@ -473,6 +531,10 @@ def _start_live_feed(opts: RunOptions, cs: ConfigSet, scenario: dict[str, Any], 
                                   {a["avatar_id"]: a["body_id"] for a in cards}, settings.get("focal.answer")))
     builder.truth(scenario, cs.items["personas"])
     live = feed.LiveFeed(run_dir / "viewer", builder)
+    from range_service.viewer.lines import LiveLines   # noqa: PLC0415
+
+    live.lines = LiveLines(run_dir / "viewer", run_dir / "journal.jsonl",   # G4c-1: the readable panels' lines
+                           [opts.participant_as] if opts.seat == "PARTICIPANT" else [])
     live.flush()
     return live
 
@@ -494,11 +556,20 @@ def _finish_viewer(opts: RunOptions, cs: ConfigSet, run_dir: Path, was_live: boo
     out: dict[str, Any] = {"mode": viewer_mode(opts), "seat": opts.seat, "observer_records": len(obs),
                            "evaluator_records": len(ev), "lanes": dict(sorted(lanes.items())),
                            "observer_feed_bytes": (run_dir / "viewer" / feed.OBSERVER_FILE).stat().st_size}
+    from range_service.viewer import lines   # noqa: PLC0415
+
+    live_global = lines.read_jsonl(run_dir / "viewer" / lines.GLOBAL_FILE) if was_live else None
+    live_lines = lines.read_jsonl(run_dir / "viewer" / lines.OBSERVER_FILE) if was_live else None
+    glob, obs_lines = lines.build_run(run_dir, obs,          # G4c-1 (D-117, D-118): the panels' lines
+                                      people=[opts.participant_as] if opts.seat == "PARTICIPANT" else [])
+    out["lines"] = {"global": len(glob), "local": sum(1 for r in obs_lines if r["panel"] == "LOCAL"),
+                    "cues": sum(1 for r in obs_lines if r["panel"] == "CUES")}
     if live is not None:
         # The end-of-run feed adds Godot's truth_tracks; everything else must be what the live run wrote.
         out["live_matches_replay"] = feed.compare(live, obs)
         out["live_matches_replay_evaluator"] = feed.compare(
             live_eval or [], [r for r in ev if r["lane"] != "truth_tracks"])
+        out["lines_live_matches_replay"] = lines.same(live_global or [], glob) and lines.same(live_lines or [], obs_lines)
     return out
 
 
@@ -510,6 +581,8 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     if problems:
         raise RunError("configs have problems; run: uv run python tools/validate_configs.py")
     scenario = check_options(opts, cs)
+    if opts.seat == "PARTICIPANT":
+        scenario = participant_scenario(scenario, opts)
     seed = scenario["default_seed"] if opts.seed is None else opts.seed
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     run_id = f"{opts.scenario_id.lower()}_{seed}_{stamp}"
@@ -553,10 +626,12 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         npc_tokenizer = tokenizer if models.npc is models.focal else tokenizer_for(models.npc)
         pulse_on = opts.pulse == "on" or (opts.pulse == "auto" and (bool(scenario.get("pulse")) or opts.model != "none"))
         details["pulse"] = pulse_on
+        declared = DECLARED_LINE if opts.seat == "PARTICIPANT" and opts.entry == "DECLARED" \
+            and opts.declare_by == "DIRECTIVE_LINE" else None
         runtimes = build_runtimes(scenario, cs, gateway=models.focal, body_overrides=opts.body_overrides,
                                   tokenizer=tokenizer, npc_gateway=models.npc, npc_tokenizer=npc_tokenizer,
                                   prewarm=models.prewarm, pulse=cs.items["pulse"]["pulse"] if pulse_on else None,
-                                  seed=seed)
+                                  seed=seed, declared_line=declared)
         await snapshot_personas(runtimes, models)            # T5: at scene load, before the world starts
         token = secrets.token_hex(24)
         if viewer_mode(opts) != "off":
@@ -653,6 +728,11 @@ async def run_scenario(opts: RunOptions) -> RunResult:
                             else (setup.model.sha256 if setup is not None and models.npc is not None else None))
     if interventions["applied"] or interventions["refused"] or opts.recipe:
         run_manifest["interventions"] = interventions
+    if opts.seat == "PARTICIPANT":
+        run_manifest["participant"] = participant_record(opts, scenario)
+        from range_service.eval.run_report import participant_report   # noqa: PLC0415
+
+        summary["participant"] = participant_report(journal, opts.participant_as)
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

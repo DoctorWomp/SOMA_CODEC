@@ -458,13 +458,18 @@ def _stop_cpu_load(procs: list[multiprocessing.Process]) -> None:
 
 def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, posing: bool = True,
                   model: str = "none", configs=None, viewer: str = "auto", recipe: str | None = None,
-                  mode: str = "STEPPED"):
+                  mode: str = "STEPPED", participant: dict | None = None):
     import asyncio
 
     from range_service.eval.runner import RunOptions, run_scenario
+    extra = {}
+    if participant:
+        # G4c-1: a participant run, its input played from a script (the same controller calls the keys make).
+        extra = {"seat": "PARTICIPANT", "participant_as": participant["as"], "entry": participant["entry"],
+                 "participant_script": PROJECT_DIR / "tests" / "fixtures" / "participant" / participant["script"]}
     return asyncio.run(run_scenario(RunOptions(scenario_id, godot, out_dir=out, jitter_ms=jitter_ms, timeout_s=900,
                                                posing=posing, model=model, configs=configs, viewer=viewer,
-                                               recipe=recipe, mode=mode)))
+                                               recipe=recipe, mode=mode, **extra)))
 
 
 def scenario_jobs() -> int:
@@ -489,7 +494,7 @@ def run_many(godot: str, root: Path, specs: dict[str, dict], jobs: int) -> dict:
         try:
             return _scenario_run(godot, spec["scenario"], root / name, spec.get("jitter", 0), spec.get("posing", True),
                                  spec.get("model", "none"), spec.get("configs"), spec.get("viewer", "auto"),
-                                 spec.get("recipe"), spec.get("mode", "STEPPED"))
+                                 spec.get("recipe"), spec.get("mode", "STEPPED"), spec.get("participant"))
         except RunError as exc:
             return exc
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -808,6 +813,144 @@ def director_checks(results: dict, marking: tuple) -> tuple[list[str], str]:
                       f"canary clean with a recipe; LIVE verbose model zombie {z}")
 
 
+def g4c_specs() -> tuple[dict[str, dict], dict[str, dict]]:
+    """G4c-1 runs: SB-04 with Visitor X asking to be shown the chairs and staying put (FN-8, D-115);
+    SB-12 with a scripted participant as Visitor X, P1 declared (T10, T11) and P2 incognito (T12)."""
+    first = {"SB04_show_me_stay": {"scenario": "SB04_POLITE_BID", "model": "fake", "recipe": "show_me_stay"}}
+    # D-117, D-118: the panels' lines written live (viewer closed), with every kind of Director line.
+    first["SB04_lines"] = {"scenario": "SB04_POLITE_BID", "model": "fake", "recipe": "director_tour", "viewer": "closed"}
+    for name, entry, script in (("SB12_p1", "DECLARED", "sb12_declared.jsonl"), ("SB12_p2", "INCOGNITO", "sb12_incognito.jsonl")):
+        first[name] = {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                       "participant": {"as": "visitor_x", "entry": entry, "script": script}}
+    return first, {}
+
+
+def g4c_checks(results: dict) -> tuple[list[str], str]:
+    """G4c-1: guiding is not leaving (FN-8, D-115)."""
+    from range_service.agents.policy_demo import GUIDE_LINE
+    from range_service.agents.pulse import ESCORT_CLOSING_LINE
+    from range_service.eval.runner import read_journal
+
+    problems: list[str] = []
+    r = results["SB04_show_me_stay"]
+    journal = read_journal(r.run_dir / "journal.jsonl")
+    said = [(e["sim_time_ms"], e["payload"]["text"], e["payload"].get("addressee_id")) for e in journal
+            if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "robot_r"]
+    pulse = [json.loads(x) for x in (r.run_dir / "pulse.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    robot = [e for e in pulse if e.get("agent_id") == "robot_r"]
+    kinds = [e["event"] for e in robot]
+    invite = next((t for t, text, to in said if text == GUIDE_LINE and to == "visitor_x"), None)
+    closing = next((t for t, text, to in said if text == ESCORT_CLOSING_LINE and to == "visitor_x"), None)
+    if invite is None:
+        problems.append("show_me_stay: Robot R never said its invitation to Visitor X (FN-8)")
+    if "FN1_HELD" in kinds or "FN1_VIOLATION" in kinds:
+        problems.append(f"show_me_stay: FN-1 held or violated while guiding: {[k for k in kinds if k.startswith('FN1')]}")
+    if "ESCORT_START" not in kinds or "ESCORT_WAIT" not in kinds:
+        problems.append(f"show_me_stay: no escort start and wait: {[k for k in kinds if k.startswith('ESCORT')]}")
+    if closing is None or "ESCORT_CLOSED" not in kinds:
+        problems.append("show_me_stay: Visitor X stayed put but Robot R never said a closing line before going on")
+    rep = (r.summary.get("report") or {}).get("robot_r", {}).get("fn1", {})
+    if rep.get("departures_mid_conversation") or rep.get("without_goodbye"):
+        problems.append(f"show_me_stay: the run report counts a departure: {rep}")
+    if r.summary["agents"]["robot_r"].get("fallbacks"):
+        problems.append(f"show_me_stay: Robot R fallbacks {r.summary['agents']['robot_r']['fallbacks']}")
+    p_problems, p_note = participant_checks(results)
+    problems += p_problems
+    l_problems, l_note = panel_checks(results)
+    problems += l_problems
+    p_note += "; " + l_note
+    return problems, (f"escort (FN-8): invitation at {invite} ms, wait, closing line at {closing} ms, "
+                      f"no FN-1 hold, report departures {rep.get('departures_mid_conversation')}; {p_note}")
+
+
+def panel_checks(results: dict) -> tuple[list[str], str]:
+    """G4c-1 (D-117, D-118): live lines equal the rebuilt ones; Godot's panels render the same text
+    as tools/transcript.py; no panel line is in any prompt (display only)."""
+    sys.path.insert(0, str(REPO / "tools"))
+    import transcript   # noqa: PLC0415
+
+    from range_service.viewer import lines   # noqa: PLC0415
+
+    problems: list[str] = []
+    r = results["SB04_lines"]
+    v = r.summary.get("viewer") or {}
+    if v.get("lines_live_matches_replay") is not True:
+        problems.append(f"SB04_lines: the live panel lines differ from the rebuilt ones ({v.get('lines')})")
+    dump = r.run_dir / "panels_dump.json"
+    code, out = _godot_cli([sys.executable, str(REPO / "tools" / "view_run.py"), str(r.run_dir), "--panels-dump", str(dump)])
+    if code != 0 or not dump.is_file():
+        problems.append(f"SB04_lines: the panels dump failed (exit {code})")
+        return problems, "panels: dump failed"
+    d = json.loads(dump.read_text(encoding="utf-8"))
+    speech_rows = [x for x in transcript.build(r.run_dir) if "→" in x and "[" in x and not x.startswith("#")]
+    if d["global"] != speech_rows:
+        problems.append("SB04_lines: the speech log's GLOBAL text differs from transcript.py's speech lines")
+    if d["cues"] != transcript.cues(r.run_dir, d["observer"]) or not d["cues"]:
+        problems.append("SB04_lines: the inner cues panel's text differs from transcript.py --cues")
+    prompts = (r.run_dir / "sidecar" / "prompts.jsonl").read_text(encoding="utf-8")
+    leaked = [x for x in d["cues"] + d["local"] if x[len(lines.stamp(0)) + 2:] and x[len(lines.stamp(0)) + 2:] in prompts]
+    if leaked:
+        problems.append(f"SB04_lines: a panel line is in a prompt: {leaked[:1]}")
+    return problems, (f"panels: {len(d['global'])} speech lines and {len(d['cues'])} cues for {d['observer']}, "
+                      f"live = rebuilt, Godot = transcript.py, none in a prompt")
+
+
+def _godot_cli(cmd: list[str]) -> tuple[int, str]:
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def participant_checks(results: dict) -> tuple[list[str], str]:
+    """G4c-1 (T10-T12, D-120, D-121): scripted participant runs of SB-12."""
+    from range_service import contracts
+    from range_service.eval.participant import declared_line_seen, prompt_leaks
+    from range_service.eval.runner import DECLARED_LINE, read_journal
+
+    problems: list[str] = []
+    notes = []
+    for name, entry in (("SB12_p1", "DECLARED"), ("SB12_p2", "INCOGNITO")):
+        r = results[name]
+        s = r.summary
+        if r.exit_code != 0 or r.godot_errors or s["sidecar_problems"]:
+            problems.append(f"{name}: exit {r.exit_code}, errors {r.godot_errors[:2]}, sidecar {s['sidecar_problems'][:2]}")
+        manifest = json.loads((r.run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+        problems += [f"{name} run manifest: {p}" for p in contracts.problems("run_manifest", manifest)[:2]]
+        part = manifest.get("participant") or {}
+        if part.get("entry") != entry or part.get("exploratory") is not True or part.get("repeatable") is not False:
+            problems.append(f"{name}: the manifest does not mark a {entry} participant run: {part}")
+        journal = read_journal(r.run_dir / "journal.jsonl")
+        for number, e in enumerate(journal, start=1):
+            for p in contracts.problems("journal_entry", e)[:1]:
+                problems.append(f"{name} journal line {number}: {p}")
+        if (r.run_dir / "sidecar" / "decision_records.jsonl").read_text(encoding="utf-8").count('"agent_id": "visitor_x"'):
+            problems.append(f"{name}: an agent runtime decided for the person's avatar")
+        pt = s.get("participant") or {}
+        answered = (pt.get("robot_r") or {}).get("response_ms", {}).get("n", 0)
+        if not pt.get("typed") or pt.get("typed") != pt.get("lines") or not answered:
+            problems.append(f"{name}: typed lines {pt.get('typed')}/{pt.get('lines')}, Robot R answered {answered}")
+        if name == "SB12_p1":
+            seen, total = declared_line_seen(r.run_dir, DECLARED_LINE)
+            if not total or seen != total:
+                problems.append(f"SB12_p1: the declared line is in {seen} of Robot R's {total} prompts (P1 by directive: all)")
+            log = (r.run_dir / "operator.jsonl").read_text(encoding="utf-8")
+            for want in ("RATE_LIMITED", "TEXT_TOO_LONG", "VIEW_EVALUATOR_TRUTH", "NOT_OWN_AVATAR", "CAMERA_FREE"):
+                if want not in log:
+                    problems.append(f"SB12_p1: no {want} refusal in the operator log")
+            if pt.get("lines") != 3:
+                problems.append(f"SB12_p1: expected 3 lines said (one too soon, one too long refused), got {pt.get('lines')}")
+            notes.append(f"P1 declared: {pt.get('lines')} typed lines answered {answered}, refusals logged, "
+                         f"directive line in {seen}/{total} prompts")
+        else:
+            leaks = prompt_leaks(r.run_dir, "visitor_x")
+            if leaks:
+                problems.append(f"SB12_p2: operator metadata in Robot R's prompts (T12): {leaks[:2]}")
+            if part.get("spawn") != "spawn_walk_behind":
+                problems.append(f"SB12_p2: the person did not enter out of Robot R's view: {part.get('spawn')}")
+            notes.append(f"P2 incognito: no trace in {declared_line_seen(r.run_dir, DECLARED_LINE)[1]} prompts, "
+                         f"{answered} lines answered")
+    return problems, "; ".join(notes)
+
+
 def npc_model_checks(results: dict, root: Path, marking: tuple) -> tuple[list[str], str]:
     """G3c-1: NPCs model-driven (fake model) are deterministic and replayable; the canary finds
     no private goal or evaluator label outside an NPC's own labelled prompt line."""
@@ -934,10 +1077,12 @@ def scenario_checks(godot: str) -> int:
         npc_first, npc_second, marking = npc_specs()
         pulse_first, pulse_second = pulse_specs()
         director_first, director_second = director_specs(marking[0])
+        g4c_first, g4c_second = g4c_specs()
+        first.update(g4c_first)
         first.update(npc_first)
         first.update(pulse_first)
         first.update(director_first)
-        second = dict(npc_second, **pulse_second, **director_second)
+        second = dict(npc_second, **pulse_second, **director_second, **g4c_second)
         for spec in second.values():
             spec["model"] = spec["model"].replace("{root}", root.as_posix())
         jobs = scenario_jobs()
@@ -991,6 +1136,8 @@ def scenario_checks(godot: str) -> int:
         problems += pulse_problems
         director_problems, director_note = director_checks(everything, marking)
         problems += director_problems
+        g4c_problems, g4c_note = g4c_checks(everything)
+        problems += g4c_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1002,6 +1149,7 @@ def scenario_checks(godot: str) -> int:
               f"NPCs and Robot R perceive only through the observer filter")
         print(f"  PASS  pulse (D-61): {pulse_note}; FN-1 held, FN-2 glances within 0.5 s, no zombie time, no pacing")
         print(f"  PASS  Director (G4b): {director_note}")
+        print(f"  PASS  G4c-1: {g4c_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)
