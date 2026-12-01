@@ -64,10 +64,10 @@ func setup(seat_dispatcher: WorldDispatcher, participant_controls: ParticipantCo
 		box.add_child(row)
 		chat = LineEdit.new()
 		chat.name = "Chat"
-		chat.placeholder_text = "say something (Enter) · Esc leaves the line"
+		chat.placeholder_text = "say something · Enter: to the person in front · Shift+Enter: to anyone nearby · Esc leaves"
 		chat.max_length = WorldDispatcher.MAX_CHAT_CHARS
 		chat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chat.add_theme_font_size_override("font_size", UiStyle.fs(11))
+		chat.add_theme_font_size_override("font_size", UiStyle.body())
 		chat.text_submitted.connect(_send)
 		chat.focus_entered.connect(func() -> void: participant.typing = true)
 		chat.focus_exited.connect(func() -> void: participant.typing = false)
@@ -75,7 +75,10 @@ func setup(seat_dispatcher: WorldDispatcher, participant_controls: ParticipantCo
 		row.add_child(chat)
 		to_front = CheckBox.new()
 		to_front.name = "ToFront"
-		to_front.text = "to: front"
+		to_front.text = "to the person in front"
+		# Owner, 2026-12-01: two typed lines went unanswered. A line to nobody in particular reaches
+		# listeners as "someone spoke", without the words (D-12), so the person in front is the default.
+		to_front.button_pressed = true
 		to_front.focus_mode = Control.FOCUS_NONE
 		to_front.add_theme_font_size_override("font_size", UiStyle.fs(10))
 		row.add_child(to_front)
@@ -159,10 +162,14 @@ func focus_chat() -> void:
 func _send(text: String) -> void:
 	if participant == null:
 		return
-	var r := participant.say(text, to_front.button_pressed or Input.is_key_pressed(KEY_SHIFT))
+	var front := to_front.button_pressed != Input.is_key_pressed(KEY_SHIFT)     # Shift says it the other way
+	var before := status.text
+	var r := participant.say(text, front)
 	if bool(r.get("accepted", false)):
 		chat.clear()
-		status.text = ""
+		if status.text == before:          # say() already explained "nobody in front" if so
+			status.text = "said to the person in front" if front else \
+				"said to anyone nearby: people it was not addressed to hear that someone spoke, not the words"
 
 
 func _chat_keys(event: InputEvent) -> void:

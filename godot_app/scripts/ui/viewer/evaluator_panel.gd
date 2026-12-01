@@ -53,7 +53,7 @@ func _ready() -> void:
 	title.name = "Title"
 	title.text = TITLE
 	title.add_theme_color_override("font_color", BORDER)
-	title.add_theme_font_size_override("font_size", UiStyle.fs(15))
+	title.add_theme_font_size_override("font_size", UiStyle.heading())
 	box.add_child(title)
 	body = RichTextLabel.new()
 	body.name = "Body"

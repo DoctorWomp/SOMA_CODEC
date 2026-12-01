@@ -89,6 +89,7 @@ const TESTS := [
 	"test_restart_key_is_off_during_a_recorded_run",
 	"test_participant_controls_t10",
 	"test_speech_log_and_cues_panels_d117_d118",
+	"test_view_bar_text_sizes_and_chat_default",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -3812,6 +3813,184 @@ func _panel_layout_checks(w: RangeWorld) -> String:
 			for t in tabs:
 				if t.intersects(console_rect) or (hud_rect.size != Vector2.ZERO and t.intersects(hud_rect)) or not view.encloses(t):
 					problem = "%s: a tab %s overlaps the console %s or the status panel %s, or leaves the screen" % [size, t, console_rect, hud_rect]
+		vp.queue_free()
+		if problem != "":
+			return problem
+	return ""
+
+
+## Owner, 2026-12-01: text sizes by role (small 12 pt, body 14 pt, headings 17 pt); one button per
+## window beside the panels, each doing what its key does; a key the seat may not use says why; the
+## participant's chat goes to the person in front by default (an unaddressed line reaches listeners
+## without its words, D-12).
+class FakeHost extends Node:
+	var hud: Hud
+	var sense_view: SenseView
+	var layer_viewer: LayerViewer
+	var evaluator_panel: EvaluatorPanel
+	var director_panel: DirectorPanel
+	var panel_dock: PanelDock
+	var participant: ParticipantController
+	var seat_name := "SPECTATOR"
+
+	func toggle_viewer() -> bool:
+		return false
+
+
+func test_view_bar_text_sizes_and_chat_default() -> String:
+	if [UiStyle.small(), UiStyle.body(), UiStyle.heading()] != [16, 19, 23]:
+		return "the type scale is not 12 / 14 / 17 pt at 96 DPI: %s px" % [[UiStyle.small(), UiStyle.body(), UiStyle.heading()]]
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 15.0, 8.5, PI]])
+	var dir_path := artifacts_dir.path_join("panels")
+	_panel_fixture(dir_path)
+	# The speech log reads at body size, its title at heading size; the participant's chat line too,
+	# and its lines go to the person in front unless the box is unticked (or Shift is held).
+	w.set_controller("visitor_x", "HUMAN_INPUT")
+	w.dispatcher.set_seat("PARTICIPANT", "visitor_x")
+	var pstore := LinesStore.new()
+	add_child(pstore)
+	pstore.open(dir_path, w.dispatcher, false)
+	var pc := ParticipantController.new()
+	add_child(pc)
+	pc.setup(w, w.dispatcher, "visitor_x")
+	var pdock := PanelDock.new()
+	pdock.prefs_path = artifacts_dir.path_join("panels/prefs_bar_participant.cfg")
+	add_child(pdock)
+	pdock.setup(pstore, w.dispatcher, null, null, pc, false, "open")
+	var sizes := [pdock.speech.body.get_theme_font_size("normal_font_size"), pdock.speech.title_label.get_theme_font_size("font_size"),
+		pdock.speech.chat.get_theme_font_size("font_size")]
+	var front: bool = pdock.speech.to_front.button_pressed
+	var phost := FakeHost.new()
+	add_child(phost)
+	phost.panel_dock = pdock
+	phost.participant = pc
+	phost.seat_name = "PARTICIPANT"
+	var pbar := ViewBar.new()
+	add_child(pbar)
+	pbar.setup(phost)
+	var pkeys: Array = pbar.buttons.keys()
+	pbar.queue_free()
+	phost.queue_free()
+	pdock.queue_free()
+	pc.queue_free()
+	pstore.queue_free()
+	if sizes != [UiStyle.body(), UiStyle.heading(), UiStyle.body()]:
+		return "speech log body / title / chat sizes are %s, not body / heading / body" % [sizes]
+	if not front:
+		return "the chat line does not go to the person in front by default"
+	if not pkeys.has("cursor") or pkeys.has("truth") or pkeys.has("director"):
+		return "the participant's bar should have Cursor and no Truth or Director: %s" % [pkeys]
+	# A spectator: buttons for what the seat may open; each does what its key does; refused keys say why.
+	w.dispatcher.set_seat("SPECTATOR")
+	var store := LinesStore.new()
+	add_child(store)
+	store.open(dir_path, w.dispatcher, false)
+	var rig := CameraRig.new()
+	rig.dispatcher = w.dispatcher
+	add_child(rig)
+	rig.set_targets(w.avatar_list())
+	var dock := PanelDock.new()
+	dock.prefs_path = artifacts_dir.path_join("panels/prefs_bar.cfg")
+	if FileAccess.file_exists(dock.prefs_path):
+		DirAccess.remove_absolute(dock.prefs_path)
+	add_child(dock)
+	dock.setup(store, w.dispatcher, rig, null, null, false, "open")
+	var host := FakeHost.new()
+	add_child(host)
+	host.hud = Hud.new()
+	host.add_child(host.hud)
+	host.sense_view = SenseView.new()
+	host.add_child(host.sense_view)
+	host.panel_dock = dock
+	var bar := ViewBar.new()
+	add_child(bar)
+	bar.setup(host)
+	await get_tree().process_frame
+	var problem := ""
+	if bar.buttons.keys() != ["status", "sensor", "speech", "cues"]:
+		problem = "the spectator's bar should be Status, Sensor, Speech, Cues: %s" % [bar.buttons.keys()]
+	elif bar.buttons["speech"].get_theme_font_size("font_size") != UiStyle.small():
+		problem = "the bar's buttons are not at the small size"
+	else:
+		bar.buttons["speech"].pressed.emit()
+		if not dock.collapsed["speech"] or dock.speech.visible or dock.speech_tab.visible or bar.buttons["speech"].button_pressed:
+			problem = "the Speech button did not collapse the speech log (or the dock's own tab showed beside the bar)"
+	if problem == "":
+		bar.buttons["speech"].pressed.emit()
+		if dock.collapsed["speech"] or not bar.buttons["speech"].button_pressed:
+			problem = "the Speech button did not restore the speech log"
+	if problem == "":
+		rig.set_mode(CameraRig.Mode.FREE)
+		dock.refresh(true)
+		bar.sync()
+		if not bar.buttons["cues"].disabled:
+			problem = "Cues should be greyed while no avatar has focus"
+	if problem == "":
+		rig.select_avatar("robot_r")
+		rig.set_mode(CameraRig.Mode.FOLLOW)
+		dock.refresh(true)
+		bar.sync()
+		if bar.buttons["cues"].disabled or not bar.buttons["cues"].button_pressed:
+			problem = "Cues should be on once focus is locked on robot_r"
+	if problem == "":
+		var was: bool = host.hud._panel.visible
+		bar.buttons["status"].pressed.emit()
+		if host.hud._panel.visible == was or bar.buttons["status"].button_pressed == was:
+			problem = "the Status button did not hide the status panel"
+	if problem == "":
+		bar.refused_key("truth")
+		if not bar.notice_panel.visible or not bar.notice_label.text.contains("Evaluator seat only"):
+			problem = "a refused F4 did not say why: '%s'" % bar.notice_label.text
+	for n in [bar, host, dock, rig, store]:
+		n.queue_free()
+	if problem != "":
+		return problem
+	return await _view_bar_layout_checks(w)
+
+
+## The bar never overlaps the Director console, the Evaluator panel's place or the status panel, and
+## stays on screen, at 1280x720 and 1920x1080, with six buttons (the Director's or the Evaluator's set).
+func _view_bar_layout_checks(w: RangeWorld) -> String:
+	for size in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		var vp := SubViewport.new()
+		vp.size = size
+		add_child(vp)
+		var console := Control.new()
+		DirectorPanel.place(console)
+		vp.add_child(console)
+		var store := LinesStore.new()
+		vp.add_child(store)
+		var dock := PanelDock.new()
+		dock.prefs_path = artifacts_dir.path_join("panels/prefs_bar_layout.cfg")
+		vp.add_child(dock)
+		dock.setup(store, w.dispatcher, null, null, null, false, "open")
+		var host := FakeHost.new()
+		vp.add_child(host)
+		host.hud = Hud.new()
+		host.add_child(host.hud)
+		host.sense_view = SenseView.new()
+		host.add_child(host.sense_view)
+		host.panel_dock = dock
+		var bar := ViewBar.new()
+		vp.add_child(bar)
+		bar.setup(host)
+		for key in ["layers", "director"]:          # the Director's set: six buttons
+			bar._add(key, key.capitalize(), "F0", "")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var r := bar.row.get_global_rect()
+		var hud_rect: Rect2 = host.hud._panel.get_global_rect()
+		var view := Rect2(Vector2.ZERO, Vector2(size))
+		var problem := ""
+		if not view.encloses(r):
+			problem = "%s: the bar %s leaves the screen" % [size, r]
+		elif r.intersects(console.get_global_rect()):
+			problem = "%s: the bar %s overlaps the Director console %s" % [size, r, console.get_global_rect()]
+		elif r.intersects(hud_rect):
+			problem = "%s: the bar %s overlaps the status panel %s" % [size, r, hud_rect]
+		elif r.intersects(dock.speech.get_global_rect()):
+			problem = "%s: the bar %s overlaps the speech log %s" % [size, r, dock.speech.get_global_rect()]
 		vp.queue_free()
 		if problem != "":
 			return problem

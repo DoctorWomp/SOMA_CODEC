@@ -79,6 +79,7 @@ var spawn_overrides := {}
 var participant: ParticipantController
 var lines_store: LinesStore             # G4c-1 (D-117, D-118): the speech log and inner cues lines
 var panel_dock: PanelDock
+var view_bar: ViewBar                   # owner, 2026-12-01: a button per window, beside the panels
 var panels_initial := ""                # --panels=open|collapsed (tests); else the viewer preference
 var panels_dump := ""                   # replay: write the panels' rendered text to PATH and quit (tests)
 var viewer_open_s := 0.0
@@ -245,6 +246,7 @@ func _run_scenario() -> void:
 		_setup_viewer(viewer_dir, true, camera_rig.selected_id())
 		sense_view.store = viewer_store
 	_setup_director_panel()
+	_setup_view_bar()
 	_start_link_if_asked()
 	if link == null and link_port > 0:
 		var cast: Array = scen["cast"].keys()
@@ -380,6 +382,18 @@ func _setup_panels(dir: String, live: bool) -> void:
 	panel_dock.setup(lines_store, dispatcher, camera_rig, layer_viewer, participant, replay_dir != "", panels_initial)
 
 
+## Owner, 2026-12-01: one button per window (ui/view_bar.gd), beside the speech log and the cues.
+func _setup_view_bar() -> void:
+	view_bar = ViewBar.new()
+	add_child(view_bar)
+	view_bar.setup(self)
+	if layer_viewer != null:
+		# The viewer's time axis ends above the bar, not under it.
+		layer_viewer.offset_bottom = -(view_bar.row.get_combined_minimum_size().y + 2 * ViewBar.EDGE)
+	if sense_view != null:
+		sense_view.refused.connect(func() -> void: view_bar.refused_key("sensor"))
+
+
 ## G4b: the Director console, created only for the Director seat (F6 shows it).
 func _setup_director_panel() -> void:
 	director_panel = DirectorPanel.create(world, camera_rig)
@@ -422,12 +436,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		director_panel.visible = not director_panel.visible
 		if director_panel.visible:
 			director_panel.input.grab_focus()
+	elif event.is_action_pressed("director_toggle") and view_bar != null:
+		view_bar.refused_key("director")
 	elif event.is_action_pressed("viewer_toggle"):
-		toggle_viewer()
+		if not toggle_viewer() and view_bar != null:
+			view_bar.refused_key("layers")
 	elif event.is_action_pressed("evaluator_toggle") and evaluator_panel != null:
 		evaluator_panel.visible = not evaluator_panel.visible
 		if evaluator_panel.visible:
 			evaluator_panel.refresh()
+	elif event.is_action_pressed("evaluator_toggle") and view_bar != null:
+		view_bar.refused_key("truth")
 	elif replay_dir != "" and layer_viewer != null and (event.is_action_pressed("select_next") or event.is_action_pressed("select_prev")):
 		var obs := viewer_store.observers
 		if not obs.is_empty():
@@ -460,8 +479,10 @@ func _run_replay() -> void:
 	help.text = "SOMA RANGE · layer viewer · REPLAY · seat %s\n[ ] observer · F3 viewer · F4 EVALUATOR TRUTH (Evaluator seat)\n, . step 1 s (Shift 10 s) · N / P decision · - = zoom · F7 speech log · F8 inner cues (click a line to seek)" % seat_name
 	help.position = Vector2(12, 12)
 	help.add_theme_color_override("font_color", Color("#e6eef2"))
+	help.add_theme_font_size_override("font_size", UiStyle.body())
 	bg.add_child(help)
 	_setup_viewer(replay_dir, false, viewer_observer)
+	_setup_view_bar()
 	if panels_dump != "":
 		# G4c-1 (D-117, D-118): the panels' text exactly as rendered, for the comparison with transcript.py.
 		var observer := layer_viewer.observer
