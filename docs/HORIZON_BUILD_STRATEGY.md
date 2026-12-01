@@ -1,6 +1,6 @@
 # HORIZON build strategy: honest senses first, then PRISM one question at a time
 
-**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-14) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
+**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-15) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
 
 **Inputs:**
 - [RANGE_V0_SCOPE.md](RANGE_V0_SCOPE.md) §2.3 and §4 (G5);
@@ -118,7 +118,7 @@ When Robot R deliberates, PRISM's open questions and published reads go into its
 1. **Disclosure stays conservative (D-12).** Today "addressed to me" decides whether a line may be stored and later told. Under honest senses:
    - only a **COMMIT** "addressed to me" read makes a line REPORTED;
    - LEAN, HELD_OPEN and UNKNOWN count as overheard: not stored, not told.
-2. **Words of an unresolved line.** To answer "Me?", the robot needs the words of a line whose recipient is still open. Proposed (open question Q1):
+2. **Words of an unresolved line.** To answer "Me?", the robot needs the words of a line whose recipient is still open. Settled by the owner (§10, A1):
    - the words may enter **the current decision only**, labelled as possibly not for the robot;
    - they are never stored, summarised or told unless the reading later reaches COMMIT for the robot.
 3. **FN-1, escort and conversations** decide who the partner is from L5 CONTOUR's conversation state, not from the oracle.
@@ -242,10 +242,10 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
 | # | Proposal |
 |---|---|
 | HS-1 | G5 starts with honest senses (G5a). Who a line is for becomes evaluator truth; the old behaviour survives only as the oracle arm AO. |
-| HS-2 | Speech has a start and an end, and a small set of synthetic voice features, blurred by distance and noise. No real audio, no microphone. |
+| HS-2 | Speech has a start and an end, and a small set of synthetic voice features, blurred by distance and noise. In G5 the features come from **persona voice defaults**, with per-line overrides in scenario scripts (owner, A2). No real audio, no microphone. Spoken audio through local TTS personas is a later milestone (§10, A2). |
 | HS-3 | HAZE perturbations (dropout, delay, source swap, occlusion, self-echo, self-motion) are named, seeded scenario conditions. |
 | HS-4 | Disclosure under honest senses: only a COMMIT "to me" read makes a line REPORTED; everything else counts as overheard (D-12 unchanged in spirit). |
-| HS-5 | The words of an unresolved line may enter the current decision only, labelled, and are never stored or told unless the read later commits (needs the owner's answer to Q1). |
+| HS-5 | The words of an unresolved line may enter the current decision only, labelled as possibly not for the robot, and are never stored or told unless the read later commits. The expected reply is etiquette: look at the speaker and clarify ("Me?", "Were you talking to me?") (owner, A1). |
 | HS-6 | The pulse protocol is refactored into FOCUS, CONTOUR, HAZE and TRAIL (§4.2), not duplicated. Behaviour changes only under named conditions. |
 | HS-7 | PRISM v0 is rule-based, CPU-only, event-driven, with versioned rules in `configs/horizon/` and the cost limits of §6.3. It makes no model calls. |
 | HS-8 | PRISM candidates are about communication and the situation only. Internal scores never leave PRISM; only the published read and its evidence do (D-10, D-13). |
@@ -255,13 +255,29 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
 | HS-12 | TRAIL's window W is a config value, default 5 s, swept as an experimental condition; the decision-time cut follows Temporal §2.3. |
 | HS-13 | The arms table of §7.1 (the Atlas ladder plus AO) is the G5 ablation; SB-13 "Hey!" in three scenes is its headline scenario family. |
 | HS-14 | The BET Reference and Temporal Modulation Protocols v0.1 are adopted as SUPPORTING design inputs. Their definition of emotion frames the robot's own expression and the project's explanation, not PRISM's candidates. |
+| HS-15 | After-run human ratings of Robot R's lines (§10, A4): 👍 / 👎 / unsure, with an optional reason, stored per run beside the journal (never in it, never reaching an agent), blind to the arm when runs are compared. |
 
-## 10. Open questions for the owner
+## 10. The owner's answers (2026-12-01)
 
-- **Q1. Unresolved lines.** May the words of a line whose recipient is still open reach the current decision (HS-5)? The alternative is that the robot hears *that* someone spoke, and from where, but not the words. Then "Me?" is the only possible reply, which is safer but blunter.
-- **Q2. Who picks the voice features.** Scripted per line in scenarios, by the NPC model as part of its answer (a few tokens more), or from persona defaults? Scripted is enough for SB-13. NPC-chosen makes live runs richer.
-- **Q3. How rough self-motion and self-echo should be.** A simple model (a fixed blur during head turns, an echo of the robot's own speech at a set delay) is enough to test whether HAZE and ANCHOR use self-state. Anything closer to real sensors belongs to the rendered-sensor tier later.
-- **Q4. Human ratings.** "Was the timing right?" needs people. A simple rating step in `transcript.py` or the viewer (thumbs up, down or unsure per robot line) after Participant runs would start collecting them.
+- **A1. Unresolved lines → HS-5.** Use respectful etiquette. If the robot heard something and is unsure it was meant for it, it may look around and at the speaker and ask ("Me?", "Were you talking to me?"). That clarification is enough. For the build:
+  - the words reach that one decision, labelled as possibly not for the robot, and nothing is stored;
+  - what the robot can see counts as evidence: if it is the only one near the speaker and the speaker faces it, Q-A leans to `TO_ME`;
+  - a clarification is the preferred reply to a `HELD_OPEN` read whose answer is due (§4.3), and the speaker's answer is explicit evidence that overrides hysteresis (§6.2).
+- **A2. Voice features → HS-2.** Short term, **persona voice defaults** stand in for testing: each persona or body declares a default delivery (level, onset, pitch movement, rate), and scenario scripts can override one line (SB-13 needs that). Longer term, the owner wants **assignable TTS personas** with real spoken audio. The known problem is that basic text-to-speech sounds wooden because intonation and cadence don't adapt. The ideal is an expressive model that can listen and speak at the same time with intonation in mind (the owner named Dessa as one example to look into). Constraints for that milestone:
+  - local, no provider calls or paid services by default (CLAUDE.md);
+  - the TTS reads BET's delivery fields (§8, G5e), so expression drives the voice and not the reverse;
+  - the simulation's hearing model, not the audio, stays what agents perceive, unless a named rendered-sensor condition says otherwise.
+
+  To be researched before it is planned.
+- **A3. Self-motion and self-echo:** the simple model (a fixed blur during head turns; the robot's own speech echoed back at a set delay and level) is enough for now; elaborate later if needed.
+- **A4. Human ratings → HS-15.** Open to it if it's intuitive. Proposed design:
+  - **After the run, not during it.** Rating while playing would change how the person plays. It happens in the replay: `uv run python tools/view_run.py latest --rate`.
+  - **In the speech log.** Each Robot R line gets three small buttons, also keys **1** 👍, **2** 👎, **3** unsure. Selecting a line jumps the timeline there, so the rater sees what led to it. Up/Down arrows move between Robot R's lines.
+  - **Optional reason on 👎**, one key each: too early, too late, wrong person, wrong words, too much, too little. These map onto the §7.3 measures.
+  - **Stored as `RUN/ratings.jsonl`:** rater, line id, run time, rating, reason, rated at. It sits beside the journal, never in it; it never reaches an agent, and it doesn't change the journal hash.
+  - **Blind when comparing arms:** `tools/rate_batch.py` shuffles runs from several arms and hides which arm each came from until the ratings are saved.
+  - **Reported:** share of 👍 / 👎 / unsure per arm, with the number of rated lines, in `compare_runs.py` and the G5 results.
+  - **When:** in G4c-2 (it pairs with Participant runs and P5 tapes), or as the first piece of G5.
 
 ## 11. Not in this note
 
