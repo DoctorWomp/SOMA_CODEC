@@ -15,7 +15,6 @@ extends Control
 ##   operator log, never an agent. A run plays the same with the panels open or collapsed.
 
 const PREFS_PATH := "user://viewer_prefs.cfg"
-const TAB_HEIGHT := 26.0
 const EDGE := 8.0
 const REFRESH_MS := 200
 
@@ -31,6 +30,8 @@ var speech_tab: Button
 var cues_tab: Button
 var collapsed := {"speech": false, "cues": false}
 var prefs_path := PREFS_PATH
+var tab_height := float(UiStyle.small() + 12)   # grows with the text (UiStyle)
+var tabs_external := false       # G4c-1 follow-up: the view bar shows Speech and Cues instead
 var _counts := {"speech": 0, "cues": 0}     # lines when collapsed
 var _last_key := ""
 var _next_ms := 0
@@ -59,7 +60,7 @@ func setup(lines: LinesStore, seat_dispatcher: WorldDispatcher, camera_rig: Came
 	speech.anchor_top = 0.58
 	speech.anchor_bottom = 1.0
 	speech.offset_right = -EDGE
-	speech.offset_bottom = -(TAB_HEIGHT + 2 * EDGE)
+	speech.offset_bottom = -(tab_height + 2 * EDGE)
 	cues = CuesPanel.new()
 	add_child(cues)
 	cues.setup()
@@ -68,7 +69,7 @@ func setup(lines: LinesStore, seat_dispatcher: WorldDispatcher, camera_rig: Came
 	cues.anchor_top = 0.58
 	cues.anchor_bottom = 1.0
 	cues.offset_right = -EDGE
-	cues.offset_bottom = -(TAB_HEIGHT + 2 * EDGE)
+	cues.offset_bottom = -(tab_height + 2 * EDGE)
 	speech_tab = _tab("Speech")
 	cues_tab = _tab("Cues")
 	speech_tab.pressed.connect(func() -> void: set_collapsed("speech", false))
@@ -138,8 +139,8 @@ func _apply() -> void:
 	var locked := focus_locked() and _cues_allowed(focused())
 	speech.visible = not collapsed["speech"]
 	cues.visible = locked and not collapsed["cues"]
-	speech_tab.visible = collapsed["speech"]
-	cues_tab.visible = locked and collapsed["cues"]
+	speech_tab.visible = collapsed["speech"] and not tabs_external
+	cues_tab.visible = locked and collapsed["cues"] and not tabs_external
 	_place_tabs()
 
 
@@ -151,9 +152,9 @@ func _place_tabs() -> void:
 		if not b.visible:
 			continue
 		var w := maxf(b.get_combined_minimum_size().x, 72.0)
-		b.size = Vector2(w, TAB_HEIGHT)
+		b.size = Vector2(w, tab_height)
 		x -= w
-		b.position = Vector2(x, view.y - EDGE - TAB_HEIGHT)
+		b.position = Vector2(x, view.y - EDGE - tab_height)
 		x -= 6.0
 
 

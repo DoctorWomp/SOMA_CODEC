@@ -26,6 +26,7 @@ from range_service.eval.run_paths import RunPathError, resolve_run   # noqa: E40
 from range_service.viewer import lines as panel_lines   # noqa: E402  (one formatter: the panels' lines, D-117)
 
 TICK_HZ = 60
+WALK_GAP_MS = 1000.0          # moves closer than this are one walk
 ANON = re.compile(r"\banon_[a-z0-9]{10}\b")
 
 
@@ -130,6 +131,7 @@ def build(run: Path, show_all: bool = False, only: str | None = None) -> list[st
         rows.append((float(ms), seq, f"{_t(ms)}  {line}"))
 
     journal = _jsonl(run / "journal.jsonl")
+    moves: list[tuple[float, str, dict[str, Any]]] = []          # (ms, agent, destination)
     # Speech and PA lines exactly as the speech log's GLOBAL tab shows them (one formatter, D-117).
     for line in panel_lines.global_lines(journal):
         seq += 1
@@ -154,6 +156,8 @@ def build(run: Path, show_all: bool = False, only: str | None = None) -> list[st
             args = req.get("args", {}) or {}
             if not res.get("accepted", True):
                 add(ms, f"{agent}: {act} refused ({res.get('reason_code')})", agent)
+            elif act == "MOVE_TO" and isinstance(args.get("destination"), dict) and not args.get("target_id"):
+                moves.append((float(ms), agent, args["destination"]))
             elif act == "MOVE_TO" or (show_all and act in ("TURN_TO", "LOOK_AT", "WAIT", "YIELD")):
                 where = args.get("destination")
                 tgt = args.get("target_id")
@@ -167,6 +171,21 @@ def build(run: Path, show_all: bool = False, only: str | None = None) -> list[st
             add(ms, f"[DIRECTOR] {status}: {_intervention(iv)}" + (f" ({p['reason']})" if p.get("reason") else ""), None)
         elif kind in ("RUN_STARTED", "RUN_ENDED"):
             add(ms, f"— {kind.replace('_', ' ').lower()} —", None)
+
+    # A walk of many small moves (a participant's WASD renews a MOVE_TO every 0.25 s) is one line.
+    for agent in sorted({a for _, a, _ in moves}):
+        walk: list[tuple[float, dict[str, Any]]] = []
+        for ms, a, dest in moves + [(float("inf"), agent, {})]:
+            if a != agent:
+                continue
+            if walk and ms - walk[-1][0] > WALK_GAP_MS:
+                (t0, d0), (t1, d1) = walk[0], walk[-1]
+                line = f"{agent} walks to ({d0.get('x')}, {d0.get('z')})"
+                if len(walk) > 1:
+                    line += f" … ({d1.get('x')}, {d1.get('z')}) ({len(walk)} moves over {(t1 - t0) / 1000.0:.1f} s)"
+                add(t0, line, agent)
+                walk = []
+            walk.append((ms, dest))
 
     for r in _jsonl(run / "sidecar" / "decision_records.jsonl"):
         fb = r.get("fallback")

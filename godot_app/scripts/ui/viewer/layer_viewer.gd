@@ -24,11 +24,9 @@ const DIM := Color("#8a96a3")
 const WARN := Color("#e0a040")
 const BAD := Color("#e06a5a")
 const OK_COLOR := Color("#7fd18b")
-const HEADER_H := 58.0     # room for the capability card at UiStyle.FONT_BUMP
-const NAME_W := 252.0      # lane names at UiStyle.FONT_BUMP
-const PIN_H := 16.0
-const AXIS_H := 18.0
 const FONT_SIZE := 13
+const UPPER_SHARE := 0.34   # the top-down view and decision text; the rest is lanes
+const UNBUILT_WEIGHT := 0.65   # an L0-L8 lane not built yet (G5) is thinner than a built one
 const LIVE_REPAINT_MS := 500
 const HORIZON := [["L0", "Anchor"], ["L1", "Halo"], ["L2", "Echo"], ["L3", "Wake"], ["L4", "Focus"],
 	["L5", "Contour"], ["L6", "Prism"], ["L7", "Haze"], ["L8", "Trail"]]
@@ -39,7 +37,6 @@ const LANES := [["sight", "Sight (in view)"], ["hearing", "Hearing (bearings)"],
 ## G4b (D-103): one glyph per intervention kind, with its operator beside it.
 const KIND_GLYPH := {"DIRECTIVE_EDIT": "D", "WORLD_CHANGE": "W", "EVENT_TRIGGER": "E", "ENVIRONMENTAL_INFLUENCE": "I",
 	"SOCIAL_INFLUENCE": "S"}
-const MIN_LABEL_PX := 14.0
 const BYPASS_REASON := "Bypass removes this layer from the avatar's perception (an ablation, logged; mid-run it taints the run, D-03). Not available until G5: no HORIZON layer exists yet to remove."
 
 var store: ViewerStore
@@ -58,6 +55,16 @@ var labels_left_out := 0           # labels with no room this paint (their marke
 var map_labels: Array[Rect2] = []   # the top-down view's labels drawn last (never overlapping)
 var lane_rows: Array = []   # [{"key", "label", "built"}] in display order
 var buttons := {}    # lane key -> {"solo": Button, "mute": Button, "bypass": Button}
+# Geometry grows with the text (owner, 2026-12-01; UiStyle): set in _ready from the font.
+var header_h := 58.0
+var name_w := 252.0
+var pin_h := 16.0
+var axis_h := 18.0
+var min_label_px := 14.0
+var _toggle_w := 24.0
+var _bypass_w := 64.0
+var _label_w := 132.0
+var _map_right := INF
 var decision_label: Label
 var _font: Font
 var _seen_version := -1
@@ -94,6 +101,7 @@ class PanelCanvas extends Control:
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
+	_geometry()
 	# Cost (ART_DIRECTION §3.1, measured in G4a): the panel is painted into its own texture only when
 	# its data, playhead or observer change (~4 times a second live), and each frame composites that
 	# one texture. Painting every frame cost ~5 ms of a software renderer's frame. The texture is
@@ -144,6 +152,29 @@ func _ready() -> void:
 	map_data = WorldData.load_map(String(store.meta.get("map_id", "sandbox_flats"))) if store != null else {}
 	resized.connect(_layout)
 	_layout()
+
+
+## Header, name column, pins and axis sized for UiStyle's text (owner, 2026-12-01).
+func _geometry() -> void:
+	var sm := UiStyle.small()
+	header_h = _card_y(1) + 8.0
+	pin_h = sm + 4.0
+	axis_h = sm + 6.0
+	min_label_px = 14.0 * UiStyle.k()
+	_toggle_w = _font.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, sm).x + 16.0
+	_bypass_w = _font.get_string_size("⊘ BYPASS", HORIZONTAL_ALIGNMENT_LEFT, -1, sm).x + 16.0
+	_label_w = 0.0
+	for row in lane_rows:
+		_label_w = maxf(_label_w, _font.get_string_size(String(row["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, sm).x)
+	name_w = 8.0 + _label_w + 8.0 + 2.0 * (_toggle_w + 2.0) + _bypass_w + 4.0
+
+
+func _title_y() -> float:
+	return 4.0 + UiStyle.heading()
+
+
+func _card_y(i: int) -> float:
+	return _title_y() + 4.0 + (i + 1) * (UiStyle.small() + 3.0)
 
 
 func _button(text: String, tip: String, toggle: bool) -> Button:
@@ -302,15 +333,25 @@ func capability_card() -> String:
 func _areas() -> Dictionary:
 	var w := size.x
 	var h := size.y
-	var top := HEADER_H
-	var upper_h := floorf((h - top) * 0.42)
+	var top := header_h
+	var upper_h := floorf((h - top) * UPPER_SHARE)
 	var map_rect := Rect2(8, top, floorf(w * 0.42), upper_h)
 	var text_rect := Rect2(map_rect.end.x + 8, top, w - map_rect.end.x - 16, upper_h)
-	var lanes_top := top + upper_h + 6 + PIN_H
-	var lanes_h := h - lanes_top - AXIS_H - 6
-	var row_h := floorf(lanes_h / lane_rows.size())
-	var plot := Rect2(NAME_W, lanes_top, w - NAME_W - 8, row_h * lane_rows.size())
-	return {"map": map_rect, "text": text_rect, "plot": plot, "row_h": row_h, "pins": Rect2(NAME_W, lanes_top - PIN_H, plot.size.x, PIN_H)}
+	var lanes_top := top + upper_h + 6 + pin_h
+	var lanes_h := h - lanes_top - axis_h - 6
+	var weight := 0.0
+	for row in lane_rows:
+		weight += 1.0 if bool(row["built"]) else UNBUILT_WEIGHT
+	var unit := lanes_h / maxf(weight, 1.0)
+	var rows: Array = []      # [Vector2(top y, height)] per lane, in display order
+	var y := lanes_top
+	for row in lane_rows:
+		var rh := floorf(unit * (1.0 if bool(row["built"]) else UNBUILT_WEIGHT))
+		rows.append(Vector2(y, rh))
+		y += rh
+	var plot := Rect2(name_w, lanes_top, w - name_w - 8, y - lanes_top)
+	return {"map": map_rect, "text": text_rect, "plot": plot, "rows": rows, "row_h": floorf(unit),
+		"pins": Rect2(name_w, lanes_top - pin_h, plot.size.x, pin_h)}
 
 
 func _layout() -> void:
@@ -320,20 +361,25 @@ func _layout() -> void:
 	var text_rect: Rect2 = a["text"]
 	decision_label.position = text_rect.position + Vector2(6, 4)
 	decision_label.size = text_rect.size - Vector2(12, 8)
-	var plot: Rect2 = a["plot"]
-	var row_h: float = a["row_h"]
+	var rows: Array = a["rows"]
 	for i in lane_rows.size():
 		var key := String(lane_rows[i]["key"])
-		var y := plot.position.y + i * row_h + 1
-		var bh := maxf(row_h - 2, 10)
+		var y: float = rows[i].x + 1
+		var bh := maxf(rows[i].y - 2, 10)
+		# The buttons' text shrinks with a thin row, so a button never grows past its lane.
+		var font_px := clampi(int(bh * 0.62), 9, UiStyle.small())
 		var b: Dictionary = buttons[key]
+		var bx := name_w - 4 - _bypass_w
 		if b.has("solo"):
-			b["solo"].position = Vector2(NAME_W - 112, y)
-			b["solo"].size = Vector2(22, bh)
-			b["mute"].position = Vector2(NAME_W - 88, y)
-			b["mute"].size = Vector2(22, bh)
-		b["bypass"].position = Vector2(NAME_W - 64, y)
-		b["bypass"].size = Vector2(60, bh)
+			b["solo"].position = Vector2(bx - 2 * (_toggle_w + 2), y)
+			b["solo"].size = Vector2(_toggle_w, bh)
+			b["mute"].position = Vector2(bx - (_toggle_w + 2), y)
+			b["mute"].size = Vector2(_toggle_w, bh)
+			b["solo"].add_theme_font_size_override("font_size", font_px)
+			b["mute"].add_theme_font_size_override("font_size", font_px)
+		b["bypass"].position = Vector2(bx, y)
+		b["bypass"].size = Vector2(_bypass_w, bh)
+		b["bypass"].add_theme_font_size_override("font_size", font_px)
 	_repaint()
 
 
@@ -421,14 +467,14 @@ func paint(c: Control) -> void:
 		return
 	var a := _areas()
 	var mode := "LIVE" if store.live and follow_live else ("LIVE (scrubbed back: L follows again)" if store.live else "REPLAY")
-	_text(Vector2(12, 18), "LAYER VIEWER v1 · seen by %s · seat %s · %s · t %.1f s of %.1f s" % [observer,
+	_text(Vector2(12, _title_y()), "LAYER VIEWER v1 · seen by %s · seat %s · %s · t %.1f s of %.1f s" % [observer,
 		dispatcher.seat if dispatcher != null else "?", mode, playhead_ms / 1000.0, store.t_max / 1000.0], ACCENT, 14)
 	var card := capability_card().split("\n")
 	for i in card.size():
-		_text(Vector2(12, 34 + (14 + UiStyle.FONT_BUMP) * i), card[i], DIM, 11)
+		_text(Vector2(12, _card_y(i)), card[i], DIM, 10, size.x - 24)
 	_draw_map(a["map"])
 	_c.draw_rect(a["text"], Color(1, 1, 1, 0.04))
-	_draw_lanes(a["plot"], a["row_h"], a["pins"])
+	_draw_lanes(a["plot"], a["rows"], a["pins"])
 
 
 func _text(at: Vector2, s: String, color: Color, font_size := FONT_SIZE, max_w := -1.0) -> void:
@@ -452,7 +498,8 @@ func _map_label(at: Vector2, s: String, color: Color, font_size: int) -> Rect2:
 			break
 		box.position.y += h
 	map_labels.append(box)
-	_text(Vector2(box.position.x, box.position.y + fs), s, color, font_size)
+	# Never past the top-down view's right edge into the decision text (owner, 2026-12-01).
+	_text(Vector2(box.position.x, box.position.y + fs), s, color, font_size, maxf(_map_right - box.position.x - 2, 8.0))
 	return box
 
 
@@ -460,8 +507,9 @@ func _map_label(at: Vector2, s: String, color: Color, font_size: int) -> Rect2:
 ## sight cone, its tracks where it estimated them, and speech it heard in the last 3 s as bearings.
 func _draw_map(r: Rect2) -> void:
 	map_labels.clear()
+	_map_right = r.end.x
 	_c.draw_rect(r, Color(1, 1, 1, 0.04))
-	_text(r.position + Vector2(6, 14), "SIGHT · HEARING · TRACKS — seen by %s (its packets only)" % observer, DIM, 11)
+	_text(r.position + Vector2(6, UiStyle.small() + 2), "SIGHT · HEARING · TRACKS — seen by %s (its packets only)" % observer, DIM, 10, r.size.x - 12)
 	if map_data.is_empty():
 		return
 	var bounds: Dictionary = map_data["bounds"]
@@ -483,7 +531,7 @@ func _draw_map(r: Rect2) -> void:
 		_c.draw_rect(Rect2(p0, p1 - p0), Color(DIM, 0.35), false, 1.0)
 	var sight := store.latest(observer, "sight", playhead_ms)
 	if sight.is_empty():
-		_text(inner.position + Vector2(4, 16), "no packet yet", DIM, 11)
+		_text(inner.position + Vector2(4, UiStyle.small() + 4), "no packet yet", DIM, 10)
 		return
 	var pose: Dictionary = sight["data"]["pose"]
 	var me: Vector2 = to_px.call(float(pose["x"]), float(pose["z"]))
@@ -537,7 +585,7 @@ func _draw_map(r: Rect2) -> void:
 			txt if txt.length() < 40 else txt.substr(0, 37) + "..."], WARN, 10)
 
 
-func _draw_lanes(plot: Rect2, row_h: float, pins: Rect2) -> void:
+func _draw_lanes(plot: Rect2, rows: Array, pins: Rect2) -> void:
 	var win := time_window()
 	# Decision pins.
 	for rec in decisions():
@@ -556,18 +604,20 @@ func _draw_lanes(plot: Rect2, row_h: float, pins: Rect2) -> void:
 	for i in lane_rows.size():
 		var row: Dictionary = lane_rows[i]
 		var key := String(row["key"])
-		var y := plot.position.y + i * row_h
+		var y: float = rows[i].x
+		var row_h: float = rows[i].y
 		var lane_r := Rect2(plot.position.x, y, plot.size.x, row_h)
 		if i % 2 == 0:
 			_c.draw_rect(Rect2(0, y, size.x, row_h), Color(1, 1, 1, 0.03))
 		var built := bool(row["built"])
 		var shown := built and lane_visible(key)
-		_text(Vector2(8, y + row_h * 0.7), String(row["label"]), TEXT if shown else DIM, 11, NAME_W - 120)
+		var base := y + (row_h + UiStyle.small()) * 0.5 - 2
+		_text(Vector2(8, base), String(row["label"]), TEXT if shown else DIM, 10, _label_w + 4)
 		if not built:
-			_text(Vector2(plot.position.x + 6, y + row_h * 0.7), lane_note(key), DIM, 10)
+			_text(Vector2(plot.position.x + 6, base), lane_note(key), DIM, 10)
 			continue
 		if not shown:
-			_text(Vector2(plot.position.x + 6, y + row_h * 0.7), "muted (view only)" if muted.has(key) else "hidden by solo (view only)", DIM, 10)
+			_text(Vector2(plot.position.x + 6, base), "muted (view only)" if muted.has(key) else "hidden by solo (view only)", DIM, 10)
 			continue
 		match key:
 			"sight":
@@ -589,7 +639,7 @@ func _draw_lanes(plot: Rect2, row_h: float, pins: Rect2) -> void:
 			"interventions":
 				_lane_interventions(lane_r, win)
 	# Time axis and playhead.
-	var axis_y := plot.end.y + 12
+	var axis_y := plot.end.y + UiStyle.small() + 2
 	var step := 5000 if window_ms <= 60000 else (30000 if window_ms <= 480000 else 120000)
 	var tick_t := floori(float(win.x) / step) * step
 	while tick_t <= win.y:
@@ -634,18 +684,20 @@ func _lane_hearing(r: Rect2, win: Vector2i) -> void:
 func _place_labels(key: String, labels: Array, r: Rect2) -> void:
 	labels.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var row_end := [-INF, -INF]
-	var rows_y := [r.end.y - 4, r.position.y + UiStyle.fs(9) + 1]
+	var rows_y := [r.end.y - 4, r.position.y + UiStyle.small() + 1]
+	if r.size.y < 2 * UiStyle.small() + 6:
+		rows_y = [r.end.y - 4]              # a lane too thin for two rows of labels has one
 	var rects: Array = []
 	for lab in labels:
 		var x: float = maxf(float(lab[0]), r.position.x)
 		var text := String(lab[1])
 		var size_px := UiStyle.fs(int(lab[3]))
 		var w := minf(_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x, r.end.x - x)
-		if w < MIN_LABEL_PX:
+		if w < min_label_px:
 			labels_left_out += 1
 			continue
 		var placed := false
-		for k in 2:
+		for k in rows_y.size():
 			if x >= float(row_end[k]):
 				_c.draw_string(_font, Vector2(x, float(rows_y[k])), text, HORIZONTAL_ALIGNMENT_LEFT, w, size_px, lab[2])
 				row_end[k] = x + w + 4.0
@@ -753,7 +805,7 @@ func _lane_actions(r: Rect2, win: Vector2i) -> void:
 		_text(Vector2(_t_to_x(int(rec["t_ms"]), r) - 3, r.end.y - 3), glyph, col, 10)
 	for rec in store.between(observer, "delivery", win.x, win.y):
 		if String(rec["data"]["event"]) == "DROPPED":
-			_text(Vector2(_t_to_x(int(rec["t_ms"]), r) - 3, r.position.y + 10), "⊘", WARN, 10)
+			_text(Vector2(_t_to_x(int(rec["t_ms"]), r) - 3, r.position.y + UiStyle.small()), "⊘", WARN, 10)
 
 
 func _lane_beacon(r: Rect2, win: Vector2i) -> void:
@@ -767,5 +819,5 @@ func _lane_beacon(r: Rect2, win: Vector2i) -> void:
 		var x1 := minf(_t_to_x(t1, r), r.end.x)
 		var d: Dictionary = recs[i]["data"]
 		_c.draw_rect(Rect2(x0, r.position.y + 3, maxf(x1 - x0 - 1, 1), r.size.y - 6), Color(ACCENT, 0.15))
-		if x1 - x0 - 3 >= MIN_LABEL_PX:      # a span too short for its name shows no half-word (G4b)
+		if x1 - x0 - 3 >= min_label_px:      # a span too short for its name shows no half-word (G4b)
 			_text(Vector2(x0 + 2, r.end.y - 4), String(d.get("ambient_state", d["expression_id"])).to_lower(), TEXT, 9, x1 - x0 - 3)

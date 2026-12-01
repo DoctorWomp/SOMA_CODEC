@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import math
 from dataclasses import dataclass, field
+import re
 from typing import Any
 
 from .activity import IDLE_KINDS, Activity
@@ -45,13 +46,16 @@ def is_closing(text: str) -> bool:
 
 # FN-8 (D-115): an invitation to come along. Said to the partner before a move, it opens an escort:
 # guiding is moving *with* the partner, not leaving them.
-INVITATION_WORDS = ("follow me", "come with me", "this way", "let me show you")
+# Offers to lead count too (owner's 2026-12-01 run: "I will lead you to the start of the ramp now").
+# Whole words only, so "take your time" is not "take you".
+INVITATION_WORDS = ("follow me", "come with me", "come along", "this way", "let me show you", "show you the way",
+                    "lead you", "take you", "guide you", "walk you", "walk with me")
+_INVITATION = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in INVITATION_WORDS) + r")\b")
 ESCORT_CLOSING_LINE = "Excuse me, I'll be over there if you'd like to come."
 
 
 def is_invitation(text: str) -> bool:
-    lowered = text.lower()
-    return any(w in lowered for w in INVITATION_WORDS)
+    return _INVITATION.search(text.lower()) is not None
 
 
 def voice_key(bearing_rad: float) -> str:

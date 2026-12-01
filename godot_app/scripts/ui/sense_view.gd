@@ -13,6 +13,8 @@ extends Node3D
 ## Opening it is asked of the world dispatcher (VIEW_SENSOR, D-90): a participant (G4c) may open it
 ## only for its own body, and that is logged.
 
+signal refused                    # F2 asked for a view the seat may not open (the view bar says why)
+
 const SEEN := Color("#3fc1d0")
 const LOST := Color("#9aa3ad")
 const FOV_LEN_M := 4.0
@@ -49,7 +51,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("sense_view"):
-		toggle()
+		if not toggle():
+			refused.emit()
 
 
 ## Open or close the view; opening asks the dispatcher for the selected observer.

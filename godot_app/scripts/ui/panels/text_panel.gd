@@ -53,8 +53,14 @@ func build(panel_title: String, accent: Color) -> void:
 	title_label = Label.new()
 	title_label.text = panel_title
 	title_label.add_theme_color_override("font_color", accent)
-	title_label.add_theme_font_size_override("font_size", UiStyle.fs(12))
+	title_label.add_theme_font_size_override("font_size", UiStyle.heading())
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A long title is cut with "…" rather than widening the panel over its neighbour (owner,
+	# 2026-12-01: at the larger text the cues title pushed the panel over the speech log).
+	title_label.clip_text = true
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_label.tooltip_text = panel_title
+	title_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	header.add_child(title_label)
 	collapse_button = Button.new()
 	collapse_button.name = "Collapse"

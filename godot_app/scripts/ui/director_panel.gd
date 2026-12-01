@@ -66,7 +66,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "DIRECTOR — every change is journaled (help: type help) · Ctrl+click sets the point"
 	title.add_theme_color_override("font_color", BORDER)
-	title.add_theme_font_size_override("font_size", UiStyle.fs(13))
+	title.add_theme_font_size_override("font_size", UiStyle.heading())
 	box.add_child(title)
 	output = RichTextLabel.new()
 	output.scroll_following = true
@@ -75,6 +75,7 @@ func _ready() -> void:
 	box.add_child(output)
 	input = LineEdit.new()
 	input.placeholder_text = "command (help)"
+	input.add_theme_font_size_override("font_size", UiStyle.body())
 	input.text_submitted.connect(func(t: String) -> void:
 		input.clear()
 		say(run(t)))

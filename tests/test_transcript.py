@@ -77,3 +77,24 @@ def test_main_writes_the_file(tmp_path, capsys):
     run = _run(tmp_path)
     assert transcript.main([str(run)]) == 0
     assert (run / "transcript.md").is_file() and "Where is the demo?" in capsys.readouterr().out
+
+
+def _move(ms, agent, x, z):
+    return {"kind": "ACTION_RESOLVED", "sim_time_ms": ms, "actor_id": agent,
+            "payload": {"request": {"agent_id": agent, "action": "MOVE_TO", "args": {"destination": {"x": x, "z": z}}},
+                        "result": {"accepted": True, "reason_code": "OK"}}}
+
+
+def test_a_walk_of_many_small_moves_reads_as_one_line(tmp_path):
+    """Owner's 2026-12-01 Participant runs: WASD renews a MOVE_TO every 0.25 s, and the transcript
+    listed dozens of "visitor_x walks to (…)" lines. A run of moves less than 1 s apart is one walk."""
+    run = tmp_path / "walk"
+    rows = [{"kind": "RUN_STARTED", "sim_time_ms": 0, "actor_id": None, "payload": {}}]
+    rows += [_move(10000 + 250 * i, "visitor_x", 4.0 + 0.3 * i, 13.0) for i in range(8)]     # one walk
+    rows += [_move(20000 + 250 * i, "visitor_x", 9.0, 13.0 - 0.3 * i) for i in range(3)]     # a second walk
+    rows += [_move(12000, "robot_r", 14.8, 7.0), _move(15000, "robot_r", 14.8, 7.0)]          # seconds apart
+    _write(run / "journal.jsonl", rows)
+    text = "\n".join(transcript.build(run))
+    assert text.count("visitor_x walks") == 2
+    assert "visitor_x walks to (4.0, 13.0) … (6.1, 13.0) (8 moves over 1.8 s)" in text
+    assert text.count("robot_r walks to (14.8, 7.0)") == 2

@@ -9,10 +9,13 @@ extends Node
 ## through the hearing model, gestures only seen through the observer filter (D-39, D-40).
 ##
 ## Keys (when the chat line is not focused): W A S D walk relative to the look direction; the mouse
-## looks (captured; Tab frees the cursor for panel buttons and tabs, Tab again captures it); C
+## looks (captured). Tab or Esc frees the cursor for the panels, the view bar and the window's own
+## buttons; Tab again, or a click on the world, captures it (owner, 2026-12-01: Tab alone could be
+## taken by the panels' focus keys, so the cursor keys are read before the panels see them). C
 ## switches first and third person; G opens the gesture menu, then 1-9 picks one (Esc closes it);
-## Enter focuses the chat line (Enter sends, Shift+Enter or the "to: front" toggle addresses the
-## person in front; Esc leaves the line).
+## Enter focuses the chat line. A line goes to the person in front by default (owner, 2026-12-01:
+## an unaddressed line reaches listeners as "someone spoke", without the words, D-12); Shift+Enter
+## or unticking "to the person in front" says it to anyone nearby. Esc leaves the line.
 ##
 ## The same methods (move, look, say, gesture, open_view) are what the keys call, and what a
 ## participant script calls (-- --participant-script=PATH, tests only): one JSON object per line,
@@ -203,18 +206,47 @@ func _keys_active() -> bool:
 	return DisplayServer.get_name() != "headless"
 
 
+## Free the cursor (for the panels and the window's buttons) or capture it again to look around.
+func toggle_cursor() -> void:
+	set_cursor_free(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+
+
+func set_cursor_free(free: bool) -> void:
+	if not _keys_active():
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if free else Input.MOUSE_MODE_CAPTURED
+	notice.emit("cursor free: click a panel or the window's buttons · Tab or a click on the world looks again" if free
+		else "")
+
+
+## The cursor keys come first, before any panel can take Tab for its own focus moves.
+func _input(event: InputEvent) -> void:
+	if typing or world == null or not (event is InputEventKey):
+		return
+	var k := event as InputEventKey
+	if not k.pressed or k.echo:
+		return
+	if k.keycode == KEY_TAB:
+		toggle_cursor()
+		get_viewport().set_input_as_handled()
+	elif k.keycode == KEY_ESCAPE and not gesture_menu_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		set_cursor_free(true)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if typing or world == null:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel := (event as InputEventMouseMotion).relative
 		look(look_yaw - rel.x * MOUSE_SENSITIVITY, look_pitch - rel.y * MOUSE_SENSITIVITY)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		set_cursor_free(false)              # a click on the world (no panel took it): look around again
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var key := (event as InputEventKey).keycode
-		if key == KEY_TAB:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
-			get_viewport().set_input_as_handled()
-		elif key == KEY_ENTER or key == KEY_KP_ENTER:
+		if key == KEY_ENTER or key == KEY_KP_ENTER:
 			chat_focus_requested.emit()
 			get_viewport().set_input_as_handled()
 		elif key == KEY_G:
