@@ -1,0 +1,288 @@
+# HORIZON build strategy: honest senses first, then PRISM one question at a time
+
+**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-15) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
+
+**Inputs:**
+- [RANGE_V0_SCOPE.md](RANGE_V0_SCOPE.md) §2.3 and §4 (G5);
+- [HORIZON_OPERATIONAL_ARCHITECTURE.md](HORIZON_OPERATIONAL_ARCHITECTURE.md) (D-62: one observer per body, the three-body experiment);
+- the [Operational Atlas v0.2](sources/horizon/SOMA_HORIZON_Sensory_Layer_Operational_Atlas_v0.2.md) (layers, ablation ladder A0–A6);
+- the [ΔP addendum v0.2](sources/horizon/SOMA_HORIZON_DeltaP_Math_Control_Addendum_v0.2.md);
+- the owner's [BET Reference Protocol v0.1](sources/horizon/SOMA_HORIZON_BET_Reference_Protocol_v0.1.md) and [Temporal Modulation Protocol v0.1](sources/horizon/SOMA_HORIZON_BET_Temporal_Modulation_Protocol_v0.1.md);
+- what G3 taught us about GPU time.
+
+**Read this when:** planning G5, or before touching sensing, hearing, PRISM, TRAIL or BET code.
+
+---
+
+## 1. In one paragraph
+
+G5 builds the nine layers into RANGE. The hard and valuable one is **L6 PRISM**: keeping several readings of a moment open, weighing them as evidence arrives, and saying how settled the reading is. Two things decide whether PRISM is worth anything:
+- **(a) the world must stop giving away the answers PRISM is supposed to work out.** Today it tells every listener whether speech was meant for them.
+- **(b) PRISM must be cheap.** It uses rules on the CPU, runs when something happens, and calls the language model only when a reply is due and the reading is still open.
+
+So G5 starts with **honest senses**, builds ANCHOR and TRAIL (the decision-time snapshot and the recent history), then grows PRISM **one question at a time**. The first question is "who is this for?", because RANGE can grade it exactly.
+
+## 2. What we take from the BET protocols
+
+**Keep as written:**
+
+| Idea | Where | Why it fits |
+|---|---|---|
+| **Causal state cut.** A decision at time *d* uses only evidence available by *d*. Late evidence makes a *new* decision with a traceable revision. | Temporal §2.3, §2.4 | Matches G3d's "one deadline per decision" and "memory follows what the world accepted" (D-63 to D-70). |
+| **t₀ as zero on a relative time axis; history in the half-open window [t₀ − W, t₀).** | Temporal §1, §2.4 | A clean, testable definition of what "recent" means. It replays exactly. |
+| **Typed channels, never summed.** Quieter speech and a faster approach both count, and neither cancels the other. | Reference §4; Temporal §1 | Already the ΔP rule (D-11; `range_service/horizon/delta.py`). |
+| **Readings are appended, never overwritten.** A revision keeps the old reading and names the evidence that changed it. | Reference §5.3; Temporal §3 | This is what lets an evaluator tell a sensible tentative reply from a confident mistake. |
+| **Support counted once per evidence family.** One gesture seen by several sensors is one piece of support. | Temporal §3 | Prevents false confidence from repeated evidence. |
+| **Hysteresis**, with an override for explicit clarification. | Temporal §3 | Stops the robot flipping modes on noisy cues, without making it slow to accept "I meant the presenter". |
+| **BET keeps *what* separate from *when and how*.** | Temporal §4 | That's where "going with the flow" lives: silence, yielding, pacing, intensity. |
+| **Rules, not a language model, for interpretation.** Never send raw history to a model on every decision. | Temporal §6.2 | G3 showed the GPU is the bottleneck (D-75 to D-89). |
+| **Same final moment, different history: the headline A/B.** | Temporal §5, §6.3 | Isolates exactly what TRAIL adds. RANGE can stage it precisely. |
+| **The host keeps physical authority** while PRISM is still deciding. | Reference §6 | Already a rule that never bends. |
+
+**Sharpen:**
+
+1. **PRISM reads the situation and the communication, never a person's feelings.** The protocol's definition of emotion ("meaning in motion") is a good frame for the robot's *own* expression and for explaining the project. But PRISM's candidates are things like `ADDRESSED_TO_ME`, `ADDRESSED_TO_OTHER`, `NOT_A_BID`, `APPROACHING`, `PASSING`, `WARNING_SIGNAL`. They are never feelings or traits of a person (D-13). The hypothesis contract already rejects banned labels (`contracts/hypothesis.schema.json`). PRISM readings expire; they are never stored as facts about a person.
+2. **Scores stay inside PRISM.** Internal support values rank candidates. Only the published read (`COMMIT`, `LEAN`, `HELD_OPEN`, `UNKNOWN`) and its evidence leave PRISM, whether into a prompt, the viewer or a log line other than PRISM's own debug trace (D-10).
+3. **Strangers have no personal baseline.** "Louder than their normal" needs a history with that person. Until one exists, the ΔP for that source is `null` with `NO_BASELINE`, or it uses the `ENVIRONMENT` baseline, labelled as such (contract `baseline_scope`).
+4. **The 5 s window and the 0.5 s lookback are defaults to test, not settled values.** Expo bids often begin with a 10–20 s approach, so the window length is an experimental condition from the start.
+
+## 3. What RANGE gives away today
+
+RANGE's senses are symbolic: the observer filter hands each agent typed, labelled observations. That was right for G2–G4. But some of those labels are exactly what HORIZON is meant to work out. Measured against the code on 2026-12-01:
+
+| What the agent is told | Where | What PRISM would have to infer instead |
+|---|---|---|
+| **Whether speech was addressed to it:** `addressed_to_observer: true/false` on every heard line | `godot_app/scripts/senses/observer_filter.gd` (`_speech_item`) | Who the line was for, from cues: where the speaker faced at onset, distance, a name or handle in the words, whose turn it was, a gesture toward someone, a reply to a question just asked. |
+| **How it was said:** only loudness (`level_db`) | `comms_router.gd`, `observer_filter.gd` | A small set of voice features (onset sharpness, pitch movement, rate, length), blurred by distance and noise. |
+| **When a turn ends:** speech is a single instant; no line has a duration | Speech events in the world | Speech start and end, so "wait for the speaker to finish" and "answer at the turn boundary" mean something. |
+| **Clean sources:** a sound always has its true source; there is no self-echo; nothing blurs during a head turn | Observer filter | Mixed-up or unknown sources, the robot's own voice coming back, apparent motion caused by its own head turn. HAZE needs these to exist to have work to do. |
+
+The oracle is used in five places, and each needs a rule when it goes away (§5):
+- `agents/working_set.py`: conversation turns and "addressed" wake;
+- `comms/disclosure.py`: what may be remembered and told, D-12;
+- `agents/pulse.py` / `runtime.py`: the `addressed` wake condition and the addressed log;
+- `viewer/feed.py`: the cues panel;
+- `eval/promptset.py`: the offline prompt set.
+
+**Scope already asks for this.** RANGE_V0_SCOPE §2.3 says L2 ECHO and L3 WAKE are "synthetic observations … with configurable noise, dropout, latency, occlusion and source ambiguity". This note makes that the first step of G5.
+
+## 4. Architecture
+
+### 4.1 One HORIZON instance per observer, run when something happens
+
+D-62 stands: one logical HORIZON instance per equipped body, with its own clock, tracks, readings and history. Layers update when their inputs change (HORIZON_OPERATIONAL_ARCHITECTURE "Layer scheduling"). HAZE and TRAIL also run a slow refresh, so ageing and expiry happen even when nothing new arrives.
+
+```text
+Godot observer filter ── packets (typed, time-stamped, per observer) ──▶ Python, per observer:
+  L0 ANCHOR   pose, clock, self-state (body, task, current outputs, commanded vs actual motion)
+  L1 HALO     occupancy and coverage around the robot
+  L2 ECHO     speech/sound events: bearing, level, voice features, start/end, source candidates
+  L3 WAKE     motion, gestures, approach and departure, orientation of each track
+  L5 CONTOUR  spacing, groups, conversation and queue boundaries
+  L7 HAZE     coverage, age, missing/stale/occluded/unknown-source states, per lane
+  L8 TRAIL    the [t₀ − W, t₀) history per lane, with revisions
+  L6 PRISM    open questions → candidate readings → support per evidence family → published read
+  L4 FOCUS    what deserves attention or a decision now (proposes a pulse wake, with a reason)
+        │
+        ▼
+  pulse + agent runtime (decides whether to deliberate) ──▶ model (only if needed) ──▶ action gate (Godot)
+        │
+        ▼
+  BET (later): what to say, and when and how; the Beacon renders it; what ran is recorded
+```
+
+### 4.2 The pulse becomes the first layer pieces
+
+G3 already built early versions of several layers. G5 refactors them into the layers instead of building the layers alongside them:
+
+| Built in G3/G4 | Becomes |
+|---|---|
+| Wake conditions (`addressed`, `new_track`, `target_within_m`, …), triage | L4 FOCUS wake proposals |
+| Glances toward new sounds and movement (FN-2), survey | L4 FOCUS attention, using ECHO bearings and WAKE tracks |
+| FN-1 goodbye rule, the escort rule (D-115) | L5 CONTOUR conversation boundaries + BET timing |
+| Working-set expiry by modality | L7 HAZE ageing |
+| Recent conversation turns | L8 TRAIL (dialogue lane) |
+| Head-anchored sensing (D-72) | L0 ANCHOR self-state (head pose at acquisition) |
+
+Each refactor keeps today's behaviour and journal until a named condition changes it (as G3 did).
+
+### 4.3 What reaches the model
+
+When Robot R deliberates, PRISM's open questions and published reads go into its prompt as a short block. For example: `P2's "Hey!" (0.4 s ago): who for? HELD_OPEN — leaning to you (they faced you, said nothing else); alternative: the demo (applause 1 s before)`. Rules for that block:
+- **It replaces raw observation lines** about the same events rather than adding to them. The FOCAL budgets (D-106) and LEAN's speed (D-85) must hold.
+- **No numbers**, only reads and evidence in words (§2, point 2).
+- **The model may ask instead of guess.** A HELD_OPEN read whose reply is due is exactly when a short clarification ("Me?") fits (Reference §5; the BET image).
+
+## 5. Rules that change when the senses become honest
+
+1. **Disclosure stays conservative (D-12).** Today "addressed to me" decides whether a line may be stored and later told. Under honest senses:
+   - only a **COMMIT** "addressed to me" read makes a line REPORTED;
+   - LEAN, HELD_OPEN and UNKNOWN count as overheard: not stored, not told.
+2. **Words of an unresolved line.** To answer "Me?", the robot needs the words of a line whose recipient is still open. Settled by the owner (§10, A1):
+   - the words may enter **the current decision only**, labelled as possibly not for the robot;
+   - they are never stored, summarised or told unless the reading later reaches COMMIT for the robot.
+3. **FN-1, escort and conversations** decide who the partner is from L5 CONTOUR's conversation state, not from the oracle.
+4. **The oracle survives as an experimental arm** (§7, arm AO): the world's answer, as an upper bound for PRISM.
+5. **Evaluator truth keeps the real addressee.** `SPEECH_EMITTED` in the journal keeps the speaker's intended addressee. It is ground truth for scoring and never reaches an agent (D-90).
+
+## 6. PRISM v0
+
+### 6.1 One question at a time
+
+| Order | Question | Candidates (plus `UNKNOWN` always) | Graded against |
+|---|---|---|---|
+| **Q-A** | **Who is this line for?** | `TO_ME`, `TO_OTHER` (which track), `NOT_A_BID` (a cheer, talking to a group, self-talk) | The speaker's intended addressee and the scene's utterance labels (evaluator truth) |
+| Q-B | Is now a moment to speak? | `TURN_OPEN`, `SPEAKER_CONTINUING`, `SOMEONE_ELSE_NEXT` | Speech start and end times; who spoke next |
+| Q-C | Is this person approaching me, passing, or waiting? | `APPROACHING`, `PASSING`, `WAITING_NEARBY`, `LEAVING` | Scripted paths and NPC goals (evaluator truth) |
+| Q-D | Is this a warning about the space? | `WARNING_SIGNAL`, `NOT_A_WARNING` | Scenario labels (a cart, an obstacle); the host's own physical response stays separate |
+
+A question opens on an event (a speech onset, a new track, a sharp approach) and closes on expiry, an answer, or a COMMIT. Q-B to Q-D wait until Q-A passes its acceptance tests (§7.3).
+
+### 6.2 How support is scored
+
+- **Evidence families:** voice and timing (ECHO); body and space (WAKE, CONTOUR); explicit dialogue (names, handles, questions just asked, from TRAIL's dialogue lane); task and context (the robot's post, an ongoing demo, a PA).
+- **Rules live in a versioned config file** (`configs/horizon/prism_rules_v0.yaml`), checked by `validate_configs.py`. Each rule names its family, the observation or ΔP feature it reads, the candidate it supports or contradicts, a bounded weight, and how long the support lasts.
+- **Counted once per family per event:** the strongest supporting item in a family counts, not the sum of every sensor's copy of it.
+- **Missing evidence adds nothing.** It lowers coverage, and HAZE reports it.
+- **Publishing:**
+
+  | Read | Needs |
+  |---|---|
+  | `COMMIT` | Enough coverage and support, and a clear lead over the alternatives |
+  | `LEAN` | A lead without full support |
+  | `HELD_OPEN` | Two or more credible candidates |
+  | `UNKNOWN` | Coverage too low |
+
+  Thresholds are config values, versioned with the rules. Hysteresis keeps a read for a minimum time unless explicit clarification arrives.
+- **A lead change is a PRISM "zero crossing"** (Reference §4): logged as a revision with its cause (`NEW_EVIDENCE`, `EXPIRY`, `CORRECTION`, `CONTEXT`), event time and revision time.
+
+### 6.3 Cost limits
+
+| Limit | Value to start with |
+|---|---|
+| PRISM update, per event, on the CPU | p95 ≤ 1 ms per observer |
+| Open questions per observer | ≤ 4 |
+| Candidates per question | ≤ 4 plus `UNKNOWN` |
+| Tracks with full history per observer | ≤ 8; the rest keep coverage only |
+| Model calls made by PRISM itself | **0** |
+| Extra prompt tokens for Robot R | ≤ 0 net: the PRISM block replaces raw lines (D-106) |
+
+Measure these in every G5 run and report them like the G3 timings.
+
+### 6.4 Contract changes
+
+`hypothesis.schema.json` 1.0 has `supporting_evidence`, `alternatives`, `read`, `formed_at_ms` and `expires_at_ms`. PRISM v0 needs additive fields, so a minor version, 1.1:
+- `question_id`;
+- `candidate`;
+- `contradicting_evidence`;
+- `evidence_time_ms`;
+- `revises_hypothesis_id`;
+- `revision_cause`;
+- `coverage`, which stays categorical.
+
+Speech observations gain `started_at_ms`, `ended_at_ms` and `voice` (the voice features). `addressed_to_observer` becomes optional and stays set **only** in the oracle arm. Godot, Python, examples and tests change together (CLAUDE.md "How to work").
+
+## 7. Evaluation
+
+### 7.1 Arms
+
+The Atlas ladder A0–A6, with one arm added:
+
+| Arm | What the agent gets |
+|---|---|
+| **AO (oracle)** | Today's senses: the world says who a line is for. Upper bound. |
+| A0 | Honest senses, no HORIZON: raw observations only. |
+| A1 | + L0–L3 structured lanes |
+| A2 | + typed ΔP with coverage |
+| A3 | + HAZE and TRAIL |
+| A4 | + FOCUS and PRISM |
+| A5, A6 | + CONTOUR navigation; + BET/Beacon timing and intensity |
+
+The A3 vs A4 comparison also runs **snapshot only vs snapshot + history**, as the Temporal Protocol's A/B, with the same observations up to each deadline and the same action rights.
+
+### 7.2 Scenarios
+
+- **D-62's three-body peripheral-speaker experiment stays first** (HORIZON_OPERATIONAL_ARCHITECTURE): observer isolation and replay parity before anything is tuned.
+- **SB-13 "Hey!" in three scenes** (or the next free scenario number): the same recorded line, the same final moment, after three different histories:
+  - applause at a demo (a cheer);
+  - a slowing approach with a raised hand (a call);
+  - a cart rolling into the aisle (a warning).
+
+  Then one scene with a correction ("I meant the presenter").
+- **HAZE stress variants of each:** a dropout, a late arrival, a source swap, an occluded speaker, the robot's own voice echoed back, apparent motion during a head turn. Each is a named, seeded condition in the scenario file.
+- **G4c Participant runs**, for judging timing as a person in the room (exploratory; P5 tapes make them repeatable).
+
+### 7.3 Measures
+
+| Measure | Q-A passes when (proposed) |
+|---|---|
+| Wrong-recipient replies (answered a line that was for someone else) | Lower than A0, and no worse than 2× the oracle arm AO |
+| Missed bids (a line for the robot, no response within the window) | Lower than A0 |
+| False interruptions (spoke during someone else's turn) | Measured from Q-B on |
+| Revision speed after a correction | Revised within one decision of the correction |
+| Mode flips (lead changes per minute with no new evidence) | 0 by design (hysteresis) |
+| Cost | §6.3 limits hold; Robot R p95 and fallback rate no worse than without PRISM (D-87); render tax reported |
+
+Report null results honestly (CLAUDE.md). Probabilities wait for a calibration study (Reference §3, D-10).
+
+## 8. Build order for G5
+
+| Step | Builds | Proof |
+|---|---|---|
+| **G5a — Honest senses** | Speech start/end and voice features; the addressee becomes evaluator truth; the oracle arm (AO); the five places in §3 move to the §5 rules; HAZE perturbations as seeded scenario conditions | With AO on, journals are unchanged. With it off, no agent prompt or memory holds the true addressee (a leak test like G4c-1's prompt search). Disclosure tests T13–T17 still pass. |
+| **G5b — ANCHOR and TRAIL** | Self-state; the state cut at each deadline; per-lane buffers; window W as config; replay of the evidence each decision saw | Replaying a run reproduces every cut's evidence, coverage flags and revision order. D-62 solo vs concurrent replay parity. |
+| **G5c — Lanes L1–L5** | HALO, ECHO, WAKE, FOCUS (wake proposals in shadow mode first), CONTOUR from the pulse refactor (§4.2) | The layer viewer's L0–L8 lanes fill in. Shadow FOCUS wakes are logged against the live pulse's. No behaviour change until a named condition. |
+| **G5d — HAZE and PRISM Q-A** | Rules file, publishing, revisions, the prompt block (§4.3); SB-13 and its variants; the arms table | §7.3 targets for Q-A; cost limits (§6.3); D-87 still met. |
+| **G5e — BET timing** | Q-B; turn-boundary onset; cancelling a reply that went stale; bounded intensity on Beacon and voice; recording what actually ran | Fewer false interruptions than G5d; stale replies cancelled; presence dial limits respected (D-74). |
+
+G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human-style bids become repeatable test material for SB-13.
+
+## 9. Proposed decisions
+
+| # | Proposal |
+|---|---|
+| HS-1 | G5 starts with honest senses (G5a). Who a line is for becomes evaluator truth; the old behaviour survives only as the oracle arm AO. |
+| HS-2 | Speech has a start and an end, and a small set of synthetic voice features, blurred by distance and noise. In G5 the features come from **persona voice defaults**, with per-line overrides in scenario scripts (owner, A2). No real audio, no microphone. Spoken audio through local TTS personas is a later milestone (§10, A2). |
+| HS-3 | HAZE perturbations (dropout, delay, source swap, occlusion, self-echo, self-motion) are named, seeded scenario conditions. |
+| HS-4 | Disclosure under honest senses: only a COMMIT "to me" read makes a line REPORTED; everything else counts as overheard (D-12 unchanged in spirit). |
+| HS-5 | The words of an unresolved line may enter the current decision only, labelled as possibly not for the robot, and are never stored or told unless the read later commits. The expected reply is etiquette: look at the speaker and clarify ("Me?", "Were you talking to me?") (owner, A1). |
+| HS-6 | The pulse protocol is refactored into FOCUS, CONTOUR, HAZE and TRAIL (§4.2), not duplicated. Behaviour changes only under named conditions. |
+| HS-7 | PRISM v0 is rule-based, CPU-only, event-driven, with versioned rules in `configs/horizon/` and the cost limits of §6.3. It makes no model calls. |
+| HS-8 | PRISM candidates are about communication and the situation only. Internal scores never leave PRISM; only the published read and its evidence do (D-10, D-13). |
+| HS-9 | One question at a time, starting with Q-A "who is this for?"; Q-B to Q-D after Q-A passes §7.3. |
+| HS-10 | PRISM's prompt block replaces raw lines about the same events; Robot R's net prompt size and the D-87 target must hold. |
+| HS-11 | `hypothesis.schema.json` 1.1 (additive): question, candidate, contradicting evidence, evidence time, revision link and cause, coverage. Speech observations gain start, end and voice. |
+| HS-12 | TRAIL's window W is a config value, default 5 s, swept as an experimental condition; the decision-time cut follows Temporal §2.3. |
+| HS-13 | The arms table of §7.1 (the Atlas ladder plus AO) is the G5 ablation; SB-13 "Hey!" in three scenes is its headline scenario family. |
+| HS-14 | The BET Reference and Temporal Modulation Protocols v0.1 are adopted as SUPPORTING design inputs. Their definition of emotion frames the robot's own expression and the project's explanation, not PRISM's candidates. |
+| HS-15 | After-run human ratings of Robot R's lines (§10, A4): 👍 / 👎 / unsure, with an optional reason, stored per run beside the journal (never in it, never reaching an agent), blind to the arm when runs are compared. |
+
+## 10. The owner's answers (2026-12-01)
+
+- **A1. Unresolved lines → HS-5.** Use respectful etiquette. If the robot heard something and is unsure it was meant for it, it may look around and at the speaker and ask ("Me?", "Were you talking to me?"). That clarification is enough. For the build:
+  - the words reach that one decision, labelled as possibly not for the robot, and nothing is stored;
+  - what the robot can see counts as evidence: if it is the only one near the speaker and the speaker faces it, Q-A leans to `TO_ME`;
+  - a clarification is the preferred reply to a `HELD_OPEN` read whose answer is due (§4.3), and the speaker's answer is explicit evidence that overrides hysteresis (§6.2).
+- **A2. Voice features → HS-2.** Short term, **persona voice defaults** stand in for testing: each persona or body declares a default delivery (level, onset, pitch movement, rate), and scenario scripts can override one line (SB-13 needs that). Longer term, the owner wants **assignable TTS personas** with real spoken audio. The known problem is that basic text-to-speech sounds wooden because intonation and cadence don't adapt. The ideal is an expressive model that can listen and speak at the same time with intonation in mind (the owner named Dessa as one example to look into). Constraints for that milestone:
+  - local, no provider calls or paid services by default (CLAUDE.md);
+  - the TTS reads BET's delivery fields (§8, G5e), so expression drives the voice and not the reverse;
+  - the simulation's hearing model, not the audio, stays what agents perceive, unless a named rendered-sensor condition says otherwise.
+
+  To be researched before it is planned.
+- **A3. Self-motion and self-echo:** the simple model (a fixed blur during head turns; the robot's own speech echoed back at a set delay and level) is enough for now; elaborate later if needed.
+- **A4. Human ratings → HS-15.** Open to it if it's intuitive. Proposed design:
+  - **After the run, not during it.** Rating while playing would change how the person plays. It happens in the replay: `uv run python tools/view_run.py latest --rate`.
+  - **In the speech log.** Each Robot R line gets three small buttons, also keys **1** 👍, **2** 👎, **3** unsure. Selecting a line jumps the timeline there, so the rater sees what led to it. Up/Down arrows move between Robot R's lines.
+  - **Optional reason on 👎**, one key each: too early, too late, wrong person, wrong words, too much, too little. These map onto the §7.3 measures.
+  - **Stored as `RUN/ratings.jsonl`:** rater, line id, run time, rating, reason, rated at. It sits beside the journal, never in it; it never reaches an agent, and it doesn't change the journal hash.
+  - **Blind when comparing arms:** `tools/rate_batch.py` shuffles runs from several arms and hides which arm each came from until the ratings are saved.
+  - **Reported:** share of 👍 / 👎 / unsure per arm, with the number of rated lines, in `compare_runs.py` and the G5 results.
+  - **When:** in G4c-2 (it pairs with Participant runs and P5 tapes), or as the first piece of G5.
+
+## 11. Not in this note
+
+- Real audio, cameras or a microphone.
+- Calibrated probabilities.
+- Long-term relationship memory (it has its own scope and privacy rules).
+- Expo Hall A (G6).
+- Hardware BET (the `bet-hardware` track).

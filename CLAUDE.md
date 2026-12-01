@@ -12,6 +12,7 @@ SOMA HORIZON is an advisory sensory layer (L0–L8) that helps an embodied agent
 6. [docs/INTERACTION_MODES.md](docs/INTERACTION_MODES.md): modes, permissions, awareness protocols (read before G4 work).
 7. [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md): visual style, rendering budget, fidelity ladder (read before G1 and G6 work).
 8. [docs/gates/G4_PLAN.md](docs/gates/G4_PLAN.md): the G4 split and the seat/permission model (read before G4b, G4c and any viewer work).
+9. [docs/HORIZON_BUILD_STRATEGY.md](docs/HORIZON_BUILD_STRATEGY.md): how G5 builds the layers, honest senses first, PRISM one question at a time (proposed; read before G5 work).
 
 Main specs: the [Master Build Blueprint](docs/sources/range/SOMA_RANGE_Master_Build_Blueprint_v1.0.md), the [HORIZON Operational Atlas](docs/sources/horizon/SOMA_HORIZON_Sensory_Layer_Operational_Atlas_v0.2.md) and the [ΔP Math Addendum](docs/sources/horizon/SOMA_HORIZON_DeltaP_Math_Control_Addendum_v0.2.md). They are long: read the sections the current task needs, not everything. Do not implement anything listed as superseded in SOURCES.md.
 
