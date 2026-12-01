@@ -54,7 +54,7 @@ RANGE's senses are symbolic: the observer filter hands each agent typed, labelle
 |---|---|---|
 | **Whether speech was addressed to it:** `addressed_to_observer: true/false` on every heard line | `godot_app/scripts/senses/observer_filter.gd` (`_speech_item`) | Who the line was for, from cues: where the speaker faced at onset, distance, a name or handle in the words, whose turn it was, a gesture toward someone, a reply to a question just asked. |
 | **How it was said:** only loudness (`level_db`) | `comms_router.gd`, `observer_filter.gd` | A small set of voice features (onset sharpness, pitch movement, rate, length), blurred by distance and noise. |
-| **When a turn ends:** speech is a single instant; no line has a duration | Speech events in the world | Speech start and end, so "wait for the speaker to finish" and "answer at the turn boundary" mean something. |
+| **When a turn ends:** the journal records an estimated length for each line (`duration_ms`, 70 ms per character, at least 1 s, since G2a), but a listener perceives only one heard item at the line's onset, with no end | `range_world.gd` (`emit_speech`), `observer_filter.gd` | Speech start and end as perceived evidence, so "wait for the speaker to finish" and "answer at the turn boundary" mean something. |
 | **Clean sources:** a sound always has its true source; there is no self-echo; nothing blurs during a head turn | Observer filter | Mixed-up or unknown sources, the robot's own voice coming back, apparent motion caused by its own head turn. HAZE needs these to exist to have work to do. |
 
 The oracle is used in five places, and each needs a rule when it goes away (§5):
@@ -180,7 +180,7 @@ Measure these in every G5 run and report them like the G3 timings.
 - `revision_cause`;
 - `coverage`, which stays categorical.
 
-Speech observations gain `started_at_ms`, `ended_at_ms` and `voice` (the voice features). `addressed_to_observer` becomes optional and stays set **only** in the oracle arm. Godot, Python, examples and tests change together (CLAUDE.md "How to work").
+Speech observations gain `started_at_ms`, `ended_at_ms` (from the world's existing `duration_ms` estimate) and `voice` (the voice features). `addressed_to_observer` becomes optional and stays set **only** in the oracle arm. Godot, Python, examples and tests change together (CLAUDE.md "How to work").
 
 ## 7. Evaluation
 
@@ -267,6 +267,7 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
   - local, no provider calls or paid services by default (CLAUDE.md);
   - the TTS reads BET's delivery fields (§8, G5e), so expression drives the voice and not the reverse;
   - the simulation's hearing model, not the audio, stays what agents perceive, unless a named rendered-sensor condition says otherwise.
+  - a participant's typed lines carry no voice features (`null` with a reason, so ECHO reads them as UNKNOWN): typed text never gets invented prosody (INTERACTION_MODES §6.2, `TEXT_TYPED`).
 
   To be researched before it is planned.
 - **A3. Self-motion and self-echo:** the simple model (a fixed blur during head turns; the robot's own speech echoed back at a set delay and level) is enough for now; elaborate later if needed.

@@ -636,10 +636,11 @@ class AgentRuntime:
             return None
         partner = self.conversation.partner
         first_move = next((i for i, a in enumerate(actions) if self._moves_away(a)), None)
-        # FN-8 (D-115): guiding is not leaving. An invitation the partner could see or hear, before the
-        # move, opens an escort; a move toward the destination of an escort under way continues it.
-        invite = self._invitation_at(actions)
-        if first_move is not None and invite is not None and invite < first_move:
+        # FN-8 (D-115): guiding is not leaving. An invitation the partner could see or hear, anywhere in
+        # the answer (its actions go out together; _emit delivers the invitation first), opens an
+        # escort; with no move yet (a TRAVEL_TO activity alone) nothing leaves. A move toward the
+        # destination of an escort under way continues it.
+        if self._invitation_at(actions) is not None:
             return None
         if first_move is not None and self.escort is not None and self.escort["partner"] == partner \
                 and self.escort["state"] == "FOLLOWING" and all(self._escort_move(a) for a in actions if self._moves_away(a)):
@@ -658,7 +659,8 @@ class AgentRuntime:
             return (f"you are in a conversation with {partner}: say the closing line first, then move away "
                     "(put the SPEAK before the MOVE_TO)")
         return (f"you are in a conversation with {partner}: before moving away, say a closing or excuse line "
-                f"to {partner} first in the same answer (for example \"Excuse me, I need to go\"), or stay with them")
+                f"to {partner} first in the same answer (for example \"Excuse me, I need to go\"), invite them to come along "
+                f"(for example \"Please follow me\"), or stay with them")
 
     def _invitation_at(self, actions: list[dict[str, Any]]) -> int | None:
         """FN-8 (D-115): the index of the first invitation to the partner: a SPEAK they could hear with
@@ -1220,6 +1222,12 @@ class AgentRuntime:
             as_dicts = [p.as_dict() for p in kept]
             invite = self._invitation_at(as_dicts)
             move_at = next((i for i, a in enumerate(as_dicts) if self._moves_away(a)), None)
+            if invite is not None and move_at is not None and invite > move_at:
+                # The model put the walk first: say the invitation, then walk (owner's 2026-11-25 run).
+                kept.insert(move_at, kept.pop(invite))
+                as_dicts = [p.as_dict() for p in kept]
+                invite, move_at = move_at, move_at + 1
+                closing_at = next((i for i, p in enumerate(kept) if self._audible_closing(p.as_dict())), None)
             if invite is not None and move_at is not None and invite < move_at \
                     and (closing_at is None or closing_at > move_at):
                 if self.escort is None:
