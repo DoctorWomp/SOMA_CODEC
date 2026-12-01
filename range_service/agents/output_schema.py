@@ -101,6 +101,23 @@ def _split_conditional(node: dict[str, Any]) -> list[dict[str, Any]] | None:
     return [yes, no]
 
 
+# D-122: action arguments the contract allows but no agent's answer is offered yet. MOVE_TO's
+# face_yaw_rad (walk while keeping a facing) is a participant's control; agents keep their answer
+# format, prompts and journals as they were.
+NOT_OFFERED_ARGS = {"MOVE_TO": ("face_yaw_rad",)}
+
+
+def _drop_props(node: Any, names: tuple[str, ...]) -> Any:
+    if isinstance(node, list):
+        return [_drop_props(n, names) for n in node]
+    if not isinstance(node, dict):
+        return node
+    out = {k: _drop_props(v, names) for k, v in node.items()}
+    if isinstance(out.get("properties"), dict):
+        out["properties"] = {k: v for k, v in out["properties"].items() if k not in names}
+    return out
+
+
 def _args_refs() -> dict[str, dict[str, Any]]:
     """action -> its args schema, read from action_request's per-action rules."""
     schema = contracts.load_schema("action_request")
@@ -238,6 +255,8 @@ def answer_schema(allowed_actions: tuple[str, ...], targets: tuple[str, ...] | N
     choices = []
     for action in allowed_actions:
         args = _flatten_alternatives(_resolve(args_for.get(action, {"type": "object"}), schemas, "action_request"))
+        if action in NOT_OFFERED_ARGS:
+            args = _drop_props(args, NOT_OFFERED_ARGS[action])
         if action == "NO_OP" and not args.get("properties"):
             args = {"type": "object", "properties": {}, "additionalProperties": False}
         if targets is not None or channels != ALL_CHANNELS or text_max < 500:

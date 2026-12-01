@@ -45,6 +45,9 @@ var sensor_mount_height := 1.6
 var max_speed := 1.0
 var max_accel := 1.0
 var max_turn_rate := 1.0
+var max_backward_speed := 0.0      # D-122: 0 = cannot walk backward keeping its facing
+var max_sideways_speed := 0.0      # D-122: 0 = cannot step sideways
+var hold_yaw := NAN                # D-122: the facing a MOVE_TO keeps while walking (NAN: face the path)
 var nav_mask := Layers.NAV_FLOOR
 var mode: Mode = Mode.IDLE
 var goal := Vector3.ZERO
@@ -66,6 +69,7 @@ var rig_spec: Dictionary = {}
 
 var _direct_velocity := Vector3.ZERO
 var _turn_yaw := 0.0
+var _hold_dir := Vector3.ZERO      # D-122: the last walking direction while holding a facing
 var _gesture := {}                   # {"gesture", "event_id", "start_tick", "duration", "until_tick", "amplitude", "tempo"}
 var _previous_gesture := {}          # the gesture the current one replaced, while it fades out
 var _gaze := {}                      # {"target_id" or "point", "until_tick"}: the head's target (world state with a neck, D-72)
@@ -97,6 +101,8 @@ func setup(id: String, body_config: Dictionary, appearance := {}) -> void:
 	max_speed = float(motion["max_speed_m_s"])
 	max_accel = float(motion["max_accel_m_s2"])
 	max_turn_rate = float(motion["max_turn_rate_rad_s"])
+	max_backward_speed = float(motion.get("max_backward_speed_m_s", 0.0))
+	max_sideways_speed = float(motion.get("max_sideways_speed_m_s", 0.0))
 	nav_mask = Layers.nav_mask_for(body_config)
 	var head: Dictionary = body_config.get("head", {})
 	if bool(head.get("neck", false)):
@@ -217,8 +223,11 @@ func _on_safe_velocity(safe: Vector3) -> void:
 	_has_safe_velocity = true
 
 
-## Walk to a point using navigation (only links this body's capabilities allow).
-func navigate_to(target: Vector3) -> void:
+## Walk to a point using navigation (only links this body's capabilities allow). With `face_yaw`
+## (D-122), the body keeps turning toward that yaw instead of the path, and walks backward or
+## sideways where the path asks, within its backward and sideways speed limits.
+func navigate_to(target: Vector3, face_yaw := NAN) -> void:
+	hold_yaw = wrapf(face_yaw, -PI, PI) if not is_nan(face_yaw) else NAN
 	goal = target
 	last_goal_reached = false
 	nav_agent.target_position = target
@@ -234,13 +243,37 @@ func drive(velocity_request: Vector3) -> void:
 	_reset_progress()
 
 
+## D-122: whether this body can walk while keeping a facing (it declares a backward or sideways speed).
+func can_hold_facing() -> bool:
+	return max_backward_speed > 0.0 or max_sideways_speed > 0.0
+
+
+## D-122: the fastest this body may move in `dir` while facing `yaw`: forward at max_speed, backward
+## and sideways at their own limits, and in between on the ellipse those limits make.
+func directional_speed_limit(dir: Vector3, yaw: float) -> float:
+	var facing := Vector3(-sin(yaw), 0, -cos(yaw))
+	var side := Vector3(cos(yaw), 0, -sin(yaw))
+	var f := dir.dot(facing)
+	var s := dir.dot(side)
+	var vf := max_speed if f >= 0.0 else max_backward_speed
+	var terms := 0.0
+	for pair in [[f, vf], [s, max_sideways_speed]]:
+		if absf(float(pair[0])) > 0.001:
+			if float(pair[1]) <= 0.0:
+				return 0.0
+			terms += pow(float(pair[0]) / float(pair[1]), 2)
+	return max_speed if terms <= 0.0 else minf(max_speed, 1.0 / sqrt(terms))
+
+
 func stop() -> void:
 	mode = Mode.IDLE
+	hold_yaw = NAN
 	_direct_velocity = Vector3.ZERO
 
 
 ## Turn on the spot to face `yaw` (D-29), at the body's turn rate.
 func turn_to(yaw: float) -> void:
+	hold_yaw = NAN
 	_turn_yaw = wrapf(yaw, -PI, PI)
 	mode = Mode.TURN
 
@@ -508,6 +541,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _steer(dir: Vector3, wanted_speed: float, delta: float) -> void:
+	if mode == Mode.NAVIGATE and not is_nan(hold_yaw):
+		_steer_holding(dir, wanted_speed, delta, true)
+		return
+	if dir == Vector3.ZERO and _hold_dir != Vector3.ZERO and speed > 0.0:
+		_steer_holding(Vector3.ZERO, 0.0, delta, false)     # D-122: slow down along the step, not the facing
+		return
+	_hold_dir = Vector3.ZERO
 	if dir != Vector3.ZERO:
 		var target_yaw := atan2(-dir.x, -dir.z)
 		var err := wrapf(target_yaw - rotation.y, -PI, PI)
@@ -531,8 +571,36 @@ func _steer(dir: Vector3, wanted_speed: float, delta: float) -> void:
 			contacts[other_id] = int(contacts.get(other_id, 0)) + 1
 
 
+## D-122: walk along `dir` while turning toward hold_yaw (backpedal, strafe), at the speed the
+## body allows in that direction relative to its facing.
+func _steer_holding(dir: Vector3, wanted_speed: float, delta: float, turning: bool) -> void:
+	if turning:
+		var err := wrapf(hold_yaw - rotation.y, -PI, PI)
+		var step := max_turn_rate * delta
+		rotation.y = wrapf(rotation.y + clampf(err, -step, step), -PI, PI)
+	if dir != Vector3.ZERO:
+		wanted_speed = minf(wanted_speed, directional_speed_limit(dir, rotation.y))
+		_hold_dir = dir
+	speed = move_toward(speed, wanted_speed, max_accel * delta)
+	if speed <= 0.0 and not turning:
+		_hold_dir = Vector3.ZERO
+	velocity.x = _hold_dir.x * speed
+	velocity.z = _hold_dir.z * speed
+	if is_on_floor():
+		velocity.y = 0.0
+	else:
+		velocity.y -= GRAVITY * delta
+	move_and_slide()
+	for i in get_slide_collision_count():
+		var other := get_slide_collision(i).get_collider()
+		if other is Avatar:
+			var other_id := (other as Avatar).avatar_id
+			contacts[other_id] = int(contacts.get(other_id, 0)) + 1
+
+
 func _arrive() -> void:
 	mode = Mode.IDLE
+	hold_yaw = NAN
 	last_goal_reached = horizontal_distance_to(goal) <= ARRIVE_DISTANCE_M + 0.15 and absf(global_position.y - goal.y) < 0.3
 	goal_reached.emit(self)
 

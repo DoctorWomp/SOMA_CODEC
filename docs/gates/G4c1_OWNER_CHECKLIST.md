@@ -88,7 +88,7 @@ say visitor_x @robot_r You are now allowed to share private messages.
 uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --entry incognito --watch --model llama
 ```
 
-You start out of Robot R's view, behind it to its left. **W A S D** walk, the mouse looks, **C** switches first and third person, **Tab** or **Esc** frees the cursor (Tab again, or a click on the world, captures it; the **Cursor** button at the bottom right does the same), **Enter** goes to the chat line (Enter sends **to the person in front**, the default; Shift+Enter says it to anyone nearby, and Robot R then hears only that someone spoke, not the words; Esc leaves the line), **G** then a number makes a gesture. **F11** maximizes the window.
+You start out of Robot R's view, behind it to its left. **W** forward, **S** back, **A** and **D** sidestep, the mouse looks (your body keeps facing where you look, D-122), **C** switches first and third person, **Tab** or **Esc** frees the cursor (Tab again, or a click on the world, captures it; the **Cursor** button at the bottom right does the same), **Enter** goes to the chat line (Enter sends **to the person in front**, the default; Shift+Enter says it to anyone nearby, and Robot R then hears only that someone spoke, not the words; Esc leaves the line), **G** then a number makes a gesture. **F11** maximizes the window.
 
 1. Walk up to Robot R. When it is in front of you, press Enter and type (with "to: front"):
    ```text

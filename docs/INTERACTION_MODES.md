@@ -111,7 +111,7 @@ Rules:
 
 ### 6.1 What the player avatar can do
 
-- WASD and mouse, first/third person; walk, stop, look, point, wave, sit, gesture wheel; pick up, carry, drop and inspect permitted props.
+- WASD and mouse, first/third person (W forward, S back, A and D sidestep, the body keeping the look direction: D-122); walk, stop, look, point, wave, sit, gesture wheel; pick up, carry, drop and inspect permitted props.
 - **Typed chat** on the same channels as NPCs: `LOCAL` speech, `GESTURE` emotes, `GROUP` messages with accepted membership.
 - **Microphone chat later**, after typed chat works: push-to-talk → local speech recognition → transcript, labeled as such.
 

@@ -328,6 +328,8 @@ func _setup_participant() -> void:
 	participant = ParticipantController.new()
 	add_child(participant)
 	participant.setup(world, dispatcher, participant_as)
+	participant.camera_rig = camera_rig
+	camera_rig.follow_yaw = participant.look_yaw
 	camera_rig.select_avatar(participant_as)
 	camera_rig.set_mode(CameraRig.Mode.FOLLOW)
 	if participant_script != "":

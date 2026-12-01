@@ -30,7 +30,7 @@ const ACTIONS := ["MOVE_TO", "LOOK_AT", "TURN_TO", "SPEAK", "GESTURE", "WAIT", "
 	"EXPRESS"]
 ## Allowed argument names per action: [required, optional].
 const ARGS := {
-	"MOVE_TO": [[], ["destination", "target_id"]],
+	"MOVE_TO": [[], ["destination", "target_id", "face_yaw_rad"]],
 	"LOOK_AT": [[], ["point", "target_id"]],
 	"TURN_TO": [[], ["yaw_rad", "target_id"]],
 	"SPEAK": [["channel", "text"], ["addressee_id", "group_id", "disclosure_scope"]],
@@ -154,7 +154,12 @@ func _check_shape(req: Dictionary) -> String:
 			if args.has("disclosure_scope") and not SCOPES.has(args["disclosure_scope"]):
 				return "INVALID_SCHEMA"
 		"MOVE_TO", "LOOK_AT", "TURN_TO":
-			if args.size() != 1:
+			# D-122: MOVE_TO may add face_yaw_rad (a number within ±π) beside its one destination or target.
+			var facing := 1 if args.has("face_yaw_rad") else 0
+			if args.size() - facing != 1:
+				return "INVALID_SCHEMA"
+			if facing == 1 and (not (args["face_yaw_rad"] is float or args["face_yaw_rad"] is int)
+					or absf(float(args["face_yaw_rad"])) > 3.15):
 				return "INVALID_SCHEMA"
 		"WAIT":
 			if not _is_tick(args["duration_ms"]) or float(args["duration_ms"]) > 60000:
@@ -235,6 +240,12 @@ func _execute(agent: Avatar, action: String, args: Dictionary) -> Dictionary:
 						or float(d.get("z", -1)) < 0 or float(d.get("z", -1)) > bounds.y:
 					return {"reason_code": "TARGET_UNKNOWN"}
 				dest = world.ground_point(float(d["x"]), float(d["z"]))
+			if args.has("face_yaw_rad"):
+				# D-122: walk while keeping a facing, only for a body that can step back or sideways.
+				if not agent.can_hold_facing():
+					return {"reason_code": "CAPABILITY_DENIED"}
+				agent.navigate_to(dest, float(args["face_yaw_rad"]))
+				return ok
 			agent.navigate_to(dest)
 			return ok
 		"TURN_TO", "LOOK_AT":

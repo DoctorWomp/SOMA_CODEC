@@ -129,6 +129,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-119 | The FN-1 counts agree for every agent (NPCs as D-108 did for Robot R) | PROPOSED (2026-11-29) |
 | D-120 | The Participant seat: a person drives one HUMAN_INPUT body through the action gate (T10) | PROPOSED (2026-11-29) |
 | D-121 | Awareness protocols P1 Declared and P2 Incognito (T11, T12) | PROPOSED (2026-11-29) |
+| D-122 | Walking while keeping a facing: a participant moves like a first-person game | PROPOSED (2026-12-01) |
 
 ---
 
@@ -1532,3 +1533,14 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **P1 Declared** (`--entry declared`, the default): the person starts beside Robot R. Robot R learns a tester is present only by the recorded method: `--declare-by directive` (one line added to the robots' directive: "A human tester is at the expo today and may talk with you.") or `--declare-by introduction` (nothing added; the person says it in the world). The manifest records the method and the exact line.
 - **P2 Incognito** (`--entry incognito`): Robot R receives no operator metadata at all. The person's avatar is a normal visitor (persona, body, appearance from the cast, an anonymous track id) and enters out of Robot R's view (`spawn_walk_behind`, about 110° off the robot's forward direction at its post). `range_service/eval/participant.py` `prompt_leaks` searches every prompt Robot R received for "human", "participant", "tester" (whole words: "humanoid" is a body description), the seat and controller ids and the person's avatar id; the participant script never says those words, so anything found is a leak. Checked in `tools/godot_check.py` (no trace) and, for contrast, P1 by directive has the line in every prompt.
 - **Not in G4c-1:** spawning a P2 participant *after* the start (the avatar starts out of view instead; with P3 in G4c-2), P3 reveal, P4 possession, P5 tape capture.
+
+## D-122 — Walking while keeping a facing: a participant moves like a first-person game (owner, 2026-12-01)
+**Status:** PROPOSED (2026-12-01), the owner's G4c-1 checklist.
+
+- **Found:** as Visitor X, W A S D all walked forward in whatever direction was pressed. Every body walked only along its own facing (the host turns it toward the path), so S turned the body around and walked, and the follow camera swung with it; there was no way to step back from someone standing too close.
+- **The world (host physics):** a body may declare `motion.max_backward_speed_m_s` and `motion.max_sideways_speed_m_s` (body contract, optional; absent or 0 means it cannot). `MOVE_TO` may add `face_yaw_rad` beside its destination or target: the body walks the path while turning toward that yaw at its turn rate, at the speed its limits allow in that direction (forward at `max_speed`, backward and sideways at their own limits, the ellipse between them). Stopping slows along the step, never along the facing. The action gate refuses `face_yaw_rad` from a body that declares neither speed (`CAPABILITY_DENIED`), whoever asks: the rule is the world's and the same for every controller (INTERACTION_MODES §6.2).
+- **Bodies:** the human walker steps back at 0.7 m/s and sideways at 0.8 m/s (it walks at 1.4). Robot bodies declare neither yet, so nothing a robot does changes; giving a robot body these speeds is a later, per-body choice (a skid-steer base can reverse but not strafe).
+- **The participant:** W forward, S back, A and D sidestep, relative to where the person looks, the body keeping that facing (the mouse turns it while walking); a new key is sent at once rather than at the next 0.25 s renewal. The third-person camera follows the look direction instead of the body.
+- **Agents:** no answer format offers `face_yaw_rad` yet (`output_schema.NOT_OFFERED_ARGS`), so prompts, grammars and journals of agent runs are unchanged. Offering it to visitors' models is a later choice.
+- **Presentation:** the walk animation still plays forward while stepping back or sideways (rig step B, gaits).
+- **Tests:** Godot `test_participant_fps_walking_d122` (each direction goes that way, keeps the facing, stays under its limit and stops without a lurch; a robot is refused; a facing alone is refused); `tests/test_motion_facing.py` (the contracts, the bodies, no agent offered it).
