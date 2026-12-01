@@ -69,13 +69,45 @@ def test_a_beckon_at_the_partner_alone_is_an_invitation():
     assert "MOVE_TO" in [r["action"] for r in out] and rt.escort is not None
 
 
-def test_the_invitation_must_come_before_the_move_and_reach_the_partner():
-    for first in (_answer(GO, _say("Please follow me.")),                      # after the move
-                  _answer(_say("Please follow me.", Q), GO),                     # to someone else
+def test_the_invitation_must_reach_the_partner():
+    for first in (_answer(_say("Please follow me.", Q), GO),                     # to someone else
                   _answer({"action": "GESTURE", "args": {"gesture": "BECKON", "target_id": Q}}, GO)):
         rt, _, out = _escorting(first)
         assert rt.escort is None, first
         assert "MOVE_TO" not in [r["action"] for r in out]
+
+
+def test_an_invitation_after_the_move_in_the_same_answer_still_guides():
+    """Owner's 2026-11-25 run, read after G4c-1: two of Robot R's six held answers put the walk first
+    ("MOVE_TO; SPEAK 'I am heading toward the platform now. Please follow me.'; BECKON"). The actions
+    of one answer go out together, so the order is no reason to hold it: the invitation is delivered
+    first and the escort opens, with no repair. Before this fix the repair note asked for a goodbye."""
+    rt, _, out = _escorting(_answer(GO, _say("I am heading toward the platform now. Please follow me."),
+                                    {"action": "GESTURE", "args": {"gesture": "BECKON", "target_id": P}}))
+    rec = rt.records[-1]
+    assert [c["outcome"] for c in rec["model_calls"]] == ["VALID"]
+    assert [r["action"] for r in out if r["action_request_id"] in rec["action_request_ids"]] == ["SPEAK", "MOVE_TO", "GESTURE"]
+    assert rt.escort is not None and rt.escort["destination"] == DEST
+    assert not any(e["event"] in ("FN1_HELD", "FN1_VIOLATION") for e in rt.pulse_log)
+
+
+def test_an_invitation_with_a_travel_activity_and_no_move_is_not_held():
+    """The same run's other held answers: "Please follow me" and a beckon with a TRAVEL_TO activity
+    and no move yet. Nothing walks away, so nothing is held (no repair, no FN1_HELD)."""
+    answer = json.dumps({"actions": [_say("I can lead you there now. Please follow me."),
+                                     {"action": "GESTURE", "args": {"gesture": "BECKON", "target_id": P}}],
+                         "activity": {"kind": "TRAVEL_TO"}})
+    rt, _, out = _escorting(answer)
+    rec = rt.records[-1]
+    assert [c["outcome"] for c in rec["model_calls"]] == ["VALID"] and rec["fallback"] is None
+    assert [r["action"] for r in out if r["action_request_id"] in rec["action_request_ids"]] == ["SPEAK", "GESTURE"]
+
+
+def test_a_move_without_any_invitation_is_still_held_and_the_repair_offers_guiding():
+    rt, _, out = _escorting(_answer(GO, _say("The demo is on the platform.")))
+    assert rt.escort is None and "MOVE_TO" not in [r["action"] for r in out]
+    note = rt.records[-1]["model_calls"][0]["error"]
+    assert "invite them to come along" in note and "Excuse me" in note    # a guide is not told to say goodbye only
 
 
 def _walk(rt, s, partner_at, n=1, robot_at=None):
