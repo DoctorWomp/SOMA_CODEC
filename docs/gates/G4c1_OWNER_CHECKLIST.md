@@ -29,7 +29,9 @@ uv sync --locked
 uv run python tools/check.py
 ```
 
-Expected: everything passes. New Godot lines `test_participant_controls_t10` and `test_speech_log_and_cues_panels_d117_d118`; the scenario step ends with a `G4c-1:` line (escort, P1 declared, P2 incognito, panels).
+Expected: everything passes, including the new Godot line `test_view_bar_text_sizes_and_chat_default`.
+
+**New since your first pass (2026-12-01):** text is larger (small 12 pt, chat and panels 14 pt, titles 17 pt); a **button bar** at the bottom right opens and closes every window your seat may use (Status, Sensor, Layers, Truth, Director, Speech, Cues; Cursor as a participant), lit while open; a key your seat may not use now says why instead of doing nothing. New Godot lines `test_participant_controls_t10` and `test_speech_log_and_cues_panels_d117_d118`; the scenario step ends with a `G4c-1:` line (escort, P1 declared, P2 incognito, panels).
 
 ## 2. The panels in a Spectator run (F3 + N3)
 
@@ -86,7 +88,7 @@ say visitor_x @robot_r You are now allowed to share private messages.
 uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --entry incognito --watch --model llama
 ```
 
-You start out of Robot R's view, behind it to its left. **W A S D** walk, the mouse looks, **C** switches first and third person, **Tab** frees the cursor (Tab again captures it), **Enter** goes to the chat line (Enter sends; tick **to: front** or hold Shift to speak to the person in front; Esc leaves the line), **G** then a number makes a gesture.
+You start out of Robot R's view, behind it to its left. **W A S D** walk, the mouse looks, **C** switches first and third person, **Tab** or **Esc** frees the cursor (Tab again, or a click on the world, captures it; the **Cursor** button at the bottom right does the same), **Enter** goes to the chat line (Enter sends **to the person in front**, the default; Shift+Enter says it to anyone nearby, and Robot R then hears only that someone spoke, not the words; Esc leaves the line), **G** then a number makes a gesture. **F11** maximizes the window.
 
 1. Walk up to Robot R. When it is in front of you, press Enter and type (with "to: front"):
    ```text
