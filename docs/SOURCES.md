@@ -106,6 +106,7 @@ Not source documents: they apply the sources to RANGE. Approved decisions overri
 | Document | Date | Status | Covers |
 |---|---|---|---|
 | [HORIZON_OPERATIONAL_ARCHITECTURE](HORIZON_OPERATIONAL_ARCHITECTURE.md) | 2026-11-18 | PROPOSED (D-62) | One HORIZON observer per avatar, observer-local tracks, separate sensing and model queues, labelled scheduler jobs, resource accounting, and the three-body peripheral-speaker experiment (first step of G5) |
+| [HORIZON_BUILD_STRATEGY](HORIZON_BUILD_STRATEGY.md) | 2026-12-01 | PROPOSED (HS-1 to HS-14, numbered at G5) | How G5 builds the layers: honest senses first (who a line is for becomes evaluator truth, speech start/end and voice features, HAZE perturbations), ANCHOR and TRAIL, the pulse refactored into layers, PRISM v0 one question at a time (rules on the CPU, cost limits), the arms table with an oracle arm, SB-13 "Hey!" in three scenes |
 | [PULSE_PROTOCOL](PULSE_PROTOCOL.md) | 2026-11-16 | built at G3c-2 (D-61, D-65 to D-67) | Continuous presence between model decisions |
 | [INFERENCE_STRATEGY](INFERENCE_STRATEGY.md), [CONTEXT_MEMORY_STRATEGY](CONTEXT_MEMORY_STRATEGY.md), [INTERACTION_MODES](INTERACTION_MODES.md), [ART_DIRECTION](ART_DIRECTION.md) | 2026-11 | see each | Model residency and scheduling; bounded context; modes; visual style and render tax |
 
