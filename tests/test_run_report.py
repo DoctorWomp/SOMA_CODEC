@@ -92,7 +92,8 @@ def test_run_report_counts_offered_accepted_latency_and_fn1(tmp_path):
     assert r["response_latency_ms"]["p50"] == 200 and r["response_latency_ms"]["unanswered"] == 0
     assert r["model_calls"] == 1 and r["timeouts"] == 1 and r["fallbacks"] == {"TIMEOUT": 1}
     assert r["glances_accepted"] == 1
-    assert r["fn1"] == {"departures_mid_conversation": 2, "with_goodbye_first": 1, "without_goodbye": 1, "escort_moves": 0}
+    assert r["fn1"] == {"departures_mid_conversation": 2, "with_goodbye_first": 1, "without_goodbye": 1, "escort_moves": 0,
+                        "after_lost_track": 0}
 
 
 def test_rendered_runs_declare_resolution_and_preset_and_record_frames(tmp_path):
@@ -208,3 +209,59 @@ def test_an_escort_is_not_a_departure_d115(tmp_path):
     for name, (journal, (dep, good, escorts)) in cases.items():
         r = run_report(tmp_path, journal + _poses(3000), ["robot_r"])["robot_r"]["fn1"]
         assert (r["departures_mid_conversation"], r["with_goodbye_first"], r["escort_moves"]) == (dep, good, escorts), name
+
+
+def test_fn1_counts_agree_in_the_owners_live_run_d119(tmp_path):
+    """Owner's live run …233056 (2026-12-01): the report said Robot R left 1 conversation and Visitor X
+    4 without a goodbye; the pulse log said 0. Three causes, each a case here (the run itself stays
+    on the owner's PC: run folders hold raw prompts):
+    - Robot R walked on toward the place it was guiding Visitor X to, 8 s after its invitation: an
+      escort continuing (the runtime's ESCORT_START at 11 s), not leaving.
+    - Robot R answered Visitor X's "Bye!" with "You are very welcome! Have a great day.": a closing
+      reply does not reopen the conversation, so Visitor X walking off later is not leaving it.
+    - Visitor X lost sight of Robot R (its track expired, the runtime ended the conversation as
+      PARTNER_LEFT) and then walked: a perception miss, counted apart (`after_lost_track`), not a
+      violation of the goodbye rule."""
+    (tmp_path / "sidecar").mkdir()
+    (tmp_path / "viewer").mkdir()
+    (tmp_path / "viewer" / "truth_tracks.json").write_text(json.dumps({"robot_r": {"anon_xxxxxxxxxx": "visitor_x"}}),
+                                                           encoding="utf-8")
+    talk = [_say(1000, "visitor_x", "robot_r", "Could you please show me the demo?")]
+    escort = (talk + [_say(1500, "robot_r", "visitor_x", "Please follow me, this way."),
+                      _resolved(1600, "m1", "MOVE_TO", args=AWAY),
+                      _say(9000, "visitor_x", "robot_r", "Is it far?"),
+                      _say(9500, "robot_r", "visitor_x", "It is just ahead of us."),
+                      _resolved(9500, "m2", "MOVE_TO", args=AWAY)])
+    r = run_report(tmp_path, escort + _poses(12000), ["robot_r"])["robot_r"]["fn1"]
+    assert (r["departures_mid_conversation"], r["escort_moves"]) == (0, 2)
+    # In the owner's run the escort's first walk never reached the world (dropped before sending:
+    # someone else was talking to the robot); the runtime's ESCORT_START says where it was heading.
+    first_dropped = [e for e in escort if e["payload"].get("request", {}).get("action_request_id") != "m1"]
+    r = run_report(tmp_path, first_dropped + _poses(12000), ["robot_r"])["robot_r"]["fn1"]
+    assert r["departures_mid_conversation"] == 1                     # nothing says it was guiding ...
+    (tmp_path / "pulse.jsonl").write_text(json.dumps({"agent_id": "robot_r", "at_ms": 1500, "event": "ESCORT_START",
+                                                      "partner": "anon_xxxxxxxxxx", "destination": AWAY["destination"]})
+                                          + "\n", encoding="utf-8")
+    r = run_report(tmp_path, first_dropped + _poses(12000), ["robot_r"])["robot_r"]["fn1"]
+    assert (r["departures_mid_conversation"], r["escort_moves"]) == (0, 1)    # ... until its runtime's record does
+    (tmp_path / "pulse.jsonl").unlink()
+    elsewhere = escort[:-1] + [_resolved(9500, "m2", "MOVE_TO", args={"destination": {"x": 5.0, "z": 16.0}})]
+    r = run_report(tmp_path, elsewhere + _poses(12000), ["robot_r"])["robot_r"]["fn1"]
+    assert r["departures_mid_conversation"] == 1                     # walking somewhere else is leaving
+
+    closing_reply = (talk + [_say(3000, "robot_r", "visitor_x", "On the platform."),
+                             _say(4000, "visitor_x", "robot_r", "Great, thanks. Bye!"),
+                             _say(5000, "robot_r", "visitor_x", "You are very welcome! Have a great day."),
+                             _resolved(7000, "m1", "MOVE_TO", args=AWAY)])
+    r = run_report(tmp_path, closing_reply + _poses(9000), ["robot_r"])["robot_r"]["fn1"]
+    assert r["departures_mid_conversation"] == 0
+
+    lost = talk + [_say(2000, "robot_r", "visitor_x", "On the platform."), _resolved(6000, "m1", "MOVE_TO", args=AWAY)]
+    (tmp_path / "pulse.jsonl").write_text(json.dumps({"agent_id": "robot_r", "at_ms": 4000, "event": "CONVERSATION_END",
+                                                      "partner": "anon_xxxxxxxxxx", "why": "PARTNER_LEFT"}) + "\n",
+                                          encoding="utf-8")
+    r = run_report(tmp_path, lost + _poses(8000), ["robot_r"])["robot_r"]["fn1"]
+    assert (r["departures_mid_conversation"], r["after_lost_track"]) == (0, 1)
+    (tmp_path / "pulse.jsonl").unlink()
+    r = run_report(tmp_path, lost + _poses(8000), ["robot_r"])["robot_r"]["fn1"]
+    assert (r["departures_mid_conversation"], r["after_lost_track"]) == (1, 0)    # it still saw them: leaving

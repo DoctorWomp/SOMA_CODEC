@@ -33,7 +33,10 @@ from typing import Any
 from .activity import IDLE_KINDS, Activity
 
 CLOSING_WORDS = ("bye", "goodbye", "see you", "excuse me", "sorry", "i need to go", "i have to go", "be right back",
-                 "back in a moment", "one moment", "i'll be back", "i will be back", "take care", "enjoy")
+                 "back in a moment", "one moment", "i'll be back", "i will be back", "take care", "enjoy",
+                 # D-119 (owner's run …233056): the usual ways to close a chat; "You are very welcome! Have a
+                 # great day." answered a goodbye and ended the conversation
+                 "have a great day", "have a good day", "have a nice day", "have a lovely day", "have fun")
 
 
 WORLD_LOOK_HOLD_MS = 3000      # the world holds a LOOK_AT this long (avatar.gd GAZE_HOLD_TICKS = 180)

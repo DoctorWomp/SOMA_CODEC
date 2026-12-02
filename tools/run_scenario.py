@@ -189,7 +189,8 @@ def main(argv: list[str] | None = None) -> int:
               f"{r['actions']['dropped_before_send']} dropped before sending; response p50 {lat['p50']} / p95 {lat['p95']} ms "
               f"(n={lat['n']}, unanswered {lat['unanswered']}); {r['model_calls']} model calls, {r['timeouts']} timeouts, "
               f"fallbacks {r['fallbacks'] or 0}; {r['glances_accepted']} glances; FN-1 departures mid-conversation "
-              f"{r['fn1']['departures_mid_conversation']} ({r['fn1']['without_goodbye']} without a goodbye first)")
+              f"{r['fn1']['departures_mid_conversation']} ({r['fn1']['without_goodbye']} without a goodbye first)"
+              + (f"; {r['fn1']['after_lost_track']} after losing track of the partner" if r['fn1'].get('after_lost_track') else ""))
     pt = s.get("participant")
     if pt:
         r = pt.get("robot_r", {})

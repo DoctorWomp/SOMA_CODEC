@@ -727,7 +727,11 @@ class AgentRuntime:
             # Arrived: its walk was accepted by the world and has ended. Not before the world's answer
             # (owner's 2026-12-01 run: ended "arrived" 0.1 s after it started, 3 m short).
             if e.get("walking") and self.travel_to is None and not self.en_route():
-                self._log("ESCORT_END", partner=partner, why="ARRIVED")
+                pose, goal = self.ws.pose, e["destination"]
+                short = pose is not None and isinstance(goal, dict) and \
+                    math.hypot(goal["x"] - pose["x"], goal["z"] - pose["z"]) > ESCORT_AT_GOAL_M
+                # D-119: its walk ended away from the place (its own TURN_TO or STOP), not arrived there.
+                self._log("ESCORT_END", partner=partner, why="STOPPED" if short else "ARRIVED")
                 self.escort = None
                 return
             if not self.ws.visible(partner) and now - e.get("looked_ms", -10**9) >= ESCORT_LOOK_BACK_MS \
@@ -999,6 +1003,9 @@ class AgentRuntime:
         conv = self.conversation
         if conv.partner is None:
             return
+        # D-119 (owner's run …233056): why it ended, so the report can tell walking away from someone
+        # from losing sight of them (PARTNER_LEFT). Pulse log only, never the journal.
+        self._log("CONVERSATION_END", partner=conv.partner, why=why)
         open_to = [c for c in self.memory.open_commitments() if conv.partner in c["audience_present"]]
         topics = ", ".join(sorted(conv.topics)[:6]) or "nothing specific"
         open_text = "promised to help later" if open_to else "nothing open"
