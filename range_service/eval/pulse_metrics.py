@@ -161,4 +161,10 @@ def _agent(log: list[dict[str, Any]], end_ms: int) -> dict[str, Any]:
 
 def pulse_summary(runtimes: dict[str, Any], journal: list[dict[str, Any]], scenario: dict[str, Any]) -> dict[str, Any]:
     end_ms = scenario["duration_ticks"] * 1000 // scenario["tick_hz"]
-    return {aid: _agent(rt.pulse_log, end_ms) for aid, rt in sorted(runtimes.items()) if rt.pulse is not None}
+    out = {aid: _agent(rt.pulse_log, end_ms) for aid, rt in sorted(runtimes.items()) if rt.pulse is not None}
+    for aid, rt in runtimes.items():
+        if aid in out and getattr(rt, "possessions", None):
+            # G4c-2 (D-127): the runtime took in nothing while a person drove the body, so its pulse log
+            # (and every measure above) holds none of what the body did then.
+            out[aid]["possessed_spans"] = [{"from_ms": p["from_ms"], "to_ms": p["to_ms"]} for p in rt.possessions]
+    return out

@@ -228,6 +228,9 @@ class AgentRuntime:
         # FN-8 (D-115): guiding a partner (partner, destination, state FOLLOWING | WAITING | CLOSING, ...).
         self.escort: dict[str, Any] | None = None
         self.places: dict[str, dict[str, float]] = dict(places or {})   # public floor-plan places (Demo policy)
+        # G4c-2 (D-127): a person drives this body (the Director possesses it): no decisions, no model calls.
+        self.possessed = False
+        self.possessions: list[dict[str, Any]] = []       # [{"from_ms", "to_ms", "remembered"}] (evaluator)
         self._moving = False
         if pulse is not None:
             self.monitor = IntentMonitor(pulse["pulse"]["cooldowns_s"])
@@ -889,6 +892,52 @@ class AgentRuntime:
                            for r in reqs])
         return chosen.record()
 
+    # ---------- possession (G4c-2, D-127) ----------
+
+    def possess(self, now_ms: int) -> None:
+        """A person drives this body from now: the runtime takes no decision and makes no model call
+        until it is released. Nothing it holds changes; nothing is logged where it could be read back
+        as its own state (the pulse log is evaluator-only and says only that it was paused)."""
+        self.possessed = True
+        self._queued, self._queued_sources, self._queued_speakers = [], set(), []
+        self.possessions.append({"from_ms": now_ms, "to_ms": None, "remembered": 0})
+
+    def release_possession(self, span_json: str | None, now_ms: int) -> None:
+        """The body is handed back. What the world accepted from it meanwhile (the release record's
+        ``before``: sim times, actions, lines) becomes the agent's own memory, as if it had done it,
+        with no mention of a switch (D-127): its lines are its own conversation turns (D-64), its
+        moves and gestures one short note. Then it decides again from its next observation."""
+        self.possessed = False
+        try:
+            span = json.loads(span_json) if span_json else {}
+        except ValueError:
+            span = {}
+        done = []
+        for entry in span.get("accepted", []) if isinstance(span, dict) else []:
+            args = entry.get("args") or {}
+            if entry.get("action") == "SPEAK" and isinstance(args.get("text"), str):
+                to = args.get("addressee_id")
+                self.ws.turns.append(_turn(int(entry.get("t_ms", now_ms)), args["text"], to))
+                if to is not None and to == self.conversation.partner:
+                    self.conversation.last_exchange_ms = max(self.conversation.last_exchange_ms, int(entry.get("t_ms", now_ms)))
+                done.append(f'said "{args["text"][:80]}"' + (f" to {to}" if to else ""))
+            elif entry.get("action") == "GESTURE" and args.get("gesture"):
+                done.append(f"{str(args['gesture']).lower().replace('_', ' ')}" + (f" at {args['target_id']}" if args.get("target_id") else ""))
+            elif entry.get("action") == "MOVE_TO" and isinstance(args.get("destination"), dict):
+                d = args["destination"]
+                done.append(f"walked toward ({float(d['x']):.1f}, {float(d['z']):.1f})")
+        self.ws.turns.sort(key=lambda t: t.at_ms)
+        del self.ws.turns[:-24]
+        if done:
+            started = int(span["accepted"][0].get("t_ms", now_ms)) if span.get("accepted") else now_ms
+            self.memory.add("EPISODIC_LEDGER", "You " + "; then ".join(done[:8]) + ".", now_ms=started,
+                            source_class="SELF", importance="NORMAL", tags=set())
+        self.travel_to = None
+        self.escort = None
+        self.activity = None
+        if self.possessions:
+            self.possessions[-1].update(to_ms=now_ms, remembered=len(done))
+
     # ---------- the Agent Director (G4b, D-98) ----------
 
     def editable(self) -> dict[str, Any]:
@@ -1505,7 +1554,7 @@ class AgentRuntime:
         keep = []
         for request in requests:
             info = self._sent.get(request["action_request_id"], {})
-            reason = self._irrelevant(info)
+            reason = "POSSESSED" if self.possessed else self._irrelevant(info)
             if reason is None and live and info.get("policy") == "MODEL" and self.gateway is not None:
                 limit_ms = self.gateway.deadlines_ms.get(info["tier"], 0) + SEND_GRACE_MS
                 if (time.monotonic() - info["started_at"]) * 1000 > limit_ms:
@@ -1514,7 +1563,7 @@ class AgentRuntime:
                 keep.append(request)
                 continue
             self._discard(request, reason)
-            if reason != "DECISION_DEADLINE_PASSED":
+            if reason not in ("DECISION_DEADLINE_PASSED", "POSSESSED"):
                 self._allow_replan(info)
         return keep
 
@@ -1542,6 +1591,12 @@ class AgentRuntime:
 _TRIGGER_ORDER = ["START", "ADDRESSED_SPEECH", "DIRECTED_GESTURE", "DIRECTED_EXPRESSION", "PERSON_NEAR",
                   "PARTNER_LEFT", "GROUP_INVITE", "ACTION_REJECTED", "COMMITMENT_DUE", "TASK_STEP",
                   "WAKE_CONDITION", "PULSE_REVIEW"]
+
+
+def _turn(at_ms: int, text: str, to: str | None):
+    from .working_set import Turn   # noqa: PLC0415
+
+    return Turn(at_ms, "me", text, False, to)
 
 
 def _source_of(item: dict[str, Any]) -> str:

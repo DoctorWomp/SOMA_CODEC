@@ -38,6 +38,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "directives": ("directive", "directive_id"),
     "models": ("model_catalog", "catalog_id"),
     "recipes": ("recipe", "recipe_id"),
+    "tapes": ("replay_tape", "tape_id"),          # G4c-2 (D-128): P5 replay tapes
 }
 # Single files directly in configs/: file stem -> (contract, id field). Loaded as kind "<stem>".
 SINGLE_FILES: dict[str, tuple[str, str]] = {
@@ -193,6 +194,12 @@ def _cross_checks(cs: ConfigSet) -> list[ConfigProblem]:
     for recipe_id, recipe in cs.items["recipes"].items():
         for problem in recipe_problems(recipe, scenarios, personas):
             found.append(ConfigProblem(cs.files[("recipes", recipe_id)], problem))
+
+    from .tapes import tape_problems   # noqa: PLC0415
+
+    for tape_id, tape in cs.items["tapes"].items():
+        for problem in tape_problems(tape, cs.items["maps"], cs.items["bodies"]):
+            found.append(ConfigProblem(cs.files[("tapes", tape_id)], problem))
 
     for body_id, b in cs.items["bodies"].items():
         for problem in body_rules.body_problems(b):

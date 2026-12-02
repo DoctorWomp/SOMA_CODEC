@@ -231,7 +231,9 @@ func _play(index: int, e: Dictionary) -> void:
 	var action_args: Dictionary = conv.get("args", {})
 	var reason := "INVALID_SCHEMA"
 	var event_ids: Array = []
-	if action != "" and world.avatars.has(actor):
+	if action != "" and world.avatars.has(actor) and (world.avatars[actor] as Avatar).controller == "HUMAN_INPUT":
+		reason = "DRIVEN_BY_A_PERSON"     # G4c-2 (D-127): a possessed body; the tape does not act for it
+	elif action != "" and world.avatars.has(actor):
 		var result := world.dispatcher.host_request({"schema_version": "1.0", "action_request_id": "tape_%04d" % (index + 1),
 			"agent_id": actor, "based_on_tick_id": world.clock.tick, "action": action, "args": action_args}, actor)
 		reason = String(result["reason_code"])

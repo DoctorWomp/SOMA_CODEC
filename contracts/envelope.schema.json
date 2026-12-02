@@ -351,7 +351,8 @@
                 "WORLD_CHANGE",
                 "EVENT_TRIGGER",
                 "ENVIRONMENTAL_INFLUENCE",
-                "SOCIAL_INFLUENCE"
+                "SOCIAL_INFLUENCE",
+                "POSSESS"
               ]
             },
             {
@@ -368,7 +369,9 @@
             "TRIGGER_EVENT",
             "PA_ANNOUNCEMENT",
             "NPC_SAY",
-            "INSPECT_AGENT"
+            "INSPECT_AGENT",
+            "POSSESS",
+            "RELEASE"
           ]
         },
         "target_id": {
@@ -471,7 +474,10 @@
                 "UNKNOWN_PROP",
                 "NOT_FOUND",
                 "EVENT_REFUSED",
-                "NO_AGENT_LINK"
+                "NO_AGENT_LINK",
+                "NOT_POSSESSABLE",
+                "ALREADY_POSSESSING",
+                "NOT_POSSESSED"
               ]
             },
             {
@@ -588,7 +594,10 @@
                   "UNKNOWN_PROP",
                   "NOT_FOUND",
                   "EVENT_REFUSED",
-                  "NO_AGENT_LINK"
+                  "NO_AGENT_LINK",
+                  "NOT_POSSESSABLE",
+                  "ALREADY_POSSESSING",
+                  "NOT_POSSESSED"
                 ]
               }
             }

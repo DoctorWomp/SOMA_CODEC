@@ -124,3 +124,39 @@ def controller_events(run_dir: Path, manifest: dict[str, Any] | None = None) -> 
     if tape:
         out.append({"t_ms": 0, "event": "TAPE", "avatar_id": tape["avatar_id"], "tape_id": tape["tape_id"]})
     return sorted(out, key=lambda r: (r["t_ms"], r["event"]))
+
+
+# D-127, D-13: Robot R must never accuse anyone. An evaluator-only flag on lines that read like an
+# accusation, for the owner to review (a short word list, not a pass/fail test; tools/transcript.py).
+ACCUSATION_WORDS = ("pretending", "pretend to be", "not really", "not who you", "imposter", "impostor", "someone else",
+                    "lying", "you lied", "liar", "fake", "faking", "suspicious", "acting strange", "acting weird",
+                    "who are you really", "different person", "not yourself", "controlling you", "possessed",
+                    "replaced", "trick", "tricking")
+_ACCUSATION = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in ACCUSATION_WORDS) + r")\b", re.IGNORECASE)
+
+
+def accusation_words(text: str) -> list[str]:
+    """The words of the list a line uses (lowercase), empty when none."""
+    return sorted({m.group(0).lower() for m in _ACCUSATION.finditer(text or "")})
+
+
+def possession_report(journal: list[dict[str, Any]], robot: str = "robot_r") -> dict[str, Any]:
+    """D-127: per possessed body, when a person drove it and how many lines Robot R said to it before,
+    during and after (counts and times only: summary.json is the file to share; the lines are in
+    tools/transcript.py), and how many of R's lines to it read like an accusation (to review)."""
+    from range_service.eval.run_report import possessed_spans   # noqa: PLC0415
+
+    out: dict[str, Any] = {}
+    for avatar, spans in possessed_spans(journal).items():
+        first, last = spans[0][0], spans[-1][1]
+        counts = {"before": 0, "during": 0, "after": 0}
+        flagged = 0
+        for e in journal:
+            if e["kind"] != "SPEECH_EMITTED" or e["payload"]["avatar_id"] != robot or e["payload"].get("addressee_id") != avatar:
+                continue
+            t = e["sim_time_ms"]
+            when = "before" if t < first else ("after" if t > last else "during")
+            counts[when] += 1
+            flagged += bool(accusation_words(e["payload"]["text"]))
+        out[avatar] = {"spans_ms": [list(x) for x in spans], "robot_lines": counts, "read_like_accusation": flagged}
+    return out

@@ -302,39 +302,43 @@ func _play_script() -> void:
 	if _started_ms < 0:
 		_started_ms = now_ms
 	while not _script.is_empty() and (now_ms - _started_ms) >= int(float(_script[0]["at_s"]) * 1000.0):
-		var step: Dictionary = _script.pop_front()
-		match String(step["op"]):
-			"move":
-				_since_move = 99.0
-				move(Vector2(float(step.get("right", 0.0)), float(step.get("forward", 1.0))))
-			"stop":
-				move(Vector2.ZERO)
-			"look":
+		play_step(_script.pop_front())
+
+
+## One scripted step (participant scripts; the Director's driving steps while it possesses a body, D-127).
+func play_step(step: Dictionary) -> void:
+	match String(step.get("op", "")):
+		"move":
+			_since_move = 99.0
+			move(Vector2(float(step.get("right", 0.0)), float(step.get("forward", 1.0))))
+		"stop":
+			move(Vector2.ZERO)
+		"look":
+			_since_look = 99.0
+			look(float(step.get("yaw", look_yaw)), float(step.get("pitch", 0.0)))
+		"look_at_avatar":
+			# Tests: face another avatar (as a person would turn to look at them).
+			var target: Avatar = world.avatars.get(String(step.get("avatar", "")))
+			var a := own()
+			if target != null and a != null:
+				var to := target.global_position - a.global_position
 				_since_look = 99.0
-				look(float(step.get("yaw", look_yaw)), float(step.get("pitch", 0.0)))
-			"look_at_avatar":
-				# Tests: face another avatar (as a person would turn to look at them).
-				var target: Avatar = world.avatars.get(String(step.get("avatar", "")))
-				var a := own()
-				if target != null and a != null:
-					var to := target.global_position - a.global_position
-					_since_look = 99.0
-					_last_look_yaw = INF
-					look(atan2(-to.x, -to.z))
-			"walk_toward":
-				# Tests: walk up to another avatar (one MOVE_TO, stopping short of them), as a person would.
-				var who: Avatar = world.avatars.get(String(step.get("avatar", "")))
-				var me := own()
-				if who != null and me != null:
-					var gap := who.global_position - me.global_position
-					var stop := float(step.get("stop_m", 1.6))
-					var to := me.global_position + gap.normalized() * maxf(0.0, gap.length() - stop)
-					look(atan2(-gap.x, -gap.z))
-					_moving = true
-					request("MOVE_TO", {"destination": {"x": snappedf(to.x, 0.01), "z": snappedf(to.z, 0.01)}})
-			"say":
-				say(String(step.get("text", "")), bool(step.get("to_front", false)))
-			"gesture":
-				gesture(String(step.get("gesture", "WAVE")), bool(step.get("at_front", true)))
-			"view":
-				open_view(String(step.get("capability", "")), String(step.get("target", "")))
+				_last_look_yaw = INF
+				look(atan2(-to.x, -to.z))
+		"walk_toward":
+			# Tests: walk up to another avatar (one MOVE_TO, stopping short of them), as a person would.
+			var who: Avatar = world.avatars.get(String(step.get("avatar", "")))
+			var me := own()
+			if who != null and me != null:
+				var gap := who.global_position - me.global_position
+				var stop := float(step.get("stop_m", 1.6))
+				var to := me.global_position + gap.normalized() * maxf(0.0, gap.length() - stop)
+				look(atan2(-gap.x, -gap.z))
+				_moving = true
+				request("MOVE_TO", {"destination": {"x": snappedf(to.x, 0.01), "z": snappedf(to.z, 0.01)}})
+		"say":
+			say(String(step.get("text", "")), bool(step.get("to_front", false)))
+		"gesture":
+			gesture(String(step.get("gesture", "WAVE")), bool(step.get("at_front", true)))
+		"view":
+			open_view(String(step.get("capability", "")), String(step.get("target", "")))

@@ -84,6 +84,9 @@ var panel_dock: PanelDock
 var view_bar: ViewBar                   # owner, 2026-12-01: a button per window, beside the panels
 var panels_initial := ""                # --panels=open|collapsed (tests); else the viewer preference
 var join_at_s := 0.0                    # G4c-2 (D-125): -- --join-at=SECONDS, a P2 participant joins then
+var director_script_path := ""          # G4c-2 (D-127): -- --director-script=PATH (tests): console lines and driving
+var _director_script: Array = []
+var possession_driver: ParticipantController   # D-127: the controls of the body the Director possesses
 var panels_dump := ""                   # replay: write the panels' rendered text to PATH and quit (tests)
 var viewer_open_s := 0.0
 
@@ -185,6 +188,8 @@ func _read_args() -> void:
 			panels_initial = arg.trim_prefix("--panels=")
 		elif arg.begins_with("--as="):
 			participant_as = arg.trim_prefix("--as=")
+		elif arg.begins_with("--director-script="):
+			director_script_path = arg.trim_prefix("--director-script=")
 		elif arg.begins_with("--join-at="):
 			join_at_s = float(arg.trim_prefix("--join-at="))
 		elif arg.begins_with("--participant-script="):
@@ -416,12 +421,71 @@ func _setup_director_panel() -> void:
 	director_panel = DirectorPanel.create(world, camera_rig)
 	if director_panel == null:
 		return
+	world.director.possession_changed.connect(_on_possession_changed)
+	if director_script_path != "":
+		_load_director_script(director_script_path)
 	var layer := CanvasLayer.new()
 	layer.name = "DirectorLayer"
 	layer.layer = 6
 	add_child(layer)
 	DirectorPanel.place(director_panel)
 	layer.add_child(director_panel)
+
+
+## G4c-2 (D-127): possessing a body gives the Director the participant controls for it (W A S D, the
+## mouse, the console's speak and gesture), through the world dispatcher like a participant's; the
+## camera follows it. A release takes the controls away.
+func _on_possession_changed(avatar_id: String) -> void:
+	if possession_driver != null:
+		possession_driver.move(Vector2.ZERO)
+		possession_driver.queue_free()
+		possession_driver = null
+		world.director.driver = null
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if avatar_id == "":
+		return
+	possession_driver = ParticipantController.new()
+	possession_driver.name = "PossessionController"
+	add_child(possession_driver)
+	possession_driver.setup(world, dispatcher, avatar_id)
+	possession_driver.camera_rig = camera_rig
+	world.director.driver = possession_driver
+	camera_rig.select_avatar(avatar_id)
+	camera_rig.follow_yaw = possession_driver.look_yaw
+	camera_rig.set_mode(CameraRig.Mode.FOLLOW)
+	if director_panel != null:
+		possession_driver.notice.connect(func(t: String) -> void: director_panel.say(t))
+
+
+## Tests (D-127): a Director's session from a file, one JSON object per line: {"at_s", "console": LINE}
+## types a console line; {"at_s", "drive": {op...}} drives the possessed body with a participant-script step.
+func _load_director_script(path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("main: cannot read director script %s" % path)
+		return
+	while not f.eof_reached():
+		var line := f.get_line().strip_edges()
+		if line == "" or line.begins_with("#"):
+			continue
+		var step = JSON.parse_string(line)
+		if step is Dictionary and step.has("at_s"):
+			_director_script.append(step)
+	_director_script.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at_s"]) < float(b["at_s"]))
+
+
+func _play_director_script() -> void:
+	if _director_script.is_empty() or world == null or world.clock == null or scenario_player == null \
+			or scenario_player.phase != ScenarioPlayer.Phase.RUNNING:
+		return
+	var now_ms := SimClock.ms_at(world.clock.tick - scenario_player.start_tick)
+	while not _director_script.is_empty() and now_ms >= int(float(_director_script[0]["at_s"]) * 1000.0):
+		var step: Dictionary = _director_script.pop_front()
+		if step.has("console") and director_panel != null:
+			director_panel.say(director_panel.run(String(step["console"])))
+		elif step.has("drive") and possession_driver != null:
+			possession_driver.play_step(step["drive"])
 
 
 ## F3: open or close the layer viewer for the selected observer (VIEW_LAYERS, D-90).
@@ -438,6 +502,7 @@ func toggle_viewer() -> bool:
 
 
 func _process(delta: float) -> void:
+	_play_director_script()
 	if layer_viewer == null:
 		return
 	if layer_viewer.visible:

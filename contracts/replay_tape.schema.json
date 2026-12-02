@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.soma-range.invalid/v1/replay_tape.schema.json",
+  "title": "Replay tape",
+  "description": "configs/tapes/<id>.yaml (G4c-2, D-128; INTERACTION_MODES §6.3 P5): one body's accepted actions and lines from a Participant run, in order, with simulated times from the run's start, captured by tools/tape.py. run_scenario.py --tape ID --as AVATAR replays it in any scenario through the same action gate as host requests (that avatar's controller is REPLAY_TAPE). It does not react and it is not an agent. Other avatars are named by their real ids, as the scenario tape names them. A tape holds the person's typed words: committing one is the owner's choice.",
+  "x-audience": "config",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "tape_id", "about", "body_id", "start", "steps"],
+  "properties": {
+    "schema_version": {"$ref": "common.schema.json#/$defs/schema_version"},
+    "tape_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,47}$"},
+    "about": {"type": "string", "minLength": 1, "maxLength": 300},
+    "source": {
+      "description": "Where it was captured from (no personal data: the run's id, scenario and the avatar the person drove).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "scenario_id", "avatar_id", "scripted"],
+      "properties": {
+        "run_id": {"$ref": "common.schema.json#/$defs/id"},
+        "scenario_id": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$"},
+        "avatar_id": {"$ref": "common.schema.json#/$defs/id"},
+        "entry": {"enum": ["DECLARED", "INCOGNITO"]},
+        "scripted": {"type": "boolean", "description": "A participant script played the person's input (tests), not a person at the keyboard."}
+      }
+    },
+    "body_id": {"description": "The body it was recorded in; a replay into another body is refused.", "type": "string", "pattern": "^[a-z][a-z0-9_]{1,47}$"},
+    "start": {
+      "description": "Where and when the body enters: a spawn point of the map, and at_ms > 0 when it joined after the start (D-125).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spawn_id", "at_ms"],
+      "properties": {
+        "spawn_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,47}$"},
+        "at_ms": {"$ref": "common.schema.json#/$defs/time_ms"}
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at_ms", "action", "args"],
+        "properties": {
+          "at_ms": {"description": "Simulated ms from the run's start (the world plays it at that tick).", "$ref": "common.schema.json#/$defs/time_ms"},
+          "action": {"enum": ["MOVE_TO", "LOOK_AT", "TURN_TO", "YIELD", "SPEAK", "GESTURE", "EXPRESS"]},
+          "args": {
+            "description": "The request's arguments as the world accepted them (contracts/action_request, x-closed-by action), with other avatars named by their real ids; MOVE_TO keeps its D-122 facing (face_yaw_rad).",
+            "type": "object",
+            "maxProperties": 16,
+            "x-closed-by": "action"
+          }
+        }
+      }
+    }
+  }
+}

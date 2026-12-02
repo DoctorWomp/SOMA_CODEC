@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "tape_id": "visitor_walks_and_asks",
+  "about": "A visitor walks up to Robot R and asks where the cafe is (example).",
+  "source": {"run_id": "sb12_human_visitor_4212_20261202-120000", "scenario_id": "SB12_HUMAN_VISITOR", "avatar_id": "visitor_x", "entry": "INCOGNITO", "scripted": true},
+  "body_id": "human_walker",
+  "start": {"spawn_id": "spawn_walk_behind", "at_ms": 0},
+  "steps": [
+    {"at_ms": 3000, "action": "MOVE_TO", "args": {"destination": {"x": 15.4, "z": 8.9}, "face_yaw_rad": 2.41}},
+    {"at_ms": 16000, "action": "LOOK_AT", "args": {"point": {"x": 15.0, "y": 1.6, "z": 10.0}}},
+    {"at_ms": 17000, "action": "SPEAK", "args": {"channel": "LOCAL", "text": "Hi! Where is the cafe?", "addressee_id": "robot_r"}},
+    {"at_ms": 19000, "action": "GESTURE", "args": {"gesture": "WAVE", "target_id": "robot_r"}}
+  ]
+}

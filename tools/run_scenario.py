@@ -83,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="tests: play a participant's input from a file (JSON lines: at_s, op, ...)")
     parser.add_argument("--join-at", type=float, default=None, metavar="SECONDS",
                         help="G4c-2 (D-125): with --entry incognito, the person's avatar enters this many seconds after the start")
+    parser.add_argument("--director-script", type=Path, default=None,
+                        help="tests (G4c-2, D-127): the Director seat's console lines and driving steps from a file")
     parser.add_argument("--observer", default=None, help="G4a: the avatar the views open on (default: Robot R)")
     parser.add_argument("--recipe", default=None, help="G4b: schedule a recipe's interventions (configs/recipes/ID.yaml)")
     parser.add_argument("--frame-stats", action="store_true",
@@ -132,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                       participant_as=args.participant_as, entry=args.entry.upper(),
                       declare_by={"directive": "DIRECTIVE_LINE", "introduction": "INTRODUCTION"}[args.declare_by],
                       participant_script=args.participant_script, panels=args.panels, join_at_s=args.join_at,
+                      director_script=args.director_script,
                       conditions=Conditions(args.focal_layout, args.focal_answer,
                                             None if args.gpu_guard is None else args.gpu_guard == "on", args.npc_cap,
                                             args.guard_hold, False if args.no_salvage else None),
@@ -202,6 +205,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  participant {pt['avatar_id']}: {pt['lines']} lines ({pt['typed']} typed); Robot R answered "
               f"{rm.get('n')} (p50 {rm.get('p50')} / p95 {rm.get('p95')} / max {rm.get('max')} ms), "
               f"{r.get('unanswered')} unanswered within {10} s")
+    for avatar, pos in (s.get("possession") or {}).items():
+        print(f"  possession {avatar}: a person drove it {pos['spans_ms']} ms; Robot R's lines to it before/during/after "
+              f"{pos['robot_lines']}; {pos['read_like_accusation']} read like an accusation (review, transcript.py)")
     iv = s.get("interventions") or {}
     if iv.get("applied") or iv.get("refused"):
         print(f"  interventions: {iv['applied']} applied, {iv['refused']} refused, {iv['scheduled']} scheduled "

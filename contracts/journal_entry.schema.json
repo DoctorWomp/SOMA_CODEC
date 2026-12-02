@@ -814,7 +814,10 @@
                 "UNKNOWN_PROP",
                 "NOT_FOUND",
                 "EVENT_REFUSED",
-                "NO_AGENT_LINK"
+                "NO_AGENT_LINK",
+                "NOT_POSSESSABLE",
+                "ALREADY_POSSESSING",
+                "NOT_POSSESSED"
               ]
             },
             {
@@ -882,7 +885,10 @@
                   "UNKNOWN_PROP",
                   "NOT_FOUND",
                   "EVENT_REFUSED",
-                  "NO_AGENT_LINK"
+                  "NO_AGENT_LINK",
+                  "NOT_POSSESSABLE",
+                  "ALREADY_POSSESSING",
+                  "NOT_POSSESSED"
                 ]
               },
               "intervention": {

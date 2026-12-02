@@ -178,7 +178,8 @@
               "WORLD_CHANGE",
               "EVENT_TRIGGER",
               "ENVIRONMENTAL_INFLUENCE",
-              "SOCIAL_INFLUENCE"
+              "SOCIAL_INFLUENCE",
+              "POSSESS"
             ]
           },
           "additionalProperties": {

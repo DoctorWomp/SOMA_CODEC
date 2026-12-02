@@ -143,6 +143,7 @@ class RunOptions:
     declare_by: str = "DIRECTIVE_LINE" # P1: DIRECTIVE_LINE or INTRODUCTION
     participant_script: Path | None = None   # tests: a participant's input played from a file
     join_at_s: float | None = None     # G4c-2 (D-125): a P2 participant joins this many seconds after the start
+    director_script: Path | None = None  # tests (D-127): the Director seat's console lines and driving, from a file
     panels: str | None = None          # G4c-1 (D-117, D-118): open or collapsed at start (else the viewer preference)
 
 
@@ -235,6 +236,8 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
         raise RunError("--as is for the participant seat only (--seat participant)")
     elif opts.join_at_s is not None:
         raise RunError("--join-at is for the participant seat only (--seat participant --entry incognito)")
+    if opts.director_script is not None and opts.seat != "DIRECTOR":
+        raise RunError("--director-script is for the Director seat (--seat director)")
     if opts.recipe is not None:
         recipe = cs.items["recipes"].get(opts.recipe)
         if recipe is None:
@@ -287,6 +290,8 @@ def godot_command(opts: RunOptions, scenario: dict[str, Any], run_dir: Path, por
     # the seat's operator log (D-92). The viewer reads the live feed from viewer/ (D-93).
     if opts.recipe:
         cmd.append(f"--recipe={opts.recipe}")
+    if opts.director_script is not None:
+        cmd.append(f"--director-script={Path(opts.director_script).resolve().as_posix()}")
     if opts.seat == "PARTICIPANT":
         # G4c-1: the person's avatar, where it enters, and (tests) the input it plays.
         cmd += [f"--as={opts.participant_as}", f"--spawn={opts.participant_as}:{scenario['cast'][opts.participant_as]['spawn']}"]
@@ -746,12 +751,18 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         summary["participant"] = participant_report(journal, opts.participant_as)
         from range_service.eval.participant import reveal_report   # noqa: PLC0415
 
-        summary["participant"]["reveal"] = reveal_report(journal, opts.participant_as)   # P3 (D-126)
+        rev = reveal_report(journal, opts.participant_as)   # P3 (D-126): times only (the words are in the journal)
+        summary["participant"]["reveal"] = {k: v for k, v in rev.items() if k not in ("line", "reply")} if rev else None
         summary["participant"]["join_at_s"] = opts.join_at_s
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")
     (run_dir / "run_manifest.json").write_text(json.dumps(run_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    from range_service.eval.participant import possession_report   # noqa: PLC0415
+
+    possession = possession_report(journal)                # G4c-2 (D-127): counts and times only
+    if possession:
+        summary["possession"] = possession
     summary["viewer"] = _finish_viewer(opts, cs, run_dir, live_feed is not None)
     summary["interventions"] = interventions
     summary["journal_sha256"] = digest
