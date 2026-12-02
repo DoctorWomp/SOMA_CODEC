@@ -567,10 +567,11 @@
           "maximum": 60000
         },
         "modality": {
-          "description": "G4c-1 (D-120): present only for a participant's typed line (TEXT_TYPED); an agent's or the tape's speech has none. Journal only: listeners never receive it.",
+          "description": "G4c-1 (D-120): present only for a participant's typed line (TEXT_TYPED), and (G4c-2, D-128) a replay tape's line (REPLAY_TAPE); an agent's or the scenario tape's speech has none. Journal only: listeners never receive it.",
           "enum": [
             "TEXT_TYPED",
-            "ASR_TRANSCRIPT"
+            "ASR_TRANSCRIPT",
+            "REPLAY_TAPE"
           ]
         }
       }

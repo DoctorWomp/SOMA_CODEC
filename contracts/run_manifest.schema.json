@@ -281,6 +281,50 @@
           "description": "G4c-2 (D-125): a P2 participant joined this many seconds after the start (its avatar was not in the world before); null: from the start."
         }
       }
+    },
+    "tape": {
+      "description": "G4c-2 (D-128): a replay tape played one avatar (controller REPLAY_TAPE): it does not react and is not an agent; a stepped replay is repeatable.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tape_id",
+        "avatar_id",
+        "steps",
+        "source_run",
+        "played",
+        "refused"
+      ],
+      "properties": {
+        "tape_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,47}$"
+        },
+        "avatar_id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_run": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "played": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "refused": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   },
   "allOf": [

@@ -283,6 +283,8 @@ func emit_speech(speaker: Avatar, text: String, addressee_id, level_db: float) -
 		# G4c-1 (INTERACTION_MODES §6.2, D-120): an honest label for typed text, in the journal only:
 		# listeners hear speech, never how it was produced (no operator metadata reaches an agent, T12).
 		payload["modality"] = "TEXT_TYPED"
+	elif speaker.controller == "REPLAY_TAPE":
+		payload["modality"] = "REPLAY_TAPE"     # G4c-2 (D-128): a replayed line, journal only (never perceived)
 	journal_write("SPEECH_EMITTED", speaker.avatar_id, payload)
 	return event_id
 

@@ -458,7 +458,8 @@ def _stop_cpu_load(procs: list[multiprocessing.Process]) -> None:
 
 def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, posing: bool = True,
                   model: str = "none", configs=None, viewer: str = "auto", recipe: str | None = None,
-                  mode: str = "STEPPED", participant: dict | None = None, director: str | None = None):
+                  mode: str = "STEPPED", participant: dict | None = None, director: str | None = None,
+                  tape: dict | None = None):
     import asyncio
 
     from range_service.eval.runner import RunOptions, run_scenario
@@ -471,6 +472,8 @@ def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, p
     if director:
         # G4c-2 (D-127): the Director seat's session from a file (console lines, and driving a possessed body).
         extra = {"seat": "DIRECTOR", "director_script": PROJECT_DIR / "tests" / "fixtures" / "director" / director}
+    if tape:
+        extra = {"tape": tape["id"], "participant_as": tape["as"]}      # G4c-2 (D-128): a replay tape
     return asyncio.run(run_scenario(RunOptions(scenario_id, godot, out_dir=out, jitter_ms=jitter_ms, timeout_s=900,
                                                posing=posing, model=model, configs=configs, viewer=viewer,
                                                recipe=recipe, mode=mode, **extra)))
@@ -499,7 +502,7 @@ def run_many(godot: str, root: Path, specs: dict[str, dict], jobs: int) -> dict:
             return _scenario_run(godot, spec["scenario"], root / name, spec.get("jitter", 0), spec.get("posing", True),
                                  spec.get("model", "none"), spec.get("configs"), spec.get("viewer", "auto"),
                                  spec.get("recipe"), spec.get("mode", "STEPPED"), spec.get("participant"),
-                                 spec.get("director"))
+                                 spec.get("director"), spec.get("tape"))
         except RunError as exc:
             return exc
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -879,6 +882,9 @@ def g4c2_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     # and hands it back.
     first["SB04_possess"] = {"scenario": "SB04_POLITE_BID", "model": "fake", "mode": "LIVE", "weight": 3,
                              "viewer": "closed", "director": "sb04_possess.jsonl"}
+    # D-128: the committed tape (captured from a scripted SB-12 run) replayed in SB-04, stepped, twice.
+    for name in ("SB04_tape_a", "SB04_tape_b"):
+        first[name] = {"scenario": "SB04_POLITE_BID", "model": "fake", "tape": {"id": "sb12_scripted_visit", "as": "visitor_x"}}
     return first, {}
 
 
@@ -917,7 +923,53 @@ def g4c2_checks(results: dict) -> tuple[list[str], str]:
     p4_problems, p4_note = possession_checks(results["SB04_possess"])
     problems += p4_problems
     notes.append(p4_note)
+    p5_problems, p5_note = tape_checks(results)
+    problems += p5_problems
+    notes.append(p5_note)
     return problems, "; ".join(notes)
+
+
+def tape_checks(results: dict) -> tuple[list[str], str]:
+    """D-128 (P5): capture the SB-12 P3 run as a tape; replay the committed tape in SB-04, stepped, twice."""
+    from range_service import contracts
+    from range_service.eval.runner import read_journal
+    from range_service.tapes import capture
+
+    problems: list[str] = []
+    src = results["SB12_p3"]
+    tape = capture(src.run_dir, "visitor_x", "check_capture")
+    typed = [e["payload"]["text"] for e in read_journal(src.run_dir / "journal.jsonl")
+             if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "visitor_x"]
+    taped = [s["args"]["text"] for s in tape["steps"] if s["action"] == "SPEAK"]
+    if contracts.problems("replay_tape", tape) or taped != typed or tape["start"]["at_ms"] != 8000:
+        problems.append(f"capture: the tape's lines {taped} differ from the run's {typed}, or its start {tape['start']}")
+    a, b = results["SB04_tape_a"], results["SB04_tape_b"]
+    if a.journal_sha256 != b.journal_sha256:
+        problems.append(f"replay: two stepped replays differ ({a.journal_sha256[:12]} vs {b.journal_sha256[:12]})")
+    for r in (a, b):
+        if r.exit_code != 0 or r.godot_errors or r.summary["sidecar_problems"] or r.summary["step_timeouts"]:
+            problems.append(f"replay {r.run_dir.name}: exit {r.exit_code}, errors {r.godot_errors[:2]}")
+    journal = read_journal(a.run_dir / "journal.jsonl")
+    manifest = json.loads((a.run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    problems += [f"replay run manifest: {p}" for p in contracts.problems("run_manifest", manifest)[:2]]
+    for number, e in enumerate(journal, start=1):
+        for p in contracts.problems("journal_entry", e)[:1]:
+            problems.append(f"replay journal line {number}: {p}")
+    said = [e["payload"] for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "visitor_x"]
+    if [p["text"] for p in said] != typed or any(p.get("modality") != "REPLAY_TAPE" for p in said):
+        problems.append(f"replay: Visitor X's lines {[(p['text'], p.get('modality')) for p in said]}")
+    t = manifest.get("tape") or {}
+    if t.get("played") != t.get("steps") or t.get("refused") or manifest["tainted"]:
+        problems.append(f"replay: the tape did not play cleanly, or the run is tainted: {t}, {manifest['taint_reasons']}")
+    if "visitor_x" in a.summary["agents"] or "visitor_x" in (a.summary.get("report") or {}) \
+            or "visitor_x" in a.summary["actions_by_agent"]:
+        problems.append("replay: the tape's avatar shows up in agent metrics")
+    packets = (a.run_dir / "sidecar" / "sidecar_received.jsonl").read_text(encoding="utf-8")
+    if "REPLAY_TAPE" in packets:
+        problems.append("replay: the REPLAY_TAPE label reached the sidecar (journal only)")
+    return problems, (f"P5 tape: captured {len(tape['steps'])} steps from the P3 run (lines as typed, start at "
+                      f"{tape['start']['at_ms']} ms); the committed tape replayed in SB-04 twice, stepped: journal "
+                      f"{(a.journal_sha256 or '')[:12]} x2, lines journaled REPLAY_TAPE, no agent metrics for it")
 
 
 def possession_checks(r) -> tuple[list[str], str]:

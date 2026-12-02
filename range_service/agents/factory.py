@@ -103,8 +103,8 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
     out: dict[str, AgentRuntime] = {}
     for avatar_id in sorted(scenario["cast"]):
         entry = scenario["cast"][avatar_id]
-        if entry["controller"] == "HUMAN_INPUT":
-            continue
+        if entry["controller"] in ("HUMAN_INPUT", "REPLAY_TAPE"):
+            continue                    # a person drives it, or a replay tape plays it (G4c-2, D-128): not an agent
         full_persona = cs.items["personas"][entry["persona"]]
         persona = public_persona(full_persona)
         body = cs.items["bodies"][overrides.get(avatar_id, entry["body"])]

@@ -25,7 +25,9 @@ extends Node3D
 ## the action gate; --spawn=AVATAR:SPAWN starts an avatar at another spawn point (a P2 entrance);
 ## --participant-script=PATH plays a participant's moves and lines (tests only).
 ## G4c-2 (D-125): --join-at=SECONDS: a P2 participant's avatar is not in the world until then, and
-## enters at its entrance (out of Robot R's view).
+## enters at its entrance (out of Robot R's view). --tape=ID --tape-as=AVATAR (D-128) replays a
+## replay tape (data/tapes/ID.json) as that avatar; --director-script=PATH (tests, D-127) types Director
+## console lines and drives a possessed body.
 
 const MAP_ID := "sandbox_flats"
 
@@ -85,6 +87,8 @@ var view_bar: ViewBar                   # owner, 2026-12-01: a button per window
 var panels_initial := ""                # --panels=open|collapsed (tests); else the viewer preference
 var join_at_s := 0.0                    # G4c-2 (D-125): -- --join-at=SECONDS, a P2 participant joins then
 var director_script_path := ""          # G4c-2 (D-127): -- --director-script=PATH (tests): console lines and driving
+var tape_id := ""                       # G4c-2 (D-128): -- --tape=ID --tape-as=AVATAR replays a tape as that avatar
+var tape_as := ""
 var _director_script: Array = []
 var possession_driver: ParticipantController   # D-127: the controls of the body the Director possesses
 var panels_dump := ""                   # replay: write the panels' rendered text to PATH and quit (tests)
@@ -188,6 +192,10 @@ func _read_args() -> void:
 			panels_initial = arg.trim_prefix("--panels=")
 		elif arg.begins_with("--as="):
 			participant_as = arg.trim_prefix("--as=")
+		elif arg.begins_with("--tape="):
+			tape_id = arg.trim_prefix("--tape=")
+		elif arg.begins_with("--tape-as="):
+			tape_as = arg.trim_prefix("--tape-as=")
 		elif arg.begins_with("--director-script="):
 			director_script_path = arg.trim_prefix("--director-script=")
 		elif arg.begins_with("--join-at="):
@@ -231,6 +239,8 @@ func _run_scenario() -> void:
 	if seat_name == "PARTICIPANT":
 		scenario_player.participant_avatar = participant_as
 		scenario_player.join_at_s = join_at_s
+	scenario_player.tape_id = tape_id
+	scenario_player.tape_avatar = tape_as
 	scenario_player.journal_path = journal_path
 	if journal_path == "auto":
 		scenario_player.journal_path = Journal.new_default_path("%s_%s" % [scenario_id, Time.get_datetime_string_from_system().replace(":", "-")])

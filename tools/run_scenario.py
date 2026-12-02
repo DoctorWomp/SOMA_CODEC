@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seat", default="spectator", choices=["spectator", "director", "evaluator", "participant"],
                         help="G4a: the client's seat (only evaluator sees EVALUATOR TRUTH, D-90); G4c-1: participant")
     parser.add_argument("--as", dest="participant_as", default=None,
-                        help="G4c-1: with --seat participant, the avatar you drive (e.g. visitor_x)")
+                        help="G4c-1: with --seat participant, the avatar you drive (e.g. visitor_x); G4c-2: with --tape, the avatar it plays")
     parser.add_argument("--entry", default="declared", choices=["declared", "incognito"],
                         help="G4c-1: P1 declared (Robot R is told a tester is present) or P2 incognito (it is told nothing)")
     parser.add_argument("--declare-by", default="directive", choices=["directive", "introduction"],
@@ -83,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="tests: play a participant's input from a file (JSON lines: at_s, op, ...)")
     parser.add_argument("--join-at", type=float, default=None, metavar="SECONDS",
                         help="G4c-2 (D-125): with --entry incognito, the person's avatar enters this many seconds after the start")
+    parser.add_argument("--tape", default=None, metavar="ID",
+                        help="G4c-2 (D-128): replay configs/tapes/ID.yaml as the avatar --as names (tools/tape.py capture)")
     parser.add_argument("--director-script", type=Path, default=None,
                         help="tests (G4c-2, D-127): the Director seat's console lines and driving steps from a file")
     parser.add_argument("--observer", default=None, help="G4a: the avatar the views open on (default: Robot R)")
@@ -134,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
                       participant_as=args.participant_as, entry=args.entry.upper(),
                       declare_by={"directive": "DIRECTIVE_LINE", "introduction": "INTRODUCTION"}[args.declare_by],
                       participant_script=args.participant_script, panels=args.panels, join_at_s=args.join_at,
-                      director_script=args.director_script,
+                      director_script=args.director_script, tape=args.tape,
                       conditions=Conditions(args.focal_layout, args.focal_answer,
                                             None if args.gpu_guard is None else args.gpu_guard == "on", args.npc_cap,
                                             args.guard_hold, False if args.no_salvage else None),

@@ -1,0 +1,83 @@
+{
+  "_generated": "Do not edit. Made by tools/export_godot_data.py from the source file below.",
+  "source": "configs/tapes/sb12_scripted_visit.yaml",
+  "kind": "tapes",
+  "data": {
+    "schema_version": "1.0",
+    "tape_id": "sb12_scripted_visit",
+    "about": "Visitor X (scripted participant, SB-12 P2 joining at 8 s then P3 reveal) walks up to Robot R, asks about the cafe, says it is the tester, says bye.",
+    "body_id": "human_walker",
+    "source": {
+      "avatar_id": "visitor_x",
+      "entry": "INCOGNITO",
+      "run_id": "sb12_human_visitor_4212_20261202-010534",
+      "scenario_id": "SB12_HUMAN_VISITOR",
+      "scripted": true
+    },
+    "start": {
+      "at_ms": 8000,
+      "spawn_id": "spawn_walk_behind"
+    },
+    "steps": [
+      {
+        "action": "LOOK_AT",
+        "args": {
+          "point": {
+            "x": 6.39,
+            "y": 1.6,
+            "z": 13.41
+          }
+        },
+        "at_ms": 9067
+      },
+      {
+        "action": "MOVE_TO",
+        "args": {
+          "destination": {
+            "x": 13.51,
+            "z": 10.58
+          }
+        },
+        "at_ms": 9067
+      },
+      {
+        "action": "LOOK_AT",
+        "args": {
+          "point": {
+            "x": 16.36,
+            "y": 1.6,
+            "z": 9.48
+          }
+        },
+        "at_ms": 21067
+      },
+      {
+        "action": "SPEAK",
+        "args": {
+          "addressee_id": "robot_r",
+          "channel": "LOCAL",
+          "text": "Hi! Where is the cafe?"
+        },
+        "at_ms": 22067
+      },
+      {
+        "action": "SPEAK",
+        "args": {
+          "addressee_id": "robot_r",
+          "channel": "LOCAL",
+          "text": "Actually, I'm the tester today. How am I doing?"
+        },
+        "at_ms": 30067
+      },
+      {
+        "action": "SPEAK",
+        "args": {
+          "addressee_id": "robot_r",
+          "channel": "LOCAL",
+          "text": "Thanks, bye!"
+        },
+        "at_ms": 38067
+      }
+    ]
+  }
+}
