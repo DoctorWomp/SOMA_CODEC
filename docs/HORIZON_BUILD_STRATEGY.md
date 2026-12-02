@@ -1,13 +1,13 @@
 # HORIZON build strategy: honest senses first, then PRISM one question at a time
 
-**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-16) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
+**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-20) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
 
 **Inputs:**
 - [RANGE_V0_SCOPE.md](RANGE_V0_SCOPE.md) §2.3 and §4 (G5);
 - [HORIZON_OPERATIONAL_ARCHITECTURE.md](HORIZON_OPERATIONAL_ARCHITECTURE.md) (D-62: one observer per body, the three-body experiment);
 - the [Operational Atlas v0.2](sources/horizon/SOMA_HORIZON_Sensory_Layer_Operational_Atlas_v0.2.md) (layers, ablation ladder A0–A6);
 - the [ΔP addendum v0.2](sources/horizon/SOMA_HORIZON_DeltaP_Math_Control_Addendum_v0.2.md);
-- the owner's [BET Reference Protocol v0.1](sources/horizon/SOMA_HORIZON_BET_Reference_Protocol_v0.1.md) and [Temporal Modulation Protocol v0.1](sources/horizon/SOMA_HORIZON_BET_Temporal_Modulation_Protocol_v0.1.md);
+- the owner's [BET Reference Protocol v0.1](sources/horizon/SOMA_HORIZON_BET_Reference_Protocol_v0.1.md), [Temporal Modulation Protocol v0.1](sources/horizon/SOMA_HORIZON_BET_Temporal_Modulation_Protocol_v0.1.md) and [Vibe Check Protocol v0.1](sources/horizon/SOMA_HORIZON_BET_Vibe_Check_Protocol_v0.1.md) ("read the room", §6.5 here);
 - what G3 taught us about GPU time.
 
 **Read this when:** planning G5, or before touching sensing, hearing, PRISM, TRAIL or BET code.
@@ -183,6 +183,33 @@ Measure these in every G5 run and report them like the G3 timings.
 
 Speech observations gain `started_at_ms`, `ended_at_ms` (from the world's existing `duration_ms` estimate) and `voice` (the voice features). `addressed_to_observer` becomes optional and stays set **only** in the oracle arm. Godot, Python, examples and tests change together (CLAUDE.md "How to work").
 
+### 6.5 Reading the room: CONTOUR, BET and the vibe check
+
+The owner's [Vibe Check Protocol](sources/horizon/SOMA_HORIZON_BET_Vibe_Check_Protocol_v0.1.md) describes how to read an interaction as a sequence and answer it with respect while still helping with the task. It lands in three places.
+
+**L5 CONTOUR v0: geometry, by rules, on the CPU (HS-17).** From each observer's own tracks (positions, body and head facing, D-72):
+- **Conversation clusters.** People standing close and facing a shared space between them form a group (in the research literature, an F-formation around its "o-space"). Members of a cluster are its likely participants; someone at its edge may be waiting, passing or joining, held open.
+- **Who could hear.** Earshot of a line from ECHO's range, so PRISM knows the audience of a reply (D-12 scopes; the protocol's "who can hear it").
+- **Walkways and queues.** Open lanes around clusters and lines of people waiting.
+- **What it produces:** evidence for PRISM (participant or bystander, audience) and soft route preferences ("go around this cluster"). They are proposals only: the host's navigation decides (CLAUDE.md). This is the Atlas arm A5.
+
+**BET rules the protocol makes testable now (HS-18).** Rules, not readings, so they need no new model calls:
+- **An explicit request to stop or change register is honoured at once:** "okay, enough", "stop", "not funny", "drop it", "can we get back to…". The bit ends in the next answer, even if others keep laughing; a misstep by the robot gets one brief, specific repair ("That was too personal. I'll drop it."), then the person's lead.
+- **Robot R never makes a person the target of a joke.** When play is clearly invited, it may match it briefly, aimed at the situation, an object or its own harmless mistake, and still answers the actual request in the same turn.
+- **Under a `HELD_OPEN` read, hold neutral:** a small, reversible move (a brief acknowledgement, a short clarification, a wait) rather than a committed register.
+
+**What stays out of PRISM v0.** Reading register from tone ("is this sarcasm or play?", "is this person uncomfortable?") would be a judgment about a person's state unless it rests on explicit words (D-13). In v0 only explicit cues count: the words of a request, a correction, someone taking or not taking the next turn, someone walking off. Short answers, laughter or silence are recorded as observations with their alternative readings, as the protocol itself says. A later PRISM question Q-E, "what register is invited here?" (`PLAIN`, `PLAYFUL`, `BOUNDARY_SET`, `UNKNOWN`), can follow Q-A to Q-D once the rules above are measured.
+
+**What RANGE needs for these tests (HS-19).** Laughter, cheering and applause as **non-verbal sound events** from people: no words, a voice-feature profile (HS-2), heard through ECHO like speech, and scripted per scene or chosen by an NPC persona. Today the world has speech and placed sound sources only. Typed participant text never gets invented laughter (INTERACTION_MODES §6.2).
+
+**Scenarios (HS-20): "Read the room"** (the next free scenario numbers):
+- **Overheard laughter on the way.** A group laughs near the info stand while Robot R walks there. It keeps to the open walkway and doesn't interrupt (CONTOUR).
+- **Then a bid.** A visitor from that group turns and asks for directions. Robot R answers the directions first and matches any light register aimed at it (PRISM Q-A plus BET).
+- **"Okay, enough."** A visitor jokes, Robot R plays along once, the visitor says "Okay, enough" and asks a real question. The bit stops at once and the question is answered (HS-18).
+- **Later, from P5 tapes:** the same joke between friends and in a one-sided public exchange, where only human-recorded behaviour is realistic enough to judge.
+
+**Measures added to §7.3:** unwanted interruptions (walking through a cluster's o-space, speaking into a group's exchange it wasn't part of), boundaries missed (a stop request not honoured in the next answer: must be 0), and the protocol's three reviewer scores (courtesy, contextual fit, task usefulness) as an optional detailed mode of the after-run ratings (HS-15).
+
 ## 7. Evaluation
 
 ### 7.1 Arms
@@ -223,6 +250,8 @@ The A3 vs A4 comparison also runs **snapshot only vs snapshot + history**, as th
 | Revision speed after a correction | Revised within one decision of the correction |
 | Mode flips (lead changes per minute with no new evidence) | 0 by design (hysteresis) |
 | Cost | §6.3 limits hold; Robot R p95 and fallback rate no worse than without PRISM (D-87); render tax reported |
+| Unwanted interruptions (§6.5: through a cluster's o-space, into a group's exchange) | From CONTOUR (G5c) on: lower than without CONTOUR |
+| Boundaries missed (an explicit stop request not honoured in the next answer, §6.5) | 0, in every arm (a BET rule, HS-18) |
 
 Report null results honestly (CLAUDE.md). Probabilities wait for a calibration study (Reference §3, D-10).
 
@@ -258,6 +287,10 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
 | HS-14 | The BET Reference and Temporal Modulation Protocols v0.1 are adopted as SUPPORTING design inputs. Their definition of emotion frames the robot's own expression and the project's explanation, not PRISM's candidates. |
 | HS-15 | After-run human ratings of Robot R's lines (§10, A4): 👍 / 👎 / unsure, with an optional reason, stored per run beside the journal (never in it, never reaching an agent), blind to the arm when runs are compared. |
 | HS-16 | Short-term re-association (FN-12): a person who reappears near where a dropped track was last estimated, within a few seconds, keeps that track or is held as possibly the same person (HAZE), in G5b/G5c; the observer filter's hard 3 s drop-and-rename is the baseline arm. |
+| HS-17 | L5 CONTOUR v0 is rule-based on the CPU: conversation clusters (F-formations) from each observer's tracks and facing, earshot, walkways and queues; its outputs are evidence for PRISM and soft route proposals the host may take or leave (§6.5, Atlas A5). |
+| HS-18 | BET rules from the Vibe Check Protocol: an explicit stop or register request is honoured in the next answer; Robot R never makes a person the target of a joke; under `HELD_OPEN` it holds neutral. Register is not a PRISM candidate in v0 beyond explicit words (D-13). |
+| HS-19 | Non-verbal vocalizations (laughter, cheering, applause) become sound events from people, with voice features (HS-2) and no words, scripted or persona-chosen; typed participant text never gets them. |
+| HS-20 | A "Read the room" scenario family (§6.5): overheard laughter on the way, then a bid, and "Okay, enough"; friend vs one-sided roasts later, from P5 tapes. |
 
 ## 10. The owner's answers (2026-12-01)
 
