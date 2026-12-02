@@ -247,7 +247,8 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
         if tape["start"]["spawn_id"] not in {sp["spawn_id"] for sp in game_map["spawn_points"]}:
             raise RunError(f"tape {opts.tape!r} starts at {tape['start']['spawn_id']}, which {scenario['map']} does not have")
     elif opts.participant_as is not None:
-        raise RunError("--as is for the participant seat (--seat participant) or a replay tape (--tape)")
+        raise RunError("--as is for the participant seat only (--seat participant), or names the avatar a replay "
+                       "tape plays (--tape)")
     elif opts.join_at_s is not None:
         raise RunError("--join-at is for the participant seat only (--seat participant --entry incognito)")
     if opts.director_script is not None and opts.seat != "DIRECTOR":

@@ -103,7 +103,7 @@ def tape_problems(tape: dict[str, Any], maps: dict[str, Any], bodies: dict[str, 
     if tape["body_id"] not in bodies:
         out.append(f"body_id {tape['body_id']!r} is not in configs/bodies/")
     spawns = {s["spawn_id"] for m in maps.values() for s in m.get("spawn_points", [])}
-    if tape["start"]["spawn_id"] not in spawns:
+    if maps and tape["start"]["spawn_id"] not in spawns:          # (no map loaded: that problem is reported already)
         out.append(f"start.spawn_id {tape['start']['spawn_id']!r} is no map's spawn point")
     last = -1
     for i, step in enumerate(tape["steps"]):
