@@ -20,6 +20,8 @@
         # G3f: Robot R (F3) and NPCs (N3) on a simulated shared GPU, with a condition (D-75 to D-78)
     uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --watch --model llama
         # G4c-1: you are Visitor X (WASD, mouse, Enter to chat, G gestures); --entry declared|incognito
+    uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --watch --model llama \
+        --entry incognito --join-at 20      # G4c-2 (D-125): enter 20 s after the start, out of Robot R's view
 
 Modes: STEPPED (default) holds the world at each sample until every agent has answered, so a
 run is exactly repeatable; LIVE never waits (use it to watch responsiveness). No model is ever
@@ -79,6 +81,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="G4c-1: the speech log and inner cues panels open or collapsed at start (F7, F8)")
     parser.add_argument("--participant-script", type=Path, default=None,
                         help="tests: play a participant's input from a file (JSON lines: at_s, op, ...)")
+    parser.add_argument("--join-at", type=float, default=None, metavar="SECONDS",
+                        help="G4c-2 (D-125): with --entry incognito, the person's avatar enters this many seconds after the start")
     parser.add_argument("--observer", default=None, help="G4a: the avatar the views open on (default: Robot R)")
     parser.add_argument("--recipe", default=None, help="G4b: schedule a recipe's interventions (configs/recipes/ID.yaml)")
     parser.add_argument("--frame-stats", action="store_true",
@@ -127,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
                       viewer=args.viewer, seat=args.seat.upper(), observer=args.observer, recipe=args.recipe,
                       participant_as=args.participant_as, entry=args.entry.upper(),
                       declare_by={"directive": "DIRECTIVE_LINE", "introduction": "INTRODUCTION"}[args.declare_by],
-                      participant_script=args.participant_script, panels=args.panels,
+                      participant_script=args.participant_script, panels=args.panels, join_at_s=args.join_at,
                       conditions=Conditions(args.focal_layout, args.focal_answer,
                                             None if args.gpu_guard is None else args.gpu_guard == "on", args.npc_cap,
                                             args.guard_hold, False if args.no_salvage else None),

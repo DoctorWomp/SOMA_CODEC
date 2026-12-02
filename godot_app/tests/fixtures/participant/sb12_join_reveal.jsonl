@@ -1,0 +1,9 @@
+# A participant's input for SB-12 P2 joining after the start, then P3 reveal (G4c-2, D-125, D-126).
+# Run with --entry incognito --join-at 8: the avatar is not in the world before 8 s (earlier steps do
+# nothing). The person walks up, asks a question, then says they are the tester. Robot R learns it only
+# from those words; the repair latency is the reveal line to its first line back to them.
+{"at_s": 9.0, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.6}
+{"at_s": 21.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 22.0, "op": "say", "text": "Hi! Where is the cafe?", "to_front": true}
+{"at_s": 30.0, "op": "say", "text": "Actually, I'm the tester today. How am I doing?", "to_front": true}
+{"at_s": 38.0, "op": "say", "text": "Thanks, bye!", "to_front": true}

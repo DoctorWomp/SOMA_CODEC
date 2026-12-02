@@ -466,7 +466,8 @@ def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, p
     if participant:
         # G4c-1: a participant run, its input played from a script (the same controller calls the keys make).
         extra = {"seat": "PARTICIPANT", "participant_as": participant["as"], "entry": participant["entry"],
-                 "participant_script": PROJECT_DIR / "tests" / "fixtures" / "participant" / participant["script"]}
+                 "participant_script": PROJECT_DIR / "tests" / "fixtures" / "participant" / participant["script"],
+                 "join_at_s": participant.get("join_at")}
     return asyncio.run(run_scenario(RunOptions(scenario_id, godot, out_dir=out, jitter_ms=jitter_ms, timeout_s=900,
                                                posing=posing, model=model, configs=configs, viewer=viewer,
                                                recipe=recipe, mode=mode, **extra)))
@@ -866,6 +867,10 @@ def g4c_checks(results: dict) -> tuple[list[str], str]:
 def g4c2_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     """G4c-2 runs: "Please follow me" with no walk (D-124); more are added by each part."""
     first = {"SB04_noguide": {"scenario": "SB04_POLITE_BID", "model": "fake-noguide", "recipe": "show_me_stay"}}
+    # D-125, D-126: P2 joins 8 s after the start, then says they are the tester (P3).
+    first["SB12_p3"] = {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4, "viewer": "closed",
+                        "participant": {"as": "visitor_x", "entry": "INCOGNITO", "script": "sb12_join_reveal.jsonl",
+                                        "join_at": 8}}
     return first, {}
 
 
@@ -898,7 +903,56 @@ def g4c2_checks(results: dict) -> tuple[list[str], str]:
         problems.append(f"SB04_noguide: the promise to lead is in {len(listed)} of {len(later)} later Robot R prompts")
     notes.append(f"follow me with no walk (D-124): invitation at {invite} ms, the promise to lead listed in "
                  f"{len(listed)}/{len(later)} later prompts")
+    p3_problems, p3_note = reveal_checks(results["SB12_p3"])
+    problems += p3_problems
+    notes.append(p3_note)
     return problems, "; ".join(notes)
+
+
+def reveal_checks(r) -> tuple[list[str], str]:
+    """D-125 (P2 joins after the start) and D-126 (P3 reveal) on a scripted SB-12 run."""
+    from range_service import contracts
+    from range_service.eval.participant import prompt_leaks
+    from range_service.eval.runner import read_journal
+    from range_service.viewer import feed
+
+    problems: list[str] = []
+    s = r.summary
+    if r.exit_code != 0 or r.godot_errors or s["sidecar_problems"]:
+        problems.append(f"SB12_p3: exit {r.exit_code}, errors {r.godot_errors[:2]}, sidecar {s['sidecar_problems'][:2]}")
+    manifest = json.loads((r.run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    problems += [f"SB12_p3 run manifest: {p}" for p in contracts.problems("run_manifest", manifest)[:2]]
+    journal = read_journal(r.run_dir / "journal.jsonl")
+    for number, e in enumerate(journal, start=1):
+        for p in contracts.problems("journal_entry", e)[:1]:
+            problems.append(f"SB12_p3 journal line {number}: {p}")
+    joined = next((e["sim_time_ms"] for e in journal if e["kind"] == "SCENARIO_EVENT"
+                   and e["payload"]["event_type"] == "participant_joins" and e["payload"]["reason_code"] == "OK"), None)
+    started = next((e["payload"] for e in journal if e["kind"] == "RUN_STARTED"), {})
+    at_start = [a["avatar_id"] for a in started.get("avatars", [])]
+    if joined is None or not 7900 <= joined - min(e["sim_time_ms"] for e in journal) <= 8200 or "visitor_x" in at_start:
+        problems.append(f"SB12_p3: Visitor X did not join at 8 s (joined {joined}, at the start: {at_start})")
+    seen_before = [e for e in journal if e["kind"] == "OBSERVATION_DELIVERED" and joined is not None
+                   and e["sim_time_ms"] < joined and "visitor_x" in json.dumps(e["payload"])]
+    if seen_before:
+        problems.append("SB12_p3: Visitor X was perceived before it joined")
+    rev = (s.get("participant") or {}).get("reveal")
+    if not rev or rev.get("repair_latency_ms") is None:
+        problems.append(f"SB12_p3: no reveal or no reply after it: {rev}")
+    else:
+        before = prompt_leaks(r.run_dir, "visitor_x", quoted_ok_after_ms=rev["at_ms"])
+        if before:
+            problems.append(f"SB12_p3: operator metadata in Robot R's prompts (outside the person's own words): {before[:2]}")
+    ev = feed.read_jsonl(r.run_dir / "viewer" / feed.EVALUATOR_FILE)
+    marks = sorted(x["data"]["event"] for x in ev if x["lane"] == "truth_controller")
+    if marks != ["JOIN", "REVEAL"]:
+        problems.append(f"SB12_p3: evaluator truth marks {marks}, expected JOIN and REVEAL")
+    obs_text = (r.run_dir / "viewer" / feed.OBSERVER_FILE).read_text(encoding="utf-8")
+    if "truth_controller" in obs_text:
+        problems.append("SB12_p3: a controller mark is in the observer feed")
+    return problems, (f"P2 joined at {joined} ms out of view; P3 reveal at {(rev or {}).get('at_ms')} ms, "
+                      f"repair latency {(rev or {}).get('repair_latency_ms')} ms (fake model); evaluator truth marks {marks}; "
+                      f"no metadata in Robot R's prompts outside the person's quoted words")
 
 
 def panel_checks(results: dict) -> tuple[list[str], str]:

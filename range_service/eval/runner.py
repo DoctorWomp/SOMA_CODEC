@@ -142,6 +142,7 @@ class RunOptions:
     entry: str = "DECLARED"            # G4c-1 (D-121): DECLARED (P1) or INCOGNITO (P2)
     declare_by: str = "DIRECTIVE_LINE" # P1: DIRECTIVE_LINE or INTRODUCTION
     participant_script: Path | None = None   # tests: a participant's input played from a file
+    join_at_s: float | None = None     # G4c-2 (D-125): a P2 participant joins this many seconds after the start
     panels: str | None = None          # G4c-1 (D-117, D-118): open or collapsed at start (else the viewer preference)
 
 
@@ -192,7 +193,7 @@ def participant_record(opts: RunOptions, scenario: dict[str, Any]) -> dict[str, 
     return {"seat": "PARTICIPANT", "avatar_id": opts.participant_as, "entry": opts.entry, "declared_by": by,
             "directive_line": DECLARED_LINE if by == "DIRECTIVE_LINE" else None,
             "spawn": scenario["cast"][opts.participant_as]["spawn"], "live": True, "repeatable": False,
-            "exploratory": True, "scripted": opts.participant_script is not None}
+            "exploratory": True, "scripted": opts.participant_script is not None, "join_at_s": opts.join_at_s}
 
 
 def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
@@ -224,8 +225,16 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
             raise RunError("a participant needs a window (--watch), or a --participant-script (tests)")
         if opts.entry not in ("DECLARED", "INCOGNITO") or opts.declare_by not in ("DIRECTIVE_LINE", "INTRODUCTION"):
             raise RunError("--entry must be declared or incognito; --declare-by directive or introduction")
+        if opts.join_at_s is not None:
+            duration_s = scenario["duration_ticks"] / scenario["tick_hz"]
+            if opts.entry != "INCOGNITO":
+                raise RunError("--join-at is for P2 (--entry incognito): a declared participant starts beside Robot R")
+            if not 0 < opts.join_at_s < duration_s:
+                raise RunError(f"--join-at must be between 0 and {duration_s:g} s (the scenario's length)")
     elif opts.participant_as is not None:
         raise RunError("--as is for the participant seat only (--seat participant)")
+    elif opts.join_at_s is not None:
+        raise RunError("--join-at is for the participant seat only (--seat participant --entry incognito)")
     if opts.recipe is not None:
         recipe = cs.items["recipes"].get(opts.recipe)
         if recipe is None:
@@ -283,6 +292,8 @@ def godot_command(opts: RunOptions, scenario: dict[str, Any], run_dir: Path, por
         cmd += [f"--as={opts.participant_as}", f"--spawn={opts.participant_as}:{scenario['cast'][opts.participant_as]['spawn']}"]
         if opts.participant_script is not None:
             cmd.append(f"--participant-script={Path(opts.participant_script).resolve().as_posix()}")
+        if opts.join_at_s is not None:
+            cmd.append(f"--join-at={opts.join_at_s:g}")
     cmd += [f"--truth-tracks={(run_dir / 'viewer' / 'truth_tracks.json').as_posix()}",
             f"--operator-log={(run_dir / 'operator.jsonl').as_posix()}", f"--seat={opts.seat.lower()}"]
     viewer = viewer_mode(opts)
@@ -568,7 +579,7 @@ def _finish_viewer(opts: RunOptions, cs: ConfigSet, run_dir: Path, was_live: boo
         # The end-of-run feed adds Godot's truth_tracks; everything else must be what the live run wrote.
         out["live_matches_replay"] = feed.compare(live, obs)
         out["live_matches_replay_evaluator"] = feed.compare(
-            live_eval or [], [r for r in ev if r["lane"] != "truth_tracks"])
+            live_eval or [], [r for r in ev if r["lane"] not in feed.END_OF_RUN_LANES])
         out["lines_live_matches_replay"] = lines.same(live_global or [], glob) and lines.same(live_lines or [], obs_lines)
     return out
 
@@ -733,6 +744,10 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         from range_service.eval.run_report import participant_report   # noqa: PLC0415
 
         summary["participant"] = participant_report(journal, opts.participant_as)
+        from range_service.eval.participant import reveal_report   # noqa: PLC0415
+
+        summary["participant"]["reveal"] = reveal_report(journal, opts.participant_as)   # P3 (D-126)
+        summary["participant"]["join_at_s"] = opts.join_at_s
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

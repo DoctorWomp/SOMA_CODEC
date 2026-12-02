@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "audience": "EVALUATOR",
+  "observer": null,
+  "lane": "truth_controller",
+  "t_ms": 31200,
+  "data": {
+    "event": "REVEAL",
+    "avatar_id": "visitor_x",
+    "line": "Actually, I'm the tester today."
+  }
+}

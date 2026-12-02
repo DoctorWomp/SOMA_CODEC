@@ -14,6 +14,7 @@ extends Node
 ## Event types mirror range_service/scenarios.py.
 
 signal finished_run
+signal avatar_joined(avatar: Avatar)   # G4c-2 (D-125): a participant who joins after the start
 
 enum Phase { WAIT_NAV, STARTING, RUNNING, DONE }
 
@@ -38,6 +39,10 @@ var recipe_id := ""
 ## Robot R's view), and the avatar a participant drives (HUMAN_INPUT: the tape never acts for it).
 var spawn_overrides := {}
 var participant_avatar := ""
+## G4c-2 (D-125): a P2 participant joins after the start: not in the world until this many seconds
+## after the run starts (0: at the start, as before). Then it is spawned at its (P2) entrance.
+var join_at_s := 0.0
+var _pending_join := {}          # {"avatar_id", "body_id", "spawn_id", "appearance", "presence"} until it joins
 
 
 func _init() -> void:
@@ -74,6 +79,11 @@ func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 			appearance = {"badge": str(robots + 1), "trim": ROBOT_TRIMS[robots % ROBOT_TRIMS.size()], "bands": robots % 3 + 1}
 			robots += 1
 		var spawn_id := String(spawn_overrides.get(avatar_id, scen["cast"][avatar_id]["spawn"]))
+		if String(avatar_id) == participant_avatar and join_at_s > 0.0:
+			# D-125: nowhere until it joins (no body, no track, no packets).
+			_pending_join = {"avatar_id": String(avatar_id), "body_id": body_id, "spawn_id": spawn_id,
+				"appearance": appearance, "presence": float(scen["cast"][avatar_id].get("presence_amplitude", -1.0))}
+			continue
 		var spawned := world.spawn_at(String(avatar_id), body_id, spawn_id, appearance)
 		if spawned == null:
 			return false
@@ -136,8 +146,15 @@ func _start() -> void:
 	phase = Phase.RUNNING
 
 
+## Is `avatar_id` a participant still waiting to join (D-125)?
+func join_pending(avatar_id: String) -> bool:
+	return not _pending_join.is_empty() and String(_pending_join["avatar_id"]) == avatar_id
+
+
 func _tick() -> void:
 	var now := world.clock.tick - start_tick
+	if not _pending_join.is_empty() and now >= roundi(join_at_s * SimClock.TICK_HZ):
+		_join()
 	while _next < _events.size() and int(_events[_next]["at"]) <= now:
 		if _events[_next].has("intervention"):
 			world.director.from_recipe(recipe_id, _events[_next]["intervention"])
@@ -148,6 +165,25 @@ func _tick() -> void:
 		phase = Phase.DONE
 		finished = true
 		finished_run.emit()
+
+
+## D-125: the participant's avatar enters now, at its entrance; journaled like a tape event.
+func _join() -> void:
+	var j := _pending_join
+	_pending_join = {}
+	var a := world.spawn_at(String(j["avatar_id"]), String(j["body_id"]), String(j["spawn_id"]), j["appearance"])
+	var reason := "INVALID_SCHEMA"
+	if a != null:
+		a.controller = "HUMAN_INPUT"
+		if float(j["presence"]) >= 0.0:
+			a.presence_baseline = float(j["presence"])
+		reason = "OK"
+	var entry := {"index": scenario["events"].size(), "event_type": "participant_joins", "actor_id": String(j["avatar_id"]),
+		"reason_code": reason}
+	results.append(entry)
+	world.journal_write("SCENARIO_EVENT", entry["actor_id"], entry)
+	if a != null:
+		avatar_joined.emit(a)
 
 
 static func _destination(w: RangeWorld, e: Dictionary) -> Dictionary:

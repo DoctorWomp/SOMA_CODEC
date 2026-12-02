@@ -265,6 +265,19 @@
         "scripted": {
           "type": "boolean",
           "description": "A participant script played the person's input (tests), not a person at the keyboard."
+        },
+        "join_at_s": {
+          "oneOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 86400
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G4c-2 (D-125): a P2 participant joined this many seconds after the start (its avatar was not in the world before); null: from the start."
         }
       }
     }

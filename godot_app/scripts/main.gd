@@ -24,6 +24,8 @@ extends Node3D
 ## G4c-1 (D-120, D-121): -- --seat=participant --as=AVATAR drives that avatar (HUMAN_INPUT) through
 ## the action gate; --spawn=AVATAR:SPAWN starts an avatar at another spawn point (a P2 entrance);
 ## --participant-script=PATH plays a participant's moves and lines (tests only).
+## G4c-2 (D-125): --join-at=SECONDS: a P2 participant's avatar is not in the world until then, and
+## enters at its entrance (out of Robot R's view).
 
 const MAP_ID := "sandbox_flats"
 
@@ -81,6 +83,7 @@ var lines_store: LinesStore             # G4c-1 (D-117, D-118): the speech log a
 var panel_dock: PanelDock
 var view_bar: ViewBar                   # owner, 2026-12-01: a button per window, beside the panels
 var panels_initial := ""                # --panels=open|collapsed (tests); else the viewer preference
+var join_at_s := 0.0                    # G4c-2 (D-125): -- --join-at=SECONDS, a P2 participant joins then
 var panels_dump := ""                   # replay: write the panels' rendered text to PATH and quit (tests)
 var viewer_open_s := 0.0
 
@@ -182,6 +185,8 @@ func _read_args() -> void:
 			panels_initial = arg.trim_prefix("--panels=")
 		elif arg.begins_with("--as="):
 			participant_as = arg.trim_prefix("--as=")
+		elif arg.begins_with("--join-at="):
+			join_at_s = float(arg.trim_prefix("--join-at="))
 		elif arg.begins_with("--participant-script="):
 			participant_script = arg.trim_prefix("--participant-script=")
 		elif arg.begins_with("--spawn="):
@@ -220,6 +225,7 @@ func _run_scenario() -> void:
 	scenario_player.spawn_overrides = spawn_overrides
 	if seat_name == "PARTICIPANT":
 		scenario_player.participant_avatar = participant_as
+		scenario_player.join_at_s = join_at_s
 	scenario_player.journal_path = journal_path
 	if journal_path == "auto":
 		scenario_player.journal_path = Journal.new_default_path("%s_%s" % [scenario_id, Time.get_datetime_string_from_system().replace(":", "-")])
@@ -308,7 +314,8 @@ func _take_seat() -> void:
 	dispatcher.operator_log_path = operator_log_path
 	if seat_name == "PARTICIPANT":
 		# G4c-1 (D-120): a participant takes a body; only a HUMAN_INPUT one (D-91).
-		if participant_as == "" or not world.set_controller(participant_as, "HUMAN_INPUT"):
+		var joins_later := scenario_player != null and scenario_player.join_pending(participant_as)   # D-125
+		if participant_as == "" or not (joins_later or world.set_controller(participant_as, "HUMAN_INPUT")):
 			push_warning("main: a participant needs --as=AVATAR (one of the cast); taking the SPECTATOR seat")
 			seat_name = "SPECTATOR"
 		else:
@@ -332,6 +339,14 @@ func _setup_participant() -> void:
 	camera_rig.follow_yaw = participant.look_yaw
 	camera_rig.select_avatar(participant_as)
 	camera_rig.set_mode(CameraRig.Mode.FOLLOW)
+	scenario_player.avatar_joined.connect(func(a: Avatar) -> void:
+		# D-125: the person's avatar entered after the start: the cameras follow it from now on.
+		camera_rig.set_targets(world.avatar_list())
+		if a.avatar_id == participant_as:
+			participant.look_yaw = a.rotation.y
+			camera_rig.follow_yaw = a.rotation.y
+			camera_rig.select_avatar(participant_as)
+			camera_rig.set_mode(CameraRig.Mode.FOLLOW))
 	if participant_script != "":
 		participant.load_script(participant_script)
 	elif DisplayServer.get_name() != "headless":
