@@ -926,7 +926,37 @@ def g4c2_checks(results: dict) -> tuple[list[str], str]:
     p5_problems, p5_note = tape_checks(results)
     problems += p5_problems
     notes.append(p5_note)
+    r_problems, r_note = rating_checks(results["SB04_possess"])
+    problems += r_problems
+    notes.append(r_note)
     return problems, "; ".join(notes)
+
+
+def rating_checks(r) -> tuple[list[str], str]:
+    """D-129: rate a finished run's Robot R lines from a key script through the replay's speech log
+    (the same calls the keys make); ratings.jsonl matches its contract; the journal is unchanged."""
+    import hashlib
+
+    from range_service.eval.ratings import read, shares
+
+    problems: list[str] = []
+    journal = r.run_dir / "journal.jsonl"
+    before = hashlib.sha256(journal.read_bytes()).hexdigest()
+    keys = r.run_dir / "rate_keys.txt"
+    keys.write_text("1\nDOWN_ARROW\n2\nE\nDOWN_ARROW\n3\n", encoding="utf-8")
+    code, out = _godot_cli([sys.executable, str(REPO / "tools" / "view_run.py"), str(r.run_dir), "--rate", "--rater",
+                            "check", "--rate-script", str(keys)])
+    ratings, bad = read(r.run_dir)
+    s = shares(r.run_dir, "check")
+    if code != 0 or bad or (s["up"], s["down"], s["unsure"]) != (1, 1, 1) or s["reasons"] != {"WRONG_PERSON": 1}:
+        problems.append(f"ratings: exit {code}, problems {bad[:2]}, shares {s}")
+    if hashlib.sha256(journal.read_bytes()).hexdigest() != before:
+        problems.append("ratings: rating a run changed its journal")
+    prompts = (r.run_dir / "sidecar" / "prompts.jsonl").read_text(encoding="utf-8")
+    if "ratings" in prompts:
+        problems.append("ratings: a rating is in a prompt")
+    return problems, (f"ratings (D-129): {s['rated']} of Robot R's {s['lines']} lines rated by key script "
+                      f"({s['up']} 👍, {s['down']} 👎 wrong person, {s['unsure']} unsure), ratings.jsonl valid, journal unchanged")
 
 
 def tape_checks(results: dict) -> tuple[list[str], str]:

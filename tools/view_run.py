@@ -69,6 +69,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"FAIL  cannot build the viewer feed of {run}: {exc}")
             return 1
         print(f"built the viewer feed: {len(obs)} observer records, {len(ev)} evaluator records")
+    if args.rate or args.rate_script is not None:
+        # D-129: ratings name a line by its journal event id; panel lines written before G4c-2 have none,
+        # so the lines are rebuilt from the run's logs (the same builder as at the end of a run).
+        from range_service.viewer import lines   # noqa: PLC0415
+
+        if not all("line_id" in r for r in lines.read_jsonl(viewer_dir / lines.GLOBAL_FILE) if r.get("who") == "robot_r") \
+                or not (viewer_dir / lines.GLOBAL_FILE).is_file():
+            obs, _ = feed.build_run(run)
+            lines.build_run(run, obs)
     godot = find_godot()
     if godot is None:
         print("Godot not found. Set GODOT_BIN, or run: uv run python tools/install_godot.py")
