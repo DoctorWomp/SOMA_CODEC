@@ -91,6 +91,7 @@ const TESTS := [
 	"test_speech_log_and_cues_panels_d117_d118",
 	"test_view_bar_text_sizes_and_chat_default",
 	"test_participant_fps_walking_d122",
+	"test_possession_hands_the_keyboard_to_the_body",
 	"test_possession_d127",
 ]
 
@@ -4156,3 +4157,56 @@ func test_possession_d127() -> String:
 		return "the console's speak should need a possessed body"
 	console.free()
 	return ""
+
+
+## Owner's G4c-2 review (2026-12-02): after "possess", the console's line kept the keyboard (Godot keeps
+## a text line's focus on a click elsewhere), and typing is never walking (D-127), so W A S D did nothing.
+## Now: possess hands the keyboard to the body; Enter on the body brings the console back; Esc leaves
+## the console's line.
+func test_possession_hands_the_keyboard_to_the_body() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 15.0, 8.5, PI]])
+	w.avatars["robot_r"].controller = "LLM_AGENT"
+	if not w.start_run(9, artifacts_dir.path_join("possession_keys.jsonl"), 10):
+		return "could not start a journaled run"
+	w.dispatcher.set_seat("DIRECTOR")
+	var pc := ParticipantController.new()
+	add_child(pc)
+	w.director.possession_changed.connect(func(id: String) -> void:
+		if id != "":
+			pc.setup(w, w.dispatcher, id)
+			w.director.driver = pc)              # as main.gd does
+	var console := DirectorPanel.create(w, null)
+	add_child(console)
+	await get_tree().process_frame
+	console.input.grab_focus()
+	await get_tree().process_frame
+	var problem := ""
+	if get_viewport().gui_get_focus_owner() != console.input:
+		problem = "the console's line did not take the keyboard"
+	else:
+		var said := console.run("possess visitor_x")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if w.director.possessed != "visitor_x":
+			problem = "possess failed: %s" % said
+		elif get_viewport().gui_get_focus_owner() == console.input:
+			problem = "after possess the console still has the keyboard: W A S D would not drive the body"
+	if problem == "":
+		pc.chat_focus_requested.emit()        # Enter while driving
+		await get_tree().process_frame
+		if not console.visible or get_viewport().gui_get_focus_owner() != console.input:
+			problem = "Enter on the possessed body did not bring the console back"
+	if problem == "":
+		var esc := InputEventKey.new()
+		esc.keycode = KEY_ESCAPE
+		esc.pressed = true
+		get_viewport().push_input(esc)
+		await get_tree().process_frame
+		if get_viewport().gui_get_focus_owner() == console.input:
+			problem = "Esc did not leave the console's line"
+	console.run("release")
+	w.end_run()
+	console.queue_free()
+	pc.queue_free()
+	return problem
