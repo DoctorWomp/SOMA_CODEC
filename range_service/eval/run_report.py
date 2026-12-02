@@ -40,6 +40,7 @@ FRAME_PERIOD_MS = 1000 / 60            # 16.7 ms: one frame at the 60 FPS cap (A
 # a 60 FPS cap 16.7 ms is the frame period itself, so ordinary jitter put p95 just above it.
 FRAME_TARGET_MS = 20.0
 SPIKE_FACTOR = 2.0                     # a spike: a frame longer than two frame periods (33.3 ms, a dropped frame or worse)
+ESCORT_WINDOW_MS = 60_000               # D-119: an escort's later moves count as guiding this long after its invitation
 CONVERSATION_WINDOW_MS = 20_000        # configs/pulse.yaml conversation.silence_limit_s
 UNANSWERED_AFTER_MS = 10_000
 
@@ -180,14 +181,44 @@ def _invited(aid: str, partner: str, since_ms: int, until_ms: int, accepted: lis
     return False
 
 
+def _escort_continues(aid: str, partner: str, t: int, dest: dict[str, Any] | None, accepted: list[dict[str, Any]],
+                      speech: list[dict[str, Any]], poses: dict[str, list[tuple[int, float, float]]],
+                      tracks: dict[str, str], opened: list[tuple[int, int, str, dict[str, Any]]] | None = None) -> bool:
+    """D-119 (owner's run …233056): a move toward the place an escort was already heading. The
+    runtime continues such an escort (D-115); so does the report. Either the journal shows how it
+    started (an invitation, then a move to that place, within ESCORT_WINDOW_MS), or the agent's own
+    runtime recorded it (`opened`: ESCORT_START to ESCORT_END from the pulse log, partner and place):
+    in the owner's run the escort's first walk was dropped before sending, so the journal had none."""
+    if not isinstance(dest, dict):
+        return False
+    for start, end, who, place in opened or []:
+        if who == partner and start <= t <= end and isinstance(place, dict) \
+                and math.hypot(place["x"] - dest["x"], place["z"] - dest["z"]) <= 1.5:
+            return True
+    for e in accepted:
+        req = e["payload"]["request"]
+        start = e["sim_time_ms"]
+        d = (req.get("args") or {}).get("destination")
+        if req["action"] != "MOVE_TO" or not isinstance(d, dict) or not t - ESCORT_WINDOW_MS <= start < t:
+            continue
+        if math.hypot(d["x"] - dest["x"], d["z"] - dest["z"]) <= 1.5 \
+                and _invited(aid, partner, start - 1000, start, accepted, speech, poses, tracks):
+            return True
+    return False
+
+
 def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[str, Any]],
-                   poses: dict[str, list[tuple[int, float, float]]], tracks: dict[str, str]) -> tuple[int, int, int]:
+                   poses: dict[str, list[tuple[int, float, float]]], tracks: dict[str, str],
+                   lost: dict[str, list[int]] | None = None,
+                   opened: list[tuple[int, int, str, dict[str, Any]]] | None = None) -> tuple[int, int, int, int]:
     """(departures from an open conversation, of which after a goodbye the partner could hear,
-    escort moves: guiding the partner after an invitation, FN-8, D-115)."""
+    escort moves: guiding the partner after an invitation, FN-8, D-115, and moves after the agent
+    lost track of the partner: `lost` = partner -> times its own runtime ended the conversation as
+    PARTNER_LEFT, from the pulse log; a perception miss, counted apart, D-119)."""
     from range_service.agents.policy_demo import is_farewell   # noqa: PLC0415
     from range_service.agents.pulse import is_closing   # noqa: PLC0415
 
-    departures = with_goodbye = escorts = 0
+    departures = with_goodbye = escorts = after_lost = 0
     left: dict[str, int] = {}                              # partner -> when the agent left them (D-119)
     for e in accepted:
         req = e["payload"]["request"]
@@ -205,8 +236,11 @@ def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[s
                and is_farewell(s["payload"].get("text") or "") for s in exchanges):
             continue                                       # the partner said goodbye: the conversation is closing
         if partner in left and not any(s["payload"]["avatar_id"] == partner and s["payload"].get("addressee_id") == aid
-                                       and s["sim_time_ms"] > left[partner] for s in exchanges):
-            continue                                       # it left them with a goodbye (D-119): over until they talk to it again
+                                       and s["sim_time_ms"] > left[partner]
+                                       and not is_closing(s["payload"].get("text") or "")
+                                       and not is_farewell(s["payload"].get("text") or "") for s in exchanges):
+            continue                                       # it left them with a goodbye (D-119): over until they talk to it
+            #                                                again; their own closing reply ("Have a great day") doesn't reopen it
         me, them = _at(poses.get(aid, []), t), _at(poses.get(partner, []), t)
         if me is None or them is None or math.hypot(me[0] - them[0], me[1] - them[1]) > CONVERSATION_RANGE_M:
             continue                                       # not in a conversation any more (out of range)
@@ -218,9 +252,15 @@ def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[s
             d = args["destination"]
             if math.hypot(d["x"] - them[0], d["z"] - them[1]) <= math.hypot(me[0] - them[0], me[1] - them[1]) + 0.5:
                 continue                                   # not away from the partner
-        if _invited(aid, partner, last["sim_time_ms"] - 1, t, accepted, speech, poses, tracks):
+        if _invited(aid, partner, last["sim_time_ms"] - 1, t, accepted, speech, poses, tracks) \
+                or _escort_continues(aid, partner, t, args.get("destination"), accepted, speech, poses, tracks, opened):
             escorts += 1                                   # guiding the partner (FN-8, D-115): not leaving
             continue
+        if lost and any(last["sim_time_ms"] - CONVERSATION_WINDOW_MS <= te <= t for te in lost.get(partner, [])) \
+                and not any(s["payload"]["avatar_id"] == aid and s["payload"].get("addressee_id") == partner
+                            and s["sim_time_ms"] > max(lost[partner]) for s in exchanges):
+            after_lost += 1                                # it had lost track of them (its own runtime ended the
+            continue                                       # conversation as PARTNER_LEFT): a perception miss, apart
         departures += 1
         for s in speech:
             if s["payload"]["avatar_id"] != aid or s["sim_time_ms"] > t or s["sim_time_ms"] < last["sim_time_ms"] - 1:
@@ -235,13 +275,14 @@ def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[s
                 with_goodbye += 1
                 left[partner] = t                          # left after a goodbye: the conversation is over (D-119)
                 break
-    return departures, with_goodbye, escorts
+    return departures, with_goodbye, escorts, after_lost
 
 
 def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) -> dict[str, Any]:
     """The comparison measures for each agent the sidecar ran (see the module docstring)."""
     records = _jsonl(run_dir / "sidecar" / "decision_records.jsonl")
     delivery = _jsonl(run_dir / "sidecar" / "delivery.jsonl")
+    pulse = _jsonl(run_dir / "pulse.jsonl")                 # D-119: when the agent's own runtime lost a partner
     resolved = [e for e in journal if e["kind"] == "ACTION_RESOLVED"
                 and not e["payload"]["result"]["action_request_id"].startswith("tape_")]
     speech = [e for e in journal if e["kind"] == "SPEECH_EMITTED"]
@@ -270,7 +311,20 @@ def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) 
             else:
                 lat.append(nxt - s["sim_time_ms"])
         # Conversation continuity (FN-1), from what the world saw (D-108: the runtime's definition).
-        departures, with_goodbye, escort_moves = fn1_departures(aid, accepted, speech, poses, tracks.get(aid, {}))
+        lost: dict[str, list[int]] = {}
+        opened: list[tuple[int, int, str, dict[str, Any]]] = []     # escorts its runtime opened (D-115, D-119)
+        for ev in pulse:
+            if ev.get("agent_id") != aid:
+                continue
+            real = tracks.get(aid, {}).get(str(ev.get("partner")))
+            if ev.get("event") == "CONVERSATION_END" and ev.get("why") == "PARTNER_LEFT" and real:
+                lost.setdefault(real, []).append(int(ev["at_ms"]))
+            elif ev.get("event") == "ESCORT_START" and real:
+                opened.append((int(ev["at_ms"]), 10**12, real, ev.get("destination")))
+            elif ev.get("event") in ("ESCORT_END", "ESCORT_CLOSED") and opened and opened[-1][1] == 10**12:
+                opened[-1] = (opened[-1][0], int(ev["at_ms"]), opened[-1][2], opened[-1][3])
+        departures, with_goodbye, escort_moves, after_lost = fn1_departures(aid, accepted, speech, poses,
+                                                                             tracks.get(aid, {}), lost, opened)
         if not (mine or recs):
             continue
         out[aid] = {
@@ -285,7 +339,8 @@ def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) 
             "fallbacks": fallbacks, "decisions": len(recs),
             "glances_accepted": sum(1 for e in accepted if e["payload"]["request"]["action"] == "LOOK_AT"),
             "fn1": {"departures_mid_conversation": departures, "with_goodbye_first": with_goodbye,
-                    "without_goodbye": departures - with_goodbye, "escort_moves": escort_moves},
+                    "without_goodbye": departures - with_goodbye, "escort_moves": escort_moves,
+                    "after_lost_track": after_lost},
         }
     return out
 

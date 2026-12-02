@@ -69,6 +69,7 @@ def column(run_dir: Path, agent: str) -> dict[str, str]:
         "zombie events (accepted)": str(pulse.get("zombie", {}).get("events")) if pulse else "pulse off",
         "FN-1 departures mid-conversation (without goodbye)":
             f"{r.get('fn1', {}).get('departures_mid_conversation')} ({r.get('fn1', {}).get('without_goodbye')})",
+        "walked off after losing track of the partner (D-119)": str(r.get("fn1", {}).get("after_lost_track", "-")),
         "frame p50 / p95 / p99 ms": f"{frames.get('p50_ms')} / {frames.get('p95_ms')} / {frames.get('p99_ms')}"
         if frames.get("available") else "not recorded",
         "frame spikes > 33.3 ms (target p95 <= 20 ms, D-109)": f"{frames.get('spikes')} ({ {True: 'met', False: 'not met', None: 'n/a headless'}[frames.get('meets_target')] })"

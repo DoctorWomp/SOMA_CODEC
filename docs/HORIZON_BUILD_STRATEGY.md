@@ -1,6 +1,6 @@
 # HORIZON build strategy: honest senses first, then PRISM one question at a time
 
-**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-15) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
+**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-16) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
 
 **Inputs:**
 - [RANGE_V0_SCOPE.md](RANGE_V0_SCOPE.md) §2.3 and §4 (G5);
@@ -55,6 +55,7 @@ RANGE's senses are symbolic: the observer filter hands each agent typed, labelle
 | **Whether speech was addressed to it:** `addressed_to_observer: true/false` on every heard line | `godot_app/scripts/senses/observer_filter.gd` (`_speech_item`) | Who the line was for, from cues: where the speaker faced at onset, distance, a name or handle in the words, whose turn it was, a gesture toward someone, a reply to a question just asked. |
 | **How it was said:** only loudness (`level_db`) | `comms_router.gd`, `observer_filter.gd` | A small set of voice features (onset sharpness, pitch movement, rate, length), blurred by distance and noise. |
 | **When a turn ends:** the journal records an estimated length for each line (`duration_ms`, 70 ms per character, at least 1 s, since G2a), but a listener perceives only one heard item at the line's onset, with no end | `range_world.gd` (`emit_speech`), `observer_filter.gd` | Speech start and end as perceived evidence, so "wait for the speaker to finish" and "answer at the turn boundary" mean something. |
+| **Who is who over time:** a person out of view for more than 3 s is dropped and comes back with a new anonymous id, even 1 m away (FN-12: a visitor met Robot R as four different people in one run) | `observer_filter.gd` (`TRACK_TTL_MS`, `_track`) | Short-term re-association (WAKE, TRAIL): someone reappearing near where a dropped track was last estimated keeps that track, or is held as "possibly the same person" by HAZE. |
 | **Clean sources:** a sound always has its true source; there is no self-echo; nothing blurs during a head turn | Observer filter | Mixed-up or unknown sources, the robot's own voice coming back, apparent motion caused by its own head turn. HAZE needs these to exist to have work to do. |
 
 The oracle is used in five places, and each needs a rule when it goes away (§5):
@@ -256,6 +257,7 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
 | HS-13 | The arms table of §7.1 (the Atlas ladder plus AO) is the G5 ablation; SB-13 "Hey!" in three scenes is its headline scenario family. |
 | HS-14 | The BET Reference and Temporal Modulation Protocols v0.1 are adopted as SUPPORTING design inputs. Their definition of emotion frames the robot's own expression and the project's explanation, not PRISM's candidates. |
 | HS-15 | After-run human ratings of Robot R's lines (§10, A4): 👍 / 👎 / unsure, with an optional reason, stored per run beside the journal (never in it, never reaching an agent), blind to the arm when runs are compared. |
+| HS-16 | Short-term re-association (FN-12): a person who reappears near where a dropped track was last estimated, within a few seconds, keeps that track or is held as possibly the same person (HAZE), in G5b/G5c; the observer filter's hard 3 s drop-and-rename is the baseline arm. |
 
 ## 10. The owner's answers (2026-12-01)
 
