@@ -98,11 +98,39 @@ func _ready() -> void:
 		say("inspected: directive «%s» · goal «%s» · sliders %s · never editable: %s" % [e.get("directive"), e.get("goal"),
 			JSON.stringify(e.get("sliders", {})), ", ".join(e.get("locked", []))]))
 	world.director.possession_changed.connect(func(avatar_id: String) -> void:
-		say(("possessing %s: W A S D and the mouse drive it; speak, speak*, gesture; release hands it back" % avatar_id)
-			if avatar_id != "" else "released: the body is back with its agent"))
+		say(("possessing %s: W A S D and the mouse drive it; Enter comes back here for speak, speak*, gesture, release" % avatar_id)
+			if avatar_id != "" else "released: the body is back with its agent")
+		if avatar_id != "":
+			_hand_keys_to_body.call_deferred())
+	# Owner, 2026-12-02: Esc leaves the console's line, as it does for the participant's chat line.
+	input.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+			input.release_focus()
+			input.accept_event())
 	world.director.intervened.connect(func(entry: Dictionary) -> void:
 		say("%s %s %s%s" % [entry["request"]["request_id"], entry["status"], entry["request"]["operation"],
 			(" — " + String(entry["reason"])) if entry["reason"] != null else ""]))
+
+
+## G4c-2 follow-up (owner, 2026-12-02): after "possess", the console's line kept the keyboard, and
+## typing is never walking (D-127), so W A S D did nothing. The keyboard and the mouse now go to the
+## body; Enter on the body brings the console back (the possession driver's chat key).
+func _hand_keys_to_body() -> void:
+	input.release_focus()
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var driver = world.director.driver
+	if driver != null and driver.has_signal("chat_focus_requested") \
+			and not driver.chat_focus_requested.is_connected(focus_console):
+		driver.chat_focus_requested.connect(focus_console)
+
+
+## Show the console and give its line the keyboard (F6, or Enter while driving a possessed body).
+func focus_console() -> void:
+	visible = true
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	input.grab_focus()
 
 
 func say(text: String) -> void:
