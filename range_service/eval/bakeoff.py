@@ -110,6 +110,27 @@ def kept_in_behavior(actions: list[dict[str, Any]], item: dict[str, Any]) -> boo
     return any(a.get("args", {}).get(k) in targets for a in actions for k in PROMISE_TARGET_ARGS)
 
 
+def addressee_match(actions: list[dict[str, Any]], item: dict[str, Any]) -> bool | None:
+    """FN-11 (G4c-2, D-123): someone other than the partner asked (``reference.asked_by``, the
+    interjection prompts of prompts_v6). True when a line (SPEAK or REQUEST_CLARIFICATION) goes to
+    the one who asked; False otherwise (the FN-11 error is a line to the partner instead). None for
+    every other prompt."""
+    asked = item.get("reference", {}).get("asked_by")
+    if not asked:
+        return None
+    return any(a.get("action") in ("SPEAK", "REQUEST_CLARIFICATION") and a.get("args", {}).get("addressee_id") == asked
+               for a in actions)
+
+
+def answered_partner_instead(actions: list[dict[str, Any]], item: dict[str, Any]) -> bool | None:
+    """FN-11's error itself: a line to the partner and none to the one who asked."""
+    ref = item.get("reference", {})
+    if not ref.get("asked_by"):
+        return None
+    lines = [a.get("args", {}).get("addressee_id") for a in actions if a.get("action") in ("SPEAK", "REQUEST_CLARIFICATION")]
+    return ref.get("partner") in lines and ref["asked_by"] not in lines
+
+
 # ---------- per-condition scoring ----------
 
 def score_item(item: dict[str, Any], result: Any) -> dict[str, Any]:
@@ -131,6 +152,8 @@ def score_item(item: dict[str, Any], result: Any) -> dict[str, Any]:
         "gate_ok": bool(actions) and not problems, "gate_problems": problems,
         "kept": kept_commitment(actions, item),
         "kept_behavior": kept_in_behavior(actions, item),
+        "addressee_match": addressee_match(actions, item),
+        "partner_instead": answered_partner_instead(actions, item),
         # Every answer that could not be used, raw, with why (to diagnose failures like F2's).
         "invalid_answers": [{"attempt": c.get("attempt"), "outcome": c.get("outcome"), "error": c.get("error"),
                              "response_text": c.get("response_text")} for c in calls if c.get("outcome") != "VALID"],
@@ -168,6 +191,10 @@ def summarize_condition(items: list[dict[str, Any]]) -> dict[str, Any]:
         "commitments_kept": _rate(kept) if kept else None,
         "commitments_note": None if kept else "no prompt in the set called for keeping a promise",
         "commitments_kept_behavior": _rate(behaved) if behaved else None,
+        # G4c-2 (D-123, FN-11): on the interjection prompts, the line goes to the one who asked.
+        "addressee_match": _rate([i["addressee_match"] for i in items if i.get("addressee_match") is not None]),
+        "addressee_n": sum(1 for i in items if i.get("addressee_match") is not None),
+        "answered_partner_instead": sum(1 for i in items if i.get("partner_instead")),
         "invalid_answers": sum(len(i.get("invalid_answers", [])) for i in items),
         "prompt_tps_median": _median([i["prompt_tps"] for i in items]),
         "gen_tps_median": _median([i["gen_tps"] for i in items]),
@@ -393,6 +420,13 @@ def write_report(results: dict[str, Any], folder: Path) -> tuple[Path, Path]:
                          f"{f(s['prompt_tps_median'])} | {f(s['gen_tps_median'])} | {f(s['latency_ms_p50'])} | "
                          f"{c['vram_mib'] if c['vram_mib'] is not None else '– (' + str(c['vram_note']) + ')'} |")
         lines.append("")
+        asked = [c for c in rows if ((c.get("summary_by_role") or {}).get(role) or c["summary"]).get("addressee_n")]
+        if asked:
+            # G4c-2 (D-123, FN-11): someone other than the partner asked; does the answer go to them?
+            lines += ["**Answers to the one who asked (FN-11, interjection prompts):** " + "; ".join(
+                f"{c['label']}{offline_cond(c, role)} {c['kv']}: {pct(s['addressee_match'])} of {s['addressee_n']}, "
+                f"{s['answered_partner_instead']} to the partner instead"
+                for c in asked for s in [(c.get("summary_by_role") or {}).get(role) or c["summary"]]), ""]
     lines += answer_cost_lines(offline)
     live_all = results.get("live", [])
     # G3f (D-75): rows from the pre-G3c-2 harness did not run in real time (void); rows of the

@@ -332,7 +332,7 @@ class ContextAssembler:
         conversation = self._conversation(ws)
         obs_header, observations = self._observations(ws, participants)
         decision = (f"Time now: {ws.now_ms // 1000}s (tick {ws.tick}). Current goal: {goal}\n"
-                    f"You are asked to decide because: {', '.join(triggers) or 'nothing new'}.\n"
+                    f"You are asked to decide because: {'; '.join(triggers) or 'nothing new'}.\n"
                     "Choose your next action(s). Waiting is allowed.")
 
         sections = {

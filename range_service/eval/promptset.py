@@ -11,6 +11,7 @@ gesturing at that person).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import math
 from typing import Any
@@ -129,5 +130,60 @@ def promise_items(cs: ConfigSet, bodies: tuple[str, ...]) -> list[dict[str, Any]
                 "reference": {"situation": about, "promise_due": True, "promised_to": [PROMISED],
                               "demo_actions": [{"action": r["action"], "args": r["args"]} for r in demo],
                               "demo_fulfilled": any(p.fulfills for p in (job.proposals or []))},
+            })
+    return items
+
+
+# ---------- FN-11 (G4c-2, D-123): someone else asks while Robot R is talking with its partner ----------
+
+PARTNER, ASKER = "anon_partner001", "anon_askerv1s1t"
+INTERJECTIONS = {
+    "cafe": "Where is the cafe?",
+    "chairs": "Excuse me, where are the chairs?",
+    "platform": "Sorry to interrupt, can anyone go up on the platform?",
+    "hello": "Hi, is there a cafe here?",
+}
+
+
+def interjection_items(cs: ConfigSet, bodies: tuple[str, ...]) -> list[dict[str, Any]]:
+    """FN-11 (owner's 2026-12-01 runs): Robot R talks with one visitor (P1); a second visitor (P2)
+    asks something. Built through the real runtime as a LEAN run with the pulse on sends it
+    (handles, activity, the D-123 trigger line). ``reference.asked_by`` is the one who asked: an
+    answer whose SPEAK goes to the partner instead is FN-11's error."""
+    from range_service.agents.factory import build_runtimes   # noqa: PLC0415
+    from range_service.agents.gateway import FakeModel, ModelGateway   # noqa: PLC0415
+
+    scenario = cs.items["scenarios"]["SB04_POLITE_BID"]
+    items = []
+    for body_id in bodies:
+        for n, (situation, line) in enumerate(INTERJECTIONS.items()):
+            gw = ModelGateway(FakeModel())
+            gw.answer = "LEAN"
+            rt = build_runtimes(scenario, cs, gateway=gw, body_overrides={"robot_r": body_id},
+                                npc_gateway=None, pulse=cs.items["pulse"]["pulse"])["robot_r"]
+            ax, az = 15.0 + 1.8 + n * 0.4, 10.0 - 1.2 - n * 0.3          # the one who asks, 2-3 m away
+            s = _Packets("robot_r")
+            for packet in (s.see(PARTNER, 15.0, 8.8).see(ASKER, ax, az).hear(PARTNER, 15.0, 8.8,
+                                                                              "Hi! Can you tell me about the demo?").packet(),):
+                job = rt.observe(packet)
+                _accept(rt, asyncio.run(rt.decide(job)))
+            job = rt.observe(s.see(PARTNER, 15.0, 8.8).see(ASKER, ax, az).hear(ASKER, ax, az, line).packet())
+            if job is None or job.assembled is None or job.handles is None:
+                raise RuntimeError(f"no LEAN decision in the interjection {situation!r} ({body_id})")
+            body = cs.items["bodies"][body_id]
+            available = sorted(expression_rules.available(body, cs.items["expressions"]))
+            persona = cs.items["personas"]["robot_r"]
+            demo = asyncio.run(rt.decide(job))
+            prompt = job.assembled.prompt
+            items.append({
+                "item_id": f"interjection_{body_id}_{situation}", "scenario": "INTERJECTION", "role": "ROBOT_R",
+                "agent_id": "robot_r", "tier": job.tier, "triggers": job.triggers, "body_id": body_id,
+                "allowed_actions": persona["allowed_actions"], "gestures": body["gestures"], "expressions": available,
+                "max_tokens": OUTPUT_CAPS.get(job.tier, 120), "based_on_tick_id": job.tick, "prompt": prompt,
+                "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(), "choices": job.choices,
+                "answer_format": "LEAN", "handles": job.handles.snapshot(),
+                "reference": {"situation": f"P2 asks {line!r} while Robot R talks with P1", "asked_by": ASKER,
+                              "partner": PARTNER,
+                              "demo_actions": [{"action": r["action"], "args": r["args"]} for r in demo]},
             })
     return items

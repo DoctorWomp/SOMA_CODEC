@@ -161,6 +161,23 @@ def talkative(request: "ModelRequest") -> str:
     return json.dumps(data)
 
 
+def no_guide(request: "ModelRequest") -> str:
+    """The Demo policy's answer with the walk taken out of an answer that invites someone to come
+    along (G4c-2, D-124): the owner's 2026-12-01 run, where Robot R said "Please follow me" and never
+    moved. A scripted stand-in to show the promise to lead in SB-04. Deterministic."""
+    from .pulse import is_invitation   # noqa: PLC0415
+
+    text = request.demo_hint or '{"actions": [{"action": "WAIT", "args": {"duration_ms": 1000}}]}'
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    actions = data.get("actions", [])
+    if any(a.get("action") == "SPEAK" and is_invitation(str((a.get("args") or {}).get("text", ""))) for a in actions):
+        data["actions"] = [a for a in actions if a.get("action") != "MOVE_TO"] or actions
+    return json.dumps(data)
+
+
 class ReplayModel:
     """Serves the model responses recorded in a run's decision records, in order, per agent."""
 
@@ -685,6 +702,8 @@ def gateway_from_spec(spec: str, *, log_path: Path | None = None, seed: int | No
         return ModelGateway(FakeModel(responder=talkative, delay_ms=delay, model_id="fake-talkative-v1"))
     if spec == "fake-malformed":
         return ModelGateway(FakeModel(responder=scripted_responses(MALFORMED_SAMPLES), model_id="fake-malformed-v1"))
+    if spec == "fake-noguide":
+        return ModelGateway(FakeModel(responder=no_guide, model_id="fake-noguide-v1"))
     if spec.startswith("replay:"):
         return ModelGateway(ReplayModel.from_file(Path(spec.split(":", 1)[1])))
     if spec == "llama" or spec.startswith("llama:"):
@@ -706,5 +725,5 @@ def gateway_from_spec(spec: str, *, log_path: Path | None = None, seed: int | No
                                         warm_up=False, parallel_slots=slots)
         return ModelGateway(provider, deadlines_ms={t: s["deadline_ms"] for t, s in inf["tiers"].items()},
                             max_concurrent=slots, scheduler=make_scheduler(inf))
-    raise ValueError(f"unknown model {spec!r}: use none, fake, fake-slow:MS, fake-talkative[:MS], fake-malformed, replay:PATH, "
+    raise ValueError(f"unknown model {spec!r}: use none, fake, fake-slow:MS, fake-talkative[:MS], fake-malformed, fake-noguide, replay:PATH, "
                      "llama, llama:MODEL or llama-attach:PORT")

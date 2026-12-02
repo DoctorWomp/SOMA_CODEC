@@ -75,6 +75,12 @@ ESCORT_CLOSING_M = 0.2
 ESCORT_LOOK_BACK_MS = 2000
 ESCORT_AT_GOAL_M = 2.5              # a partner this close to the destination is already there
 ESCORT_UNSEEN_MS = 1500             # out of sight this long while guiding: stop and turn to check (the track lasts 3 s)
+# G4c-2 (D-124): an accepted invitation with no move in the same answer is a promise to lead that person,
+# open until it walks with them (an escort's walk is accepted) or tells them it won't.
+LEAD_PROMISE = "Lead them where you invited them, or tell them you won't."
+LEAD_TAG = "lead"
+_WONT_LEAD = re.compile(r"\b(?:can't|cannot|can not|won't|will not|unable to|not able to)\b.{0,40}?"
+                        r"\b(?:take|lead|guide|show|walk|come|go|bring)\b", re.IGNORECASE)
 _WORD = re.compile(r"[a-zà-ÿ']{4,}")
 STOPWORDS = frozenset({"about", "there", "where", "what", "that", "this", "with", "your", "have", "from", "they",
                        "would", "could", "should", "thanks", "tell", "please"})
@@ -209,6 +215,9 @@ class AgentRuntime:
         self.delivery_log: list[dict[str, Any]] = []
         self._sources_now: set[str] = set()
         self._queued_sources: set[str] = set()
+        # FN-11 (D-123): who spoke to it (a track id, or None for a voice it cannot place), for the trigger line.
+        self._speakers_now: list[str | None] = []
+        self._queued_speakers: list[str | None] = []
         self._presence_events: dict[str, dict[str, Any]] = {}   # presence request id -> its pulse-log event
         # The ambient state display (G3e, D-73): state -> expression id this body can show; only with
         # the pulse on (agents that decide for themselves) and a Beacon.
@@ -234,6 +243,26 @@ class AgentRuntime:
                             importance="NORMAL", tags=topics_of(fact))
 
     # ---------- capabilities ----------
+
+    def _is_lead(self, item: dict[str, Any]) -> bool:
+        return LEAD_TAG in self.memory.tags.get(item["memory_id"], set())
+
+    def _due_commitments(self) -> list[dict[str, Any]]:
+        """Open promises that can fall due when it is free ("I'll be with you in a moment"). A promise to
+        lead (D-124) is about the conversation it was made in: it stays under COMMITMENTS, never a
+        COMMITMENT_DUE wake of its own."""
+        return [c for c in self.memory.open_commitments() if not self._is_lead(c)]
+
+    def _leads_to(self, track: str | None) -> list[dict[str, Any]]:
+        return [c for c in self.memory.commitments_to(track) if self._is_lead(c)] if track else []
+
+    def _settle_leads(self, track: str | None, state: str, why: str) -> None:
+        """Keep (FULFILLED: it walks with them) or release (RELEASED: it told them it won't) its promise
+        to lead ``track`` (D-124)."""
+        for c in self._leads_to(track):
+            self.memory.set_commitment_state(c["memory_id"], state)
+            self._log("LEAD_PROMISE_" + ("KEPT" if state == "FULFILLED" else "RELEASED"), partner=track,
+                      memory_id=c["memory_id"], why=why)
 
     def body_supports_gesture(self, gesture: str) -> bool:
         return bool(self.body["capabilities"]["can_gesture"]) and gesture in self.body["gestures"]
@@ -274,10 +303,13 @@ class AgentRuntime:
             triggers.append("START")
         conv = self.conversation
         self._sources_now = set()
+        self._speakers_now = []
         for item in p.addressed:
             speaker = item.get("track_id")
             source = _source_of(item)
             self._sources_now.add(source)
+            if speaker not in self._speakers_now:
+                self._speakers_now.append(speaker)
             self._addressed_log.append((now, source))
             del self._addressed_log[:-50]
             topics = topics_of(item["value"]["text"])
@@ -308,10 +340,10 @@ class AgentRuntime:
             self._sources_now.add(conv.partner)
             self._end_conversation("PARTNER_LEFT" if conv.partner in p.lost_tracks else "SILENCE")
             triggers.append("PARTNER_LEFT")
-        if conv.partner is None and any(self.ws.visible(t) for c in self.memory.open_commitments()
+        if conv.partner is None and any(self.ws.visible(t) for c in self._due_commitments()
                                         for t in c["audience_present"]):
             triggers.append("COMMITMENT_DUE")
-            self._sources_now |= {t for c in self.memory.open_commitments() for t in c["audience_present"]
+            self._sources_now |= {t for c in self._due_commitments() for t in c["audience_present"]
                                   if self.ws.visible(t)}
         if self._replan_due:
             self._replan_due = False
@@ -335,14 +367,16 @@ class AgentRuntime:
                     self.preempt_requested = True      # a real event: the pulse review gives way (D-61)
                 self._queued += [t for t in triggers if t not in self._queued and t != "PULSE_REVIEW"]
                 self._queued_sources |= self._sources_now
+                self._queued_speakers += [sp for sp in self._speakers_now if sp not in self._queued_speakers]
                 self.stats["skipped_pending"] += 1
             return None
         triggers = sorted(set(self._queued + triggers), key=_TRIGGER_ORDER.index)
         sources = self._queued_sources | self._sources_now
-        self._queued, self._queued_sources = [], set()
+        speakers = self._queued_speakers + [sp for sp in self._speakers_now if sp not in self._queued_speakers]
+        self._queued, self._queued_sources, self._queued_speakers = [], set(), []
         if not triggers:
             return None
-        job = self._job(triggers, packet)
+        job = self._job(triggers, packet, speakers)
         job.sources = sorted(sources)
         return job
 
@@ -370,7 +404,7 @@ class AgentRuntime:
         """A promise can be kept now: free, the person in view, and not busy talking to someone else."""
         if self.conversation.partner is not None:
             return False
-        for c in self.memory.open_commitments():
+        for c in self._due_commitments():
             for track in c["audience_present"]:
                 if self.ws.visible(track) and not self._busy_talking(track):
                     return True
@@ -406,7 +440,7 @@ class AgentRuntime:
         progress = None
         if act is not None and act.destination is not None and self.ws.pose is not None:
             progress = round(math.hypot(act.destination["x"] - self.ws.pose["x"], act.destination["z"] - self.ws.pose["z"]), 1)
-        due = frozenset(c["memory_id"] for c in self.memory.open_commitments()) if self._promise_due() else frozenset()
+        due = frozenset(c["memory_id"] for c in self._due_commitments()) if self._promise_due() else frozenset()
         return Digest(frozenset(t for t in self.ws.tracks if self.ws.visible(t)), self._speech_seen, due,
                       target_visible, progress)
 
@@ -423,7 +457,7 @@ class AgentRuntime:
         if due and now - self._last_due_ms >= cfg["pulse"]["cooldowns_s"]["commitment_due"] * 1000:
             self._last_due_ms = now
             triggers.append("COMMITMENT_DUE")
-            self._sources_now |= {t for c in self.memory.open_commitments() for t in c["audience_present"]
+            self._sources_now |= {t for c in self._due_commitments() for t in c["audience_present"]
                                   if self.ws.visible(t)}
         if self.survey is not None:
             self.survey.observe(now, self.ws.pose)
@@ -789,6 +823,7 @@ class AgentRuntime:
         elif kind == "ESCORT_GO" and accepted:
             self.travel_to = event.get("destination") or e["destination"]
             e["walking"] = True
+            self._settle_leads(e["partner"], "FULFILLED", "walks with them")      # D-124
 
     def _start_escort(self, move: dict[str, Any]) -> None:
         dest = (move.get("args") or {}).get("destination")
@@ -1006,6 +1041,8 @@ class AgentRuntime:
         # D-119 (owner's run …233056): why it ended, so the report can tell walking away from someone
         # from losing sight of them (PARTNER_LEFT). Pulse log only, never the journal.
         self._log("CONVERSATION_END", partner=conv.partner, why=why)
+        if why in ("FAREWELL", "LEFT_WITH_GOODBYE"):
+            self._settle_leads(conv.partner, "RELEASED", "the conversation ended with a goodbye")   # D-124
         open_to = [c for c in self.memory.open_commitments() if conv.partner in c["audience_present"]]
         topics = ", ".join(sorted(conv.topics)[:6]) or "nothing specific"
         open_text = "promised to help later" if open_to else "nothing open"
@@ -1070,7 +1107,24 @@ class AgentRuntime:
             return None
         return "Sent, not yet confirmed by the world: " + "; ".join(parts[:4]) + ". Do not repeat them."
 
-    def _job(self, triggers: list[str], packet: dict[str, Any]) -> DecisionJob:
+    def trigger_words(self, triggers: list[str], speakers: list[str | None]) -> list[str]:
+        """The DECISION line's reasons, in words (FN-11, D-123): speech names who spoke (a track id,
+        renamed to the observer's handle like every other line) and, when that is not the current
+        partner, says so plainly: "P2 spoke to you; you are talking with P1". Other triggers as before."""
+        out = []
+        for t in triggers:
+            if t == "ADDRESSED_SPEECH" and speakers:
+                names = [sp if sp is not None else "someone you cannot see" for sp in speakers]
+                words = " and ".join(names) + " spoke to you"
+                partner = self.conversation.partner
+                if partner is not None and any(sp != partner for sp in speakers):
+                    words += f"; you are talking with {partner}"
+                out.append(words)
+            else:
+                out.append(t.lower().replace("_", " "))
+        return out
+
+    def _job(self, triggers: list[str], packet: dict[str, Any], speakers: list[str | None] | None = None) -> DecisionJob:
         self._decisions += 1
         decision_id = f"dec_{self.agent_id}_{self._decisions:06d}"[:64]
         policy = self._policy_name()
@@ -1092,7 +1146,7 @@ class AgentRuntime:
                                                          activity=self.pulse is not None, answer=self.answer_condition(),
                                                          handles=self._uses_handles(tier)),
                 identity=self.identity, memory=self.memory, ws=self.ws, setting=self.setting, goal=goal,
-                triggers=[t.lower().replace("_", " ") for t in triggers], participants=participants, topics=topics,
+                triggers=self.trigger_words(triggers, speakers or []), participants=participants, topics=topics,
                 audience=disclosure.audience_from_packet(packet), rename=handles.rename if handles else None)
         rule = self._rule_policy(policy)
         proposals = rule.decide(self, triggers)
@@ -1226,6 +1280,7 @@ class AgentRuntime:
             kept.append(p)
         # FN-1 (D-66): a departure after an audible closing line waits until the host accepts that line.
         closing_at = None
+        lead_at = None
         if self.pulse is not None and self._conversation_open():
             closing_at = next((i for i, p in enumerate(kept) if self._audible_closing(p.as_dict())), None)
             # FN-8 (D-115): an invitation before the move opens an escort (closing lines come first).
@@ -1246,6 +1301,14 @@ class AgentRuntime:
                     # Invited again while waiting: they are asked to come along once more.
                     self.escort.update(state="FOLLOWING", lag_since=None)
                     self._log("ESCORT_RESUME", partner=self.escort["partner"], why="invited again")
+            partner = self.conversation.partner
+            if invite is not None and move_at is None and not (self.escort is not None and self.escort["partner"] == partner) \
+                    and not self._leads_to(partner) and kept[invite].commitment is None \
+                    and not any(st.get("commit", {}).get("lead") for st in self._staged.values()):
+                # G4c-2 (D-124): invited them and did not walk: a promise to lead them, made when the world
+                # accepts the invitation (D-64), shown under COMMITMENTS until it walks with them or says it won't.
+                kept[invite].commitment = LEAD_PROMISE
+                lead_at = invite
         closing_id = None
         held: list[dict[str, Any]] = []
         for i, p in enumerate(kept):
@@ -1261,6 +1324,8 @@ class AgentRuntime:
                 commitment_id = self.memory.reserve_id()
                 staged["commit"] = {"text": p.commitment, "target": target, "memory_id": commitment_id,
                                     "at_ms": self.ws.now_ms}
+                if lead_at is not None and i == lead_at:
+                    staged["commit"].update(lead=True, target=self.conversation.partner)
             if p.fulfills:
                 staged["fulfill"] = list(p.fulfills)
             if p.action == "SPEAK":
@@ -1351,6 +1416,7 @@ class AgentRuntime:
                 self.travel_to = sent.get("destination")
                 if self.escort is not None and self._escort_move({"action": "MOVE_TO", "args": {"destination": sent.get("destination")}}):
                     self.escort["walking"] = True          # FN-8: the escort's walk is under way
+                    self._settle_leads(self.escort["partner"], "FULFILLED", "walks with them")   # D-124
             elif sent["action"] in ("TURN_TO", "STOP"):
                 self.travel_to = None
             if staged:
@@ -1375,15 +1441,23 @@ class AgentRuntime:
         """Apply an accepted request's memory changes, once (D-64)."""
         if "commit" in staged:
             c = staged["commit"]
-            self.memory.commit(c["text"], c["target"], now_ms=c["at_ms"], memory_id=c["memory_id"])
+            self.memory.commit(c["text"], c["target"], now_ms=c["at_ms"], memory_id=c["memory_id"],
+                               tags={LEAD_TAG} if c.get("lead") else None)
+            if c.get("lead"):
+                self._log("LEAD_PROMISE", partner=c["target"], memory_id=c["memory_id"])
         for memory_id in staged.get("fulfill", []):
             try:
-                if self.memory.get(memory_id)["content"].get("commitment_state") == "OPEN":
+                item = self.memory.get(memory_id)
+                if self._is_lead(item):
+                    continue          # D-124: answering them is not leading them; walking with them is
+                if item["content"].get("commitment_state") == "OPEN":
                     self.memory.set_commitment_state(memory_id, "FULFILLED")
             except KeyError:
                 pass
         if "speech" in staged:
             sp = staged["speech"]
+            if sp["target"] is not None and (_WONT_LEAD.search(sp["text"]) or is_farewell(sp["text"])):
+                self._settle_leads(sp["target"], "RELEASED", "told them it won't")     # D-124
             self.ws.my_turn(sp["text"], sp["target"])
             self._speaking_until_ms = max(self._speaking_until_ms, self.ws.now_ms + min(8000, 60 * len(sp["text"])))
             if sp["start"] and self.conversation.partner is None:

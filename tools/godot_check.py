@@ -863,6 +863,44 @@ def g4c_checks(results: dict) -> tuple[list[str], str]:
                       f"no FN-1 hold, report departures {rep.get('departures_mid_conversation')}; {p_note}")
 
 
+def g4c2_specs() -> tuple[dict[str, dict], dict[str, dict]]:
+    """G4c-2 runs: "Please follow me" with no walk (D-124); more are added by each part."""
+    first = {"SB04_noguide": {"scenario": "SB04_POLITE_BID", "model": "fake-noguide", "recipe": "show_me_stay"}}
+    return first, {}
+
+
+def g4c2_checks(results: dict) -> tuple[list[str], str]:
+    """G4c-2 (D-123 to D-129)."""
+    from range_service.agents.pulse import is_invitation
+    from range_service.agents.runtime import LEAD_PROMISE
+    from range_service.eval.runner import read_journal
+
+    problems: list[str] = []
+    notes: list[str] = []
+    # D-124: the invitation was accepted with no walk; every later prompt while X is there lists the promise.
+    r = results["SB04_noguide"]
+    journal = read_journal(r.run_dir / "journal.jsonl")
+    invite = next((e["sim_time_ms"] for e in journal if e["kind"] == "SPEECH_EMITTED"
+                   and e["payload"]["avatar_id"] == "robot_r" and is_invitation(e["payload"]["text"])), None)
+    walked = [e for e in journal if e["kind"] == "ACTION_RESOLVED" and e["payload"]["result"]["agent_id"] == "robot_r"
+              and e["payload"]["request"]["action"] == "MOVE_TO" and invite is not None and e["sim_time_ms"] >= invite]
+    rows = [json.loads(x) for x in (r.run_dir / "sidecar" / "prompts.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    records = {json.loads(x)["decision_id"]: json.loads(x) for x in
+               (r.run_dir / "sidecar" / "decision_records.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()}
+    later = [p for p in rows if p["decision_id"].startswith("dec_robot_r_") and invite is not None
+             and records[p["decision_id"]]["based_on_tick_id"] * 1000 // 60 > invite]
+    listed = [p for p in later if LEAD_PROMISE in p["prompt"].split("## COMMITMENTS", 1)[1].split("## ", 1)[0]]
+    if invite is None:
+        problems.append("SB04_noguide: Robot R never said an invitation")
+    if walked:
+        problems.append(f"SB04_noguide: Robot R walked after its invitation ({len(walked)} moves): the scripted answer has no walk")
+    if not later or len(listed) != len(later):
+        problems.append(f"SB04_noguide: the promise to lead is in {len(listed)} of {len(later)} later Robot R prompts")
+    notes.append(f"follow me with no walk (D-124): invitation at {invite} ms, the promise to lead listed in "
+                 f"{len(listed)}/{len(later)} later prompts")
+    return problems, "; ".join(notes)
+
+
 def panel_checks(results: dict) -> tuple[list[str], str]:
     """G4c-1 (D-117, D-118): live lines equal the rebuilt ones; Godot's panels render the same text
     as tools/transcript.py; no panel line is in any prompt (display only)."""
@@ -1079,10 +1117,12 @@ def scenario_checks(godot: str) -> int:
         director_first, director_second = director_specs(marking[0])
         g4c_first, g4c_second = g4c_specs()
         first.update(g4c_first)
+        g4c2_first, g4c2_second = g4c2_specs()
+        first.update(g4c2_first)
         first.update(npc_first)
         first.update(pulse_first)
         first.update(director_first)
-        second = dict(npc_second, **pulse_second, **director_second, **g4c_second)
+        second = dict(npc_second, **pulse_second, **director_second, **g4c_second, **g4c2_second)
         for spec in second.values():
             spec["model"] = spec["model"].replace("{root}", root.as_posix())
         jobs = scenario_jobs()
@@ -1138,6 +1178,8 @@ def scenario_checks(godot: str) -> int:
         problems += director_problems
         g4c_problems, g4c_note = g4c_checks(everything)
         problems += g4c_problems
+        g4c2_problems, g4c2_note = g4c2_checks(everything)
+        problems += g4c2_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1150,6 +1192,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  pulse (D-61): {pulse_note}; FN-1 held, FN-2 glances within 0.5 s, no zombie time, no pacing")
         print(f"  PASS  Director (G4b): {director_note}")
         print(f"  PASS  G4c-1: {g4c_note}")
+        print(f"  PASS  G4c-2: {g4c2_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)
