@@ -14,6 +14,7 @@ extends Node
 ## Event types mirror range_service/scenarios.py.
 
 signal finished_run
+signal avatar_joined(avatar: Avatar)   # G4c-2 (D-125): a participant who joins after the start
 
 enum Phase { WAIT_NAV, STARTING, RUNNING, DONE }
 
@@ -38,6 +39,14 @@ var recipe_id := ""
 ## Robot R's view), and the avatar a participant drives (HUMAN_INPUT: the tape never acts for it).
 var spawn_overrides := {}
 var participant_avatar := ""
+## G4c-2 (D-125): a P2 participant joins after the start: not in the world until this many seconds
+## after the run starts (0: at the start, as before). Then it is spawned at its (P2) entrance.
+var join_at_s := 0.0
+var _pending_join := {}          # {"avatar_id", "body_id", "spawn_id", "appearance", "presence", "controller"} until it joins
+## G4c-2 (D-128): a replay tape (data/tapes/<tape_id>.json) plays `tape_avatar` (controller REPLAY_TAPE):
+## its steps at their recorded sim ms, as host requests through the action gate. It does not react.
+var tape_id := ""
+var tape_avatar := ""
 
 
 func _init() -> void:
@@ -56,9 +65,20 @@ static func body_ids(scen: Dictionary, overrides := {}) -> Array:
 	return ids
 
 
+var tape := {}
+
+
 func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 	world = target_world
 	scenario = scen
+	if tape_id != "":
+		tape = WorldData.load_config("tapes", tape_id)
+		if tape.is_empty() or not scen["cast"].has(tape_avatar):
+			push_error("ScenarioPlayer: no tape '%s', or '%s' is not in the cast" % [tape_id, tape_avatar])
+			return false
+		if String(overrides.get(tape_avatar, scen["cast"][tape_avatar]["body"])) != String(tape["body_id"]):
+			push_error("ScenarioPlayer: tape '%s' was recorded in a %s body" % [tape_id, tape["body_id"]])
+			return false
 	_per = roundi(float(SimClock.TICK_HZ) / int(scen["tick_hz"]))
 	var cast_ids: Array = scen["cast"].keys()
 	cast_ids.sort()
@@ -74,6 +94,15 @@ func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 			appearance = {"badge": str(robots + 1), "trim": ROBOT_TRIMS[robots % ROBOT_TRIMS.size()], "bands": robots % 3 + 1}
 			robots += 1
 		var spawn_id := String(spawn_overrides.get(avatar_id, scen["cast"][avatar_id]["spawn"]))
+		var later := join_at_s if String(avatar_id) == participant_avatar else 0.0
+		if String(avatar_id) == tape_avatar and not tape.is_empty():
+			later = float(tape["start"]["at_ms"]) / 1000.0
+		if later > 0.0:
+			# D-125: nowhere until it joins (no body, no track, no packets).
+			_pending_join = {"avatar_id": String(avatar_id), "body_id": body_id, "spawn_id": spawn_id,
+				"appearance": appearance, "presence": float(scen["cast"][avatar_id].get("presence_amplitude", -1.0)),
+				"controller": "REPLAY_TAPE" if String(avatar_id) == tape_avatar else "HUMAN_INPUT", "at_s": later}
+			continue
 		var spawned := world.spawn_at(String(avatar_id), body_id, spawn_id, appearance)
 		if spawned == null:
 			return false
@@ -81,6 +110,8 @@ func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 		spawned.controller = String(scen["cast"][avatar_id].get("controller", "SCRIPTED"))   # D-91
 		if String(avatar_id) == participant_avatar:
 			spawned.controller = "HUMAN_INPUT"
+		if String(avatar_id) == tape_avatar:
+			spawned.controller = "REPLAY_TAPE"
 		spawned.presence_baseline = float(scen["cast"][avatar_id].get("presence_amplitude", spawned.presence_baseline))
 	for operator_id in scen.get("pa_operators", []):
 		world.comms.pa_operators[String(operator_id)] = true
@@ -88,6 +119,8 @@ func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 		var e: Dictionary = scen["events"][i]
 		if participant_avatar != "" and String(e.get("actor", "")) == participant_avatar:
 			continue                     # a person drives that body: the tape does not speak or move for them
+		if tape_avatar != "" and String(e.get("actor", "")) == tape_avatar:
+			continue                     # D-128: a replay tape plays that body
 		_events.append({"index": i, "at": int(e["at_tick"]) * _per, "event": e})
 	if recipe_id != "":
 		var recipe := WorldData.load_config("recipes", recipe_id)
@@ -97,6 +130,13 @@ func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 		for i in recipe["interventions"].size():
 			var it: Dictionary = recipe["interventions"][i]
 			_events.append({"index": n + i, "at": int(it["at_tick"]) * _per, "intervention": it})
+	if not tape.is_empty():
+		# Journal indices after the scenario's events and the recipe's interventions.
+		var base: int = scen["events"].size() + _events.filter(func(x: Dictionary) -> bool: return x.has("intervention")).size()
+		for i in tape["steps"].size():
+			var step: Dictionary = tape["steps"][i]
+			_events.append({"index": base + i, "at": roundi(float(step["at_ms"]) * SimClock.TICK_HZ / 1000.0),
+				"tape_step": step, "step": i})
 	_events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["at"] < b["at"] or (a["at"] == b["at"] and a["index"] < b["index"]))
 	return true
@@ -136,11 +176,20 @@ func _start() -> void:
 	phase = Phase.RUNNING
 
 
+## Is `avatar_id` a participant still waiting to join (D-125)?
+func join_pending(avatar_id: String) -> bool:
+	return not _pending_join.is_empty() and String(_pending_join["avatar_id"]) == avatar_id
+
+
 func _tick() -> void:
 	var now := world.clock.tick - start_tick
+	if not _pending_join.is_empty() and now >= roundi(float(_pending_join["at_s"]) * SimClock.TICK_HZ):
+		_join()
 	while _next < _events.size() and int(_events[_next]["at"]) <= now:
 		if _events[_next].has("intervention"):
 			world.director.from_recipe(recipe_id, _events[_next]["intervention"])
+		elif _events[_next].has("tape_step"):
+			_play_tape_step(int(_events[_next]["index"]), int(_events[_next]["step"]), _events[_next]["tape_step"])
 		else:
 			_play(int(_events[_next]["index"]), _events[_next]["event"])
 		_next += 1
@@ -148,6 +197,44 @@ func _tick() -> void:
 		phase = Phase.DONE
 		finished = true
 		finished_run.emit()
+
+
+## D-125: the participant's avatar enters now, at its entrance; journaled like a tape event.
+func _join() -> void:
+	var j := _pending_join
+	_pending_join = {}
+	var a := world.spawn_at(String(j["avatar_id"]), String(j["body_id"]), String(j["spawn_id"]), j["appearance"])
+	var reason := "INVALID_SCHEMA"
+	if a != null:
+		a.controller = String(j["controller"])
+		if float(j["presence"]) >= 0.0:
+			a.presence_baseline = float(j["presence"])
+		reason = "OK"
+	var entry := {"index": scenario["events"].size(),
+		"event_type": "participant_joins" if String(j["controller"]) == "HUMAN_INPUT" else "replay_joins", "actor_id": String(j["avatar_id"]),
+		"reason_code": reason}
+	results.append(entry)
+	world.journal_write("SCENARIO_EVENT", entry["actor_id"], entry)
+	if a != null:
+		avatar_joined.emit(a)
+
+
+## D-128: one replay-tape step, a host request through the action gate (`tape_<id>_NNNN`), journaled
+## like a tape event. A step before the body joined, or the gate's refusal, is recorded, never retried.
+func _play_tape_step(index: int, step_index: int, step: Dictionary) -> void:
+	var reason := "TARGET_UNKNOWN"
+	var event_ids: Array = []
+	if world.avatars.has(tape_avatar):
+		var request_id := ("tape_%s_%04d" % [tape_id, step_index + 1]).left(64)
+		var result := world.dispatcher.host_request({"schema_version": "1.0", "action_request_id": request_id,
+			"agent_id": tape_avatar, "based_on_tick_id": world.clock.tick, "action": String(step["action"]),
+			"args": step["args"]}, tape_avatar)
+		reason = String(result["reason_code"])
+		event_ids = result["resulting_event_ids"]
+	var entry := {"index": index, "event_type": "replay_tape", "actor_id": tape_avatar, "reason_code": reason,
+		"resulting_event_ids": event_ids}
+	results.append(entry)
+	world.journal_write("SCENARIO_EVENT", tape_avatar, entry)
 
 
 static func _destination(w: RangeWorld, e: Dictionary) -> Dictionary:
@@ -195,7 +282,9 @@ func _play(index: int, e: Dictionary) -> void:
 	var action_args: Dictionary = conv.get("args", {})
 	var reason := "INVALID_SCHEMA"
 	var event_ids: Array = []
-	if action != "" and world.avatars.has(actor):
+	if action != "" and world.avatars.has(actor) and (world.avatars[actor] as Avatar).controller == "HUMAN_INPUT":
+		reason = "DRIVEN_BY_A_PERSON"     # G4c-2 (D-127): a possessed body; the tape does not act for it
+	elif action != "" and world.avatars.has(actor):
 		var result := world.dispatcher.host_request({"schema_version": "1.0", "action_request_id": "tape_%04d" % (index + 1),
 			"agent_id": actor, "based_on_tick_id": world.clock.tick, "action": action, "args": action_args}, actor)
 		reason = String(result["reason_code"])

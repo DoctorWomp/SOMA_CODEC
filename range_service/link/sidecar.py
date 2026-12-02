@@ -219,7 +219,9 @@ class Sidecar:
                 return
             if self.viewer is not None:
                 self.viewer.builder.packet(payload)
-            if isinstance(agent, AgentRuntime):
+            if isinstance(agent, AgentRuntime) and agent.possessed:
+                pass                      # D-127: a person drives this body; its agent takes no decision
+            elif isinstance(agent, AgentRuntime):
                 await self._runtime_observation(ws, agent, payload)
             else:
                 await self._scripted_observation(ws, agent, payload)
@@ -285,6 +287,18 @@ class Sidecar:
 
     def _intervention(self, record: dict[str, Any]) -> None:
         self.interventions.append(record)
+        runtime = self.runtimes.get(record.get("target_id") or "")
+        if runtime is not None and record["operation"] == "POSSESS":
+            # G4c-2 (D-127): a person drives the body now. Its agent makes no model call meanwhile; an answer
+            # in flight is cancelled (or dropped before sending, POSSESSED).
+            runtime.possess(int(record["sim_time_ms"]))
+            task = self._live_tasks.get(runtime.agent_id)
+            if task is not None and not task.done():
+                task.cancel()
+            self._step_jobs = [(rt, job) for rt, job in self._step_jobs if rt is not runtime]
+            self._step_presence.pop(runtime.agent_id, None)
+        elif runtime is not None and record["operation"] == "RELEASE":
+            runtime.release_possession(record.get("before"), int(record["sim_time_ms"]))
         if self.viewer is not None:
             self.viewer.builder.intervention(record)
             self._viewer_flush()

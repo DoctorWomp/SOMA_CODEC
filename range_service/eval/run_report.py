@@ -278,19 +278,47 @@ def fn1_departures(aid: str, accepted: list[dict[str, Any]], speech: list[dict[s
     return departures, with_goodbye, escorts, after_lost
 
 
+def possessed_spans(journal: list[dict[str, Any]]) -> dict[str, list[tuple[int, int]]]:
+    """G4c-2 (D-127): when a person drove each body (the Director's POSSESS to its RELEASE, or the run's
+    end), from the journal's applied interventions: {avatar: [(from_ms, to_ms)]}."""
+    out: dict[str, list[tuple[int, int]]] = {}
+    end = max((e["sim_time_ms"] for e in journal), default=0)
+    for e in journal:
+        if e["kind"] != "INTERVENTION" or e["payload"].get("status") != "APPLIED":
+            continue
+        req = e["payload"].get("request") or {}
+        if req.get("operation") == "POSSESS":
+            out.setdefault(req["target_id"], []).append((e["sim_time_ms"], end))
+        elif req.get("operation") == "RELEASE" and out.get(req["target_id"]):
+            start, _ = out[req["target_id"]][-1]
+            out[req["target_id"]][-1] = (start, e["sim_time_ms"])
+    return out
+
+
+def _in(spans: list[tuple[int, int]], t: int) -> bool:
+    return any(a <= t <= b for a, b in spans)
+
+
 def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) -> dict[str, Any]:
-    """The comparison measures for each agent the sidecar ran (see the module docstring)."""
+    """The comparison measures for each agent the sidecar ran (see the module docstring). G4c-2 (D-127):
+    what a body did while a person drove it (a possession) is the person's, not the agent's: its
+    requests and lines then, and lines said to it then, are left out of that agent's measures."""
     records = _jsonl(run_dir / "sidecar" / "decision_records.jsonl")
     delivery = _jsonl(run_dir / "sidecar" / "delivery.jsonl")
     pulse = _jsonl(run_dir / "pulse.jsonl")                 # D-119: when the agent's own runtime lost a partner
+    spans = possessed_spans(journal)
     resolved = [e for e in journal if e["kind"] == "ACTION_RESOLVED"
-                and not e["payload"]["result"]["action_request_id"].startswith("tape_")]
-    speech = [e for e in journal if e["kind"] == "SPEECH_EMITTED"]
+                and not e["payload"]["result"]["action_request_id"].startswith(("tape_", "hum_"))
+                and not _in(spans.get(e["payload"]["result"]["agent_id"], []), e["sim_time_ms"])]
+    all_speech = [e for e in journal if e["kind"] == "SPEECH_EMITTED"]
     poses = avatar_poses(journal)
     tracks_path = run_dir / "viewer" / "truth_tracks.json"   # evaluator only: which avatar a track was
     tracks = json.loads(tracks_path.read_text(encoding="utf-8")) if tracks_path.is_file() else {}
     out: dict[str, Any] = {}
     for aid in agents:
+        mine_spans = spans.get(aid, [])
+        speech = [e for e in all_speech if not (mine_spans and _in(mine_spans, e["sim_time_ms"])
+                                                and aid in (e["payload"]["avatar_id"], e["payload"].get("addressee_id")))]
         mine = [e for e in resolved if e["payload"]["result"]["agent_id"] == aid]
         accepted = [e for e in mine if e["payload"]["result"]["accepted"]]
         recs = [r for r in records if r["agent_id"] == aid]
@@ -342,6 +370,10 @@ def run_report(run_dir: Path, journal: list[dict[str, Any]], agents: list[str]) 
                     "without_goodbye": departures - with_goodbye, "escort_moves": escort_moves,
                     "after_lost_track": after_lost},
         }
+        if mine_spans:
+            out[aid]["possessed_spans"] = {"spans_ms": [list(x) for x in mine_spans],
+                                           "note": "a person drove this body then: its actions and lines then, and lines "
+                                                   "said to it then, are the person's and left out of these measures (D-127)"}
     return out
 
 

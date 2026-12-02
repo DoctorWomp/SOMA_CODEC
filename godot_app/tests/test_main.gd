@@ -91,6 +91,7 @@ const TESTS := [
 	"test_speech_log_and_cues_panels_d117_d118",
 	"test_view_bar_text_sizes_and_chat_default",
 	"test_participant_fps_walking_d122",
+	"test_possession_d127",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -4066,4 +4067,92 @@ func test_participant_fps_walking_d122() -> String:
 	var bad := w.actions.submit(_req("robot_r", w.clock.tick, "MOVE_TO", {"face_yaw_rad": 0.0}, 2), ["robot_r"])
 	if String(bad["reason_code"]) != "INVALID_SCHEMA":
 		return "a facing without a destination was not refused: %s" % bad
+	return ""
+
+
+# ---------- G4c-2 (D-127): P4 possession ----------
+
+## The Director takes over a visitor's body (POSSESS) and hands it back (RELEASE): only the Director seat,
+## only a visitor body the agent session drives, one at a time; journaled and tainting; meanwhile the body
+## is HUMAN_INPUT, the Director drives it through the dispatcher (its own avatar), the agent session and
+## the tape cannot; the release record holds what the world accepted from the body.
+func test_possession_d127() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 15.0, 8.5, PI],
+		["visitor_y", "human_walker", 20.0, 15.0, 0.0]])
+	w.avatars["robot_r"].controller = "LLM_AGENT"
+	var path := artifacts_dir.path_join("possession.jsonl")
+	if not w.start_run(9, path, 10):
+		return "could not start a journaled run"
+	for seat in ["SPECTATOR", "PARTICIPANT", "EVALUATOR"]:
+		w.dispatcher.set_seat(seat, "visitor_y" if seat == "PARTICIPANT" else "")
+		var r := w.director.from_seat("POSSESS", "POSSESS", "visitor_x", {})
+		if r["status"] != "REFUSED" or r["journaled"]:
+			return "the %s seat could possess: %s" % [seat, r]
+	w.dispatcher.set_seat("DIRECTOR")
+	var robot := w.director.from_seat("POSSESS", "POSSESS", "robot_r", {})
+	if robot["status"] != "REFUSED" or robot["reason"] != "NOT_POSSESSABLE":
+		return "a robot body could be possessed: %s" % robot
+	var early := w.director.from_seat("POSSESS", "RELEASE", "visitor_x", {})
+	if early["reason"] != "NOT_POSSESSED":
+		return "a release with nothing possessed: %s" % early
+	var pc := ParticipantController.new()
+	add_child(pc)
+	w.director.possession_changed.connect(func(id: String) -> void:
+		if id != "":
+			pc.setup(w, w.dispatcher, id)
+			w.director.driver = pc)
+	# Before: the Director cannot act in the world at all.
+	var before := w.dispatcher.seat_action({"schema_version": "1.0", "action_request_id": "hum_visitor_x_00000",
+		"agent_id": "visitor_x", "based_on_tick_id": w.clock.tick, "action": "WAIT", "args": {"duration_ms": 100}})
+	if before.get("code", "") != "NOT_OWN_AVATAR":
+		return "the Director acted through a body it did not possess: %s" % before
+	var got := w.director.from_seat("POSSESS", "POSSESS", "visitor_x", {})
+	if got["status"] != "APPLIED" or (w.avatars["visitor_x"] as Avatar).controller != "HUMAN_INPUT" or w.director.possessed != "visitor_x":
+		return "possession failed: %s" % got
+	if not bool(got["intervention"]["trial_tainted"]) or String(got["intervention"]["before"]) != "SCRIPTED":
+		return "a possession must taint the run and keep the controller it replaced: %s" % got["intervention"]
+	var second := w.director.from_seat("POSSESS", "POSSESS", "visitor_y", {})
+	if second["reason"] != "ALREADY_POSSESSING":
+		return "two bodies at once: %s" % second
+	# Meanwhile the agent session cannot drive it; the Director can, through the dispatcher only.
+	var agent := w.dispatcher.agent_request({"schema_version": "1.0", "action_request_id": "act_visitor_x_00009",
+		"agent_id": "visitor_x", "based_on_tick_id": w.clock.tick, "action": "WAIT", "args": {"duration_ms": 100}}, ["visitor_x", "robot_r"])
+	if String(agent["reason_code"]) != "CAPABILITY_DENIED":
+		return "the agent session drove a possessed body: %s" % agent
+	await _ticks(6)
+	var to_r: Vector3 = w.avatars["robot_r"].global_position - w.avatars["visitor_x"].global_position
+	pc.look(atan2(-to_r.x, -to_r.z))
+	await _ticks(6)
+	var said := pc.say("Where is the cafe, by the way?", true)
+	if not bool(said.get("accepted", false)):
+		return "the possessed body could not speak: %s" % said
+	var other := w.dispatcher.seat_action({"schema_version": "1.0", "action_request_id": "hum_visitor_y_00001",
+		"agent_id": "visitor_y", "based_on_tick_id": w.clock.tick, "action": "WAIT", "args": {"duration_ms": 100}})
+	if other.get("code", "") != "NOT_OWN_AVATAR":
+		return "the Director drove a body it does not possess: %s" % other
+	await _ticks(20)
+	var back := w.director.from_seat("POSSESS", "RELEASE", "visitor_x", {})
+	if back["status"] != "APPLIED" or (w.avatars["visitor_x"] as Avatar).controller != "SCRIPTED" or w.director.possessed != "":
+		return "release failed: %s" % back
+	var span = JSON.parse_string(String(back["intervention"]["before"]))
+	if not span is Dictionary or span["accepted"].size() != 1 or String(span["accepted"][0]["args"]["text"]) != "Where is the cafe, by the way?":
+		return "the release record should hold the line the world accepted: %s" % back["intervention"]["before"]
+	var after := w.dispatcher.seat_action({"schema_version": "1.0", "action_request_id": "hum_visitor_x_00099",
+		"agent_id": "visitor_x", "based_on_tick_id": w.clock.tick, "action": "WAIT", "args": {"duration_ms": 100}})
+	if after.get("code", "") != "NOT_OWN_AVATAR":
+		return "the Director still drove the body after the release: %s" % after
+	w.end_run()
+	pc.queue_free()
+	var ops := []
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		var e = JSON.parse_string(line)
+		if e is Dictionary and e["kind"] == "INTERVENTION":
+			ops.append("%s:%s" % [e["payload"]["request"]["operation"], e["payload"]["status"]])
+	if ops != ["POSSESS:REFUSED", "RELEASE:REFUSED", "POSSESS:APPLIED", "POSSESS:REFUSED", "RELEASE:APPLIED"]:
+		return "the journal should hold every Director attempt past the seat check: %s" % [ops]
+	var console := DirectorPanel.create(w, null)
+	if console == null or not console.run("speak hello").begins_with("possess a body first"):
+		return "the console's speak should need a possessed body"
+	console.free()
 	return ""

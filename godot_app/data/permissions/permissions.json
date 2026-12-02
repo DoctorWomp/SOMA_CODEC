@@ -33,11 +33,12 @@
     },
     "capabilities": {
       "ACT_IN_WORLD": {
-        "about": "Move, speak, gesture or express through the action gate",
+        "about": "Move, speak, gesture or express through the action gate (G4c-2, D-127: the Director's own avatar is the body it possesses)",
         "grants": {
           "AGENT": "CONTROLLED",
           "HOST": "ANY",
-          "PARTICIPANT": "OWN_AVATAR"
+          "PARTICIPANT": "OWN_AVATAR",
+          "DIRECTOR": "OWN_AVATAR"
         },
         "built": true
       },
@@ -94,12 +95,11 @@
         ]
       },
       "POSSESS": {
-        "about": "Take control of an existing NPC's body (P4)",
+        "about": "Take control of an existing NPC's body and hand it back (P4, G4c-2, D-127): journaled, taints the run",
         "grants": {
           "DIRECTOR": "ANY"
         },
-        "built": false,
-        "gate": "G4c",
+        "built": true,
         "logged_for": [
           "DIRECTOR"
         ]

@@ -6,9 +6,11 @@
 For the pulse on/off and headless/rendered comparisons: keep the scene, seed, models and render
 preset the same and change one thing. Prints a Markdown table of what each run measured: offered
 vs accepted actions, response latency, timeouts and fallbacks, model calls, glances, FN-1
-continuity, Robot R's model-call latency, NPC throughput, frame pacing and peak VRAM. Reads only
-summary.json and the decision records' timings (no prompt or memory text is printed), so the
-table is safe to paste.
+continuity, Robot R's model-call latency, NPC throughput, frame pacing and peak VRAM, and (G4c-2,
+D-129) the after-run ratings of Robot R's lines: 👍 / 👎 / unsure shares with the number of rated
+lines (``RUN/ratings.jsonl``, from ``tools/view_run.py RUN --rate`` or ``tools/rate_batch.py``).
+Reads only summary.json, the decision records' timings and the ratings (no prompt, memory or
+spoken text is printed), so the table is safe to paste.
 """
 
 from __future__ import annotations
@@ -80,7 +82,26 @@ def column(run_dir: Path, agent: str) -> dict[str, str]:
             f"{frames.get('viewer_mode')} / {frames.get('viewer_open_s')} / {frames.get('viewer_draws')}"
             if frames.get("available") and frames.get("viewer_mode") else "-",
         "event loop lag p95 ms": str((s.get("event_loop_lag_ms") or {}).get("p95")),
+        "ratings 👍 / 👎 / unsure (rated of Robot R's lines)": _ratings(run_dir),
+        "👎 reasons": _reasons(run_dir),
     }
+
+
+def _ratings(run_dir: Path) -> str:
+    from range_service.eval.ratings import shares   # noqa: PLC0415
+
+    r = shares(run_dir)
+    if not r["rated"]:
+        return "not rated"
+    pct = {k: f"{round(100 * v)}%" for k, v in r["shares"].items()}
+    return f"{pct['UP']} / {pct['DOWN']} / {pct['UNSURE']} ({r['rated']} of {r['lines']})"
+
+
+def _reasons(run_dir: Path) -> str:
+    from range_service.eval.ratings import shares   # noqa: PLC0415
+
+    reasons = shares(run_dir)["reasons"]
+    return ", ".join(f"{k.lower().replace('_', ' ')} {v}" for k, v in reasons.items()) or "-"
 
 
 def main(argv: list[str] | None = None) -> int:

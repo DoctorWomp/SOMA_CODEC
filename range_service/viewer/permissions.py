@@ -53,7 +53,7 @@ def check(table: dict[str, Any], principal: str, capability: str, target: str | 
           own_avatar: str | None = None, controlled: Iterable[str] = ()) -> Decision:
     """May ``principal`` use ``capability`` on ``target`` (an avatar id, or None)?
 
-    ``own_avatar``: the participant seat's own body; ``controlled``: the avatars the agent session
+    ``own_avatar``: the participant seat's own body, or the body the Director possesses (D-127); ``controlled``: the avatars the agent session
     drives (linked, with a controller in AGENT_CONTROLLERS)."""
     cap = table["capabilities"].get(capability)
     if cap is None or principal not in PRINCIPALS:
@@ -110,8 +110,10 @@ def table_problems(table: dict[str, Any]) -> list[str]:
         for principal, scope in sorted(cap["grants"].items()):
             if scope == "CONTROLLED" and principal != "AGENT":
                 problems.append(f"capabilities.{name}: only AGENT has the CONTROLLED scope, not {principal}")
-            if scope == "OWN_AVATAR" and principal != "PARTICIPANT":
-                problems.append(f"capabilities.{name}: only PARTICIPANT has the OWN_AVATAR scope, not {principal}")
+            if scope == "OWN_AVATAR" and principal != "PARTICIPANT" and not (principal == "DIRECTOR" and name == "ACT_IN_WORLD"):
+                # G4c-2 (D-127): the Director acts only through a body it possesses (its own avatar meanwhile).
+                problems.append(f"capabilities.{name}: only PARTICIPANT has the OWN_AVATAR scope (and DIRECTOR to act "
+                                f"through a body it possesses), not {principal}")
             if principal in INTERNAL and name != "ACT_IN_WORLD":
                 problems.append(f"capabilities.{name}: {principal} is internal and may only act in the world "
                                 "(agents never open a view, D-90)")

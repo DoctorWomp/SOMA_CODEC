@@ -54,7 +54,8 @@
         "prompt",
         "answer",
         "intervention",
-        "intervention_detail"
+        "intervention_detail",
+        "truth_controller"
       ]
     },
     "t_ms": {
@@ -112,7 +113,8 @@
               "truth_goals",
               "prompt",
               "answer",
-              "intervention_detail"
+              "intervention_detail",
+              "truth_controller"
             ]
           }
         }
@@ -316,6 +318,44 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "lane": {
+            "const": "truth_controller"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "observer": {
+            "type": "null"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "event",
+              "avatar_id"
+            ],
+            "properties": {
+              "event": {
+                "enum": [
+                  "JOIN",
+                  "REVEAL",
+                  "POSSESS",
+                  "RELEASE",
+                  "TAPE"
+                ]
+              },
+              "avatar_id": {
+                "$ref": "common.schema.json#/$defs/id"
+              }
+            },
+            "description": "G4c-2 (D-125 to D-128): who drove a body and when, for the Evaluator only: a participant joining, saying they are the tester (P3), a possession and its release (P4), a replay tape (P5). Never in the observer feed or a prompt."
           }
         }
       }

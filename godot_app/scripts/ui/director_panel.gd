@@ -15,6 +15,10 @@ extends PanelContainer
 ##   pa <text>                                a PA announcement
 ##   say <npc> [@<avatar>] <text>             an NPC says a line (social influence)
 ##   event <type> <actor> [<target>]          a tape event: wave, small_wave, turn_to, move_to (to the point), leave
+##   possess <avatar> | release               take over a visitor's body and hand it back (P4, D-127: journaled,
+##                                            taints the run); meanwhile W A S D and the mouse drive it, and:
+##   speak <text> | speak* <text>             say a line as that body: to the person in front | to anyone nearby
+##   gesture <NAME>                           a gesture of that body (WAVE, NOD, ...)
 ##   help
 
 const BORDER := Color("#d070e0")
@@ -93,6 +97,9 @@ func _ready() -> void:
 		var e: Dictionary = r.get("editable", {})
 		say("inspected: directive «%s» · goal «%s» · sliders %s · never editable: %s" % [e.get("directive"), e.get("goal"),
 			JSON.stringify(e.get("sliders", {})), ", ".join(e.get("locked", []))]))
+	world.director.possession_changed.connect(func(avatar_id: String) -> void:
+		say(("possessing %s: W A S D and the mouse drive it; speak, speak*, gesture; release hands it back" % avatar_id)
+			if avatar_id != "" else "released: the body is back with its agent"))
 	world.director.intervened.connect(func(entry: Dictionary) -> void:
 		say("%s %s %s%s" % [entry["request"]["request_id"], entry["status"], entry["request"]["operation"],
 			(" — " + String(entry["reason"])) if entry["reason"] != null else ""]))
@@ -135,7 +142,28 @@ func run(line: String) -> String:
 	var r := {}
 	match cmd:
 		"help":
-			return "inspect, directive, goal, slider, sign, note, barrier, cone, crate, sound, move, remove, pa, say, event"
+			return ("inspect, directive, goal, slider, sign, note, barrier, cone, crate, sound, move, remove, pa, say, event, "
+				+ "possess, release, speak, speak*, gesture")
+		"possess":
+			if rest == "":
+				return "usage: possess <avatar>"
+			r = d.from_seat("POSSESS", "POSSESS", rest, {})
+		"release":
+			if d.possessed == "":
+				return "nothing is possessed"
+			r = d.from_seat("POSSESS", "RELEASE", d.possessed, {})
+		"speak", "speak*":
+			if d.driver == null:
+				return "possess a body first (possess <avatar>)"
+			if rest == "":
+				return "usage: %s <text>" % cmd
+			var said := d.driver.say(rest, cmd == "speak")
+			return "%s: %s" % [d.possessed, String(said.get("reason_code", said.get("code", "?")))]
+		"gesture":
+			if d.driver == null:
+				return "possess a body first (possess <avatar>)"
+			var g := d.driver.gesture(rest.to_upper())
+			return "%s: %s" % [d.possessed, String(g.get("reason_code", g.get("code", "?")))]
 		"inspect":
 			r = d.from_seat(null, "INSPECT_AGENT", rest, {})
 		"directive", "goal":

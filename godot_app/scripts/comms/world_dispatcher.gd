@@ -35,7 +35,7 @@ const CHAT_WINDOW_MS := 15000
 var world: RangeWorld
 var table: Dictionary = {}
 var seat := "SPECTATOR"
-var own_avatar := ""             # a participant seat's body (HUMAN_INPUT), else ""
+var own_avatar := ""             # a participant seat's body (HUMAN_INPUT), the body the Director possesses (D-127), else ""
 var operator_log_path := ""
 var operator_log: Array = []     # the newest entries (tests, the status panel)
 var _chat_ms: Array = []         # when the participant's accepted lines were sent (rate limit)
@@ -59,6 +59,12 @@ func set_seat(new_seat: String, avatar_id := "") -> bool:
 	own_avatar = avatar_id if new_seat == "PARTICIPANT" else ""
 	_log({"event": "SEAT", "seat": seat, "own_avatar": own_avatar})
 	return true
+
+
+## G4c-2 (D-127): the Director seat's own avatar while it possesses a body ("" after the release).
+func set_possessed(avatar_id: String) -> void:
+	if seat == "DIRECTOR":
+		own_avatar = avatar_id
 
 
 ## The decision itself: {"code", "logged", "gate"}. Codes: OK, PERMISSION_DENIED, NOT_OWN_AVATAR,
@@ -108,7 +114,7 @@ func host_request(request: Dictionary, actor_id: String) -> Dictionary:
 	return world.actions.submit_host(request, actor_id)
 
 
-## An action from this client's seat (G4c: a participant's own body). Anything else is refused here,
+## An action from this client's seat (G4c: a participant's own body; G4c-2: the body the Director possesses). Anything else is refused here,
 ## logged, and never reaches the gate or the journal. Returns {"code", ...} or the gate's result.
 func seat_action(request: Dictionary) -> Dictionary:
 	var agent_id := String(request.get("agent_id", ""))
@@ -128,6 +134,8 @@ func seat_action(request: Dictionary) -> Dictionary:
 	var result := world.actions.submit(request, [agent_id])
 	if String(request.get("action", "")) == "SPEAK" and bool(result.get("accepted", false)):
 		_chat_ms.append(SimClock.ms_at(world.clock.tick))
+	if seat == "DIRECTOR" and world.director != null:
+		world.director.note_possessed(request, result)    # D-127: the person's actions, for the release record
 	return result
 
 

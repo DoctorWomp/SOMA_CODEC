@@ -315,3 +315,29 @@ def test_prompt_set_v5_npc_prompts_name_people_by_handle_d116():
         for secret in secrets:
             if secret in item["prompt"]:
                 assert item["role"] == "NPC" and is_own_goal(item["prompt"], secret, owners), item["item_id"]
+
+
+def test_prompt_set_v6_names_the_speaker_and_scores_the_addressee_d123():
+    """G4c-2 (D-123, FN-11): prompts_v6 is v5 rebuilt with the trigger line naming who spoke, plus the
+    interjection prompts (P2 asks while Robot R talks with P1); v5 unchanged."""
+    from range_service.agents.handles import TRACK
+    from range_service.eval import bakeoff as bk
+    from tools.bakeoff import PROMPT_SET_V5, PROMPT_SET_V6
+
+    assert load_set(PROMPT_SET_V5)[1].startswith("ac26387ff5f2")        # v5 unchanged
+    items, sha = load_set(PROMPT_SET_V6)
+    assert sha.startswith("8fb821c1f6ef")                               # frozen: results name it
+    asked = [i for i in items if i["reference"].get("asked_by")]
+    assert len(asked) == 16 and {i["body_id"] for i in asked} == {"wheeled_humanoid", "legged_humanoid", "quadruped",
+                                                                   "quadruped_arm"}
+    for i in asked:
+        assert "P2 spoke to you; you are talking with P1" in i["prompt"] and not TRACK.search(i["prompt"])
+        assert i["handles"]["P2"] == i["reference"]["asked_by"] and i["handles"]["P1"] == i["reference"]["partner"]
+    assert not any("because: addressed speech" in i["prompt"] for i in items)
+    # The score: a line to the one who asked matches; a line to the partner instead is FN-11's error.
+    item = asked[0]
+    to = lambda who: [{"action": "SPEAK", "args": {"text": "x", "addressee_id": who}}]   # noqa: E731
+    assert bk.addressee_match(to(item["reference"]["asked_by"]), item) is True
+    assert bk.addressee_match(to(item["reference"]["partner"]), item) is False
+    assert bk.answered_partner_instead(to(item["reference"]["partner"]), item) is True
+    assert bk.addressee_match(to("x"), items[0]) is None or items[0]["reference"].get("asked_by")

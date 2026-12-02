@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.soma-range.invalid/v1/rating.schema.json",
+  "title": "After-run rating of one of Robot R's lines",
+  "description": "One line of RUN/ratings.jsonl (G4c-2, D-129; HORIZON_BUILD_STRATEGY §10 A4, HS-15), written by the replay's speech log in rating mode (tools/view_run.py RUN --rate). It sits beside the journal, never in it, never reaches an agent, and does not change the journal. The newest rating of a line by a rater counts.",
+  "x-audience": "evaluator",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "rater", "run_id", "line_id", "t_ms", "rating", "reason", "rated_at"],
+  "properties": {
+    "schema_version": {"$ref": "common.schema.json#/$defs/schema_version"},
+    "rater": {"description": "Who rated (a name the rater chose, --rater; default owner).", "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,40}$"},
+    "run_id": {"description": "The run's id from its manifest (empty when the folder had none).", "type": "string", "maxLength": 120},
+    "line_id": {"description": "The line's journal event id (SPEECH_EMITTED event_id).", "$ref": "common.schema.json#/$defs/id"},
+    "t_ms": {"description": "When the line was said (simulated ms).", "$ref": "common.schema.json#/$defs/time_ms"},
+    "rating": {"enum": ["UP", "DOWN", "UNSURE"]},
+    "reason": {
+      "description": "Only after DOWN, optional: one of six, mapping onto HORIZON_BUILD_STRATEGY §7.3's measures.",
+      "oneOf": [{"enum": ["TOO_EARLY", "TOO_LATE", "WRONG_PERSON", "WRONG_WORDS", "TOO_MUCH", "TOO_LITTLE"]}, {"type": "null"}]
+    },
+    "rated_at": {"description": "UTC time of the rating.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"}
+  },
+  "allOf": [
+    {"if": {"properties": {"rating": {"enum": ["UP", "UNSURE"]}}}, "then": {"properties": {"reason": {"type": "null"}}}}
+  ]
+}

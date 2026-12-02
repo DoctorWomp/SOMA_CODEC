@@ -142,6 +142,9 @@ class RunOptions:
     entry: str = "DECLARED"            # G4c-1 (D-121): DECLARED (P1) or INCOGNITO (P2)
     declare_by: str = "DIRECTIVE_LINE" # P1: DIRECTIVE_LINE or INTRODUCTION
     participant_script: Path | None = None   # tests: a participant's input played from a file
+    join_at_s: float | None = None     # G4c-2 (D-125): a P2 participant joins this many seconds after the start
+    director_script: Path | None = None  # tests (D-127): the Director seat's console lines and driving, from a file
+    tape: str | None = None            # G4c-2 (D-128): replay configs/tapes/<tape>.yaml as the avatar --as names
     panels: str | None = None          # G4c-1 (D-117, D-118): open or collapsed at start (else the viewer preference)
 
 
@@ -192,7 +195,7 @@ def participant_record(opts: RunOptions, scenario: dict[str, Any]) -> dict[str, 
     return {"seat": "PARTICIPANT", "avatar_id": opts.participant_as, "entry": opts.entry, "declared_by": by,
             "directive_line": DECLARED_LINE if by == "DIRECTIVE_LINE" else None,
             "spawn": scenario["cast"][opts.participant_as]["spawn"], "live": True, "repeatable": False,
-            "exploratory": True, "scripted": opts.participant_script is not None}
+            "exploratory": True, "scripted": opts.participant_script is not None, "join_at_s": opts.join_at_s}
 
 
 def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
@@ -224,8 +227,32 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
             raise RunError("a participant needs a window (--watch), or a --participant-script (tests)")
         if opts.entry not in ("DECLARED", "INCOGNITO") or opts.declare_by not in ("DIRECTIVE_LINE", "INTRODUCTION"):
             raise RunError("--entry must be declared or incognito; --declare-by directive or introduction")
+        if opts.join_at_s is not None:
+            duration_s = scenario["duration_ticks"] / scenario["tick_hz"]
+            if opts.entry != "INCOGNITO":
+                raise RunError("--join-at is for P2 (--entry incognito): a declared participant starts beside Robot R")
+            if not 0 < opts.join_at_s < duration_s:
+                raise RunError(f"--join-at must be between 0 and {duration_s:g} s (the scenario's length)")
+    elif opts.tape is not None:
+        tape = cs.items["tapes"].get(opts.tape)
+        if tape is None:
+            raise RunError(f"unknown tape {opts.tape!r}; see configs/tapes/ (tools/tape.py capture)")
+        if opts.participant_as not in scenario["cast"] or scenario["cast"][opts.participant_as]["persona"] == "robot_r":
+            raise RunError(f"--tape needs --as AVATAR, a visitor of {opts.scenario_id}: "
+                           f"{', '.join(sorted(a for a, e in scenario['cast'].items() if e['persona'] != 'robot_r'))}")
+        body = opts.body_overrides.get(opts.participant_as, scenario["cast"][opts.participant_as]["body"])
+        if body != tape["body_id"]:
+            raise RunError(f"tape {opts.tape!r} was recorded in a {tape['body_id']} body, not {body}")
+        game_map = cs.items["maps"][scenario["map"]]
+        if tape["start"]["spawn_id"] not in {sp["spawn_id"] for sp in game_map["spawn_points"]}:
+            raise RunError(f"tape {opts.tape!r} starts at {tape['start']['spawn_id']}, which {scenario['map']} does not have")
     elif opts.participant_as is not None:
-        raise RunError("--as is for the participant seat only (--seat participant)")
+        raise RunError("--as is for the participant seat only (--seat participant), or names the avatar a replay "
+                       "tape plays (--tape)")
+    elif opts.join_at_s is not None:
+        raise RunError("--join-at is for the participant seat only (--seat participant --entry incognito)")
+    if opts.director_script is not None and opts.seat != "DIRECTOR":
+        raise RunError("--director-script is for the Director seat (--seat director)")
     if opts.recipe is not None:
         recipe = cs.items["recipes"].get(opts.recipe)
         if recipe is None:
@@ -264,7 +291,7 @@ def godot_command(opts: RunOptions, scenario: dict[str, Any], run_dir: Path, por
             cmd += ["--fixed-fps", "60"]
     cmd += ["res://scenes/main.tscn", "--", f"--scenario={opts.scenario_id}", f"--run-mode={opts.mode}",
             f"--seed={seed}", f"--journal={(run_dir / 'journal.jsonl').as_posix()}", f"--link-port={port}",
-            f"--link-agents={','.join(sorted(a for a, e in scenario['cast'].items() if e.get('controller') != 'HUMAN_INPUT'))}",
+            f"--link-agents={','.join(sorted(a for a, e in scenario['cast'].items() if e.get('controller') not in ('HUMAN_INPUT', 'REPLAY_TAPE')))}",
             "--quit-when-done"]
     if opts.body_overrides:
         cmd.append("--bodies=" + ",".join(f"{a}:{b}" for a, b in sorted(opts.body_overrides.items())))
@@ -278,11 +305,19 @@ def godot_command(opts: RunOptions, scenario: dict[str, Any], run_dir: Path, por
     # the seat's operator log (D-92). The viewer reads the live feed from viewer/ (D-93).
     if opts.recipe:
         cmd.append(f"--recipe={opts.recipe}")
+    if opts.director_script is not None:
+        cmd.append(f"--director-script={Path(opts.director_script).resolve().as_posix()}")
+    if opts.tape is not None:
+        # G4c-2 (D-128): the avatar the tape plays, and where it enters (the tape's start).
+        cmd += [f"--tape={opts.tape}", f"--tape-as={opts.participant_as}",
+                f"--spawn={opts.participant_as}:{scenario['cast'][opts.participant_as]['spawn']}"]
     if opts.seat == "PARTICIPANT":
         # G4c-1: the person's avatar, where it enters, and (tests) the input it plays.
         cmd += [f"--as={opts.participant_as}", f"--spawn={opts.participant_as}:{scenario['cast'][opts.participant_as]['spawn']}"]
         if opts.participant_script is not None:
             cmd.append(f"--participant-script={Path(opts.participant_script).resolve().as_posix()}")
+        if opts.join_at_s is not None:
+            cmd.append(f"--join-at={opts.join_at_s:g}")
     cmd += [f"--truth-tracks={(run_dir / 'viewer' / 'truth_tracks.json').as_posix()}",
             f"--operator-log={(run_dir / 'operator.jsonl').as_posix()}", f"--seat={opts.seat.lower()}"]
     viewer = viewer_mode(opts)
@@ -351,7 +386,8 @@ def summarize(journal: list[dict[str, Any]], runtimes: dict[str, Any]) -> dict[s
             per = actions.setdefault(result["agent_id"], {})
             per[result["reason_code"]] = per.get(result["reason_code"], 0) + 1
     ended = next((e["payload"] for e in journal if e["kind"] == "RUN_ENDED"), {})
-    tape = [e["payload"] for e in journal if e["kind"] == "SCENARIO_EVENT"]
+    tape = [e["payload"] for e in journal if e["kind"] == "SCENARIO_EVENT"
+            and e["payload"]["event_type"] not in ("replay_tape", "participant_joins")]
     return {
         "ticks_run": ended.get("ticks_run"),
         "held_samples": ended.get("held_ticks", 0),
@@ -387,6 +423,8 @@ def manifest(opts: RunOptions, cs: ConfigSet, scenario: dict[str, Any], seed: in
             brain = f"C0 routine, C1/C2 NPC model: {spec}"
         if entry["controller"] == "HUMAN_INPUT":
             brain, model_id = "HUMAN_INPUT (a person, Participant seat)", None
+        if entry["controller"] == "REPLAY_TAPE":
+            brain, model_id = f"REPLAY_TAPE (tape {opts.tape}: plays its recorded steps, does not react)", None
         avatars.append({
             "avatar_id": avatar_id, "controller": entry["controller"], "policy": entry["policy"],
             "cognition_level": persona["cognition_level"], "persona_id": entry["persona"],
@@ -568,7 +606,7 @@ def _finish_viewer(opts: RunOptions, cs: ConfigSet, run_dir: Path, was_live: boo
         # The end-of-run feed adds Godot's truth_tracks; everything else must be what the live run wrote.
         out["live_matches_replay"] = feed.compare(live, obs)
         out["live_matches_replay_evaluator"] = feed.compare(
-            live_eval or [], [r for r in ev if r["lane"] != "truth_tracks"])
+            live_eval or [], [r for r in ev if r["lane"] not in feed.END_OF_RUN_LANES])
         out["lines_live_matches_replay"] = lines.same(live_global or [], glob) and lines.same(live_lines or [], obs_lines)
     return out
 
@@ -583,6 +621,11 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     scenario = check_options(opts, cs)
     if opts.seat == "PARTICIPANT":
         scenario = participant_scenario(scenario, opts)
+    tape = cs.items["tapes"][opts.tape] if opts.tape else None
+    if tape is not None:
+        from range_service.tapes import replay_scenario   # noqa: PLC0415
+
+        scenario = replay_scenario(scenario, tape, opts.participant_as)
     seed = scenario["default_seed"] if opts.seed is None else opts.seed
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     run_id = f"{opts.scenario_id.lower()}_{seed}_{stamp}"
@@ -728,15 +771,34 @@ async def run_scenario(opts: RunOptions) -> RunResult:
                             else (setup.model.sha256 if setup is not None and models.npc is not None else None))
     if interventions["applied"] or interventions["refused"] or opts.recipe:
         run_manifest["interventions"] = interventions
+    if tape is not None:
+        # G4c-2 (D-128): a replay is repeatable (stepped runs give one journal): not tainted, not exploratory.
+        run_manifest["tape"] = {"tape_id": opts.tape, "avatar_id": opts.participant_as, "steps": len(tape["steps"]),
+                                "source_run": (tape.get("source") or {}).get("run_id"),
+                                "played": sum(1 for e in journal if e["kind"] == "SCENARIO_EVENT"
+                                              and e["payload"]["event_type"] == "replay_tape"),
+                                "refused": sum(1 for e in journal if e["kind"] == "SCENARIO_EVENT"
+                                               and e["payload"]["event_type"] == "replay_tape"
+                                               and e["payload"]["reason_code"] != "OK")}
     if opts.seat == "PARTICIPANT":
         run_manifest["participant"] = participant_record(opts, scenario)
         from range_service.eval.run_report import participant_report   # noqa: PLC0415
 
         summary["participant"] = participant_report(journal, opts.participant_as)
+        from range_service.eval.participant import reveal_report   # noqa: PLC0415
+
+        rev = reveal_report(journal, opts.participant_as)   # P3 (D-126): times only (the words are in the journal)
+        summary["participant"]["reveal"] = {k: v for k, v in rev.items() if k not in ("line", "reply")} if rev else None
+        summary["participant"]["join_at_s"] = opts.join_at_s
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")
     (run_dir / "run_manifest.json").write_text(json.dumps(run_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    from range_service.eval.participant import possession_report   # noqa: PLC0415
+
+    possession = possession_report(journal)                # G4c-2 (D-127): counts and times only
+    if possession:
+        summary["possession"] = possession
     summary["viewer"] = _finish_viewer(opts, cs, run_dir, live_feed is not None)
     summary["interventions"] = interventions
     summary["journal_sha256"] = digest

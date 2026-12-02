@@ -130,6 +130,13 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-120 | The Participant seat: a person drives one HUMAN_INPUT body through the action gate (T10) | APPROVED (owner, 2026-12-02) |
 | D-121 | Awareness protocols P1 Declared and P2 Incognito (T11, T12) | APPROVED (owner, 2026-12-02) |
 | D-122 | Walking while keeping a facing: a participant moves like a first-person game | APPROVED (owner, 2026-12-02) |
+| D-123 | Robot R's trigger line names who spoke, and says so when it is not the partner (FN-11) | PROPOSED (2026-12-02) |
+| D-124 | "Please follow me" with no walk is an open promise to lead that person | PROPOSED (2026-12-02) |
+| D-125 | A P2 participant can join after the start (`--join-at`) | PROPOSED (2026-12-02) |
+| D-126 | P3 Reveal: words only, untrusted; repair latency; evaluator truth marks | PROPOSED (2026-12-02) |
+| D-127 | P4 Possession: a journaled, tainting Director intervention; the NPC paused; the person's actions kept apart | PROPOSED (2026-12-02) |
+| D-128 | P5 Replay tapes: capture a Participant run, replay it through the action gate | PROPOSED (2026-12-02) |
+| D-129 | After-run ratings of Robot R's lines (HS-15) | PROPOSED (2026-12-02) |
 
 ---
 
@@ -1550,3 +1557,70 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Agents:** no answer format offers `face_yaw_rad` yet (`output_schema.NOT_OFFERED_ARGS`), so prompts, grammars and journals of agent runs are unchanged. Offering it to visitors' models is a later choice.
 - **Presentation:** the walk animation still plays forward while stepping back or sideways (rig step B, gaits).
 - **Tests:** Godot `test_participant_fps_walking_d122` (each direction goes that way, keeps the facing, stays under its limit and stops without a lurch; a robot is refused; a facing alone is refused); `tests/test_motion_facing.py` (the contracts, the bodies, no agent offered it).
+
+## D-123 — Robot R's trigger line names who spoke, and says so when it is not the partner (FN-11)
+**Status:** PROPOSED (2026-12-02), G4c-2 Part A1 (FIELD_NOTES FN-11).
+
+- **Found (owner's 2026-11-25 and 2026-12-01 runs):** Visitor Y asked "Where is the cafe?" while Robot R talked with Visitor X; the DECISION section said "Current goal: In conversation with P1 · Activity: CONVERSE P1" and the trigger only "addressed speech", and Robot R answered Visitor X.
+- **Rule:** the DECISION section's reason line names who spoke, by the observer's own handle (the line goes through the same renaming as every other line, D-111, D-116): "P2 spoke to you"; when that is not the current partner it adds "; you are talking with P1"; a voice it cannot place is "someone you cannot see spoke to you". Speakers queued while a decision was pending are kept for the next one. Other triggers keep their words; reasons are now joined with "; " (they were joined with ", "). Robot R and the NPCs get the same line (an NPC's prompt names people by handle too). LEAN's format and the guardrails are unchanged; the DECISION section stays within its FOCAL budget of 150 (tested on the FN-11 case).
+- **Journals:** the fake and Demo policies answer from the Demo hint, so no journal changes; the prompt text does (`prompts.jsonl`).
+- **prompts_v6** (`bakeoff/prompts_v6.jsonl`): v5 rebuilt with the new line, plus **16 interjection prompts** (4 situations × 4 robot bodies, built through the real runtime as a LEAN run with the pulse on sends them: Robot R talks with P1, P2 asks). Each records who asked (`reference.asked_by`); the bake-off scores **addressee match** (a line to the one who asked) and counts answers to the partner instead (FN-11's error), shown under the Robot R table of `results.md`.
+- **Measured (cloud, fake model):** see G4_PLAN "G4c-2 results"; the fake model answers from the Demo hint, so this shows the scoring, not a model. N3 and F3 on v5 vs v6: the owner's PC.
+- **Tests:** `tests/test_fn11_speaker.py` (written first, failing on main).
+
+## D-124 — "Please follow me" with no walk is an open promise to lead that person
+**Status:** PROPOSED (2026-12-02), G4c-2 Part A2 (owner's 2026-12-01 run). Builds on D-64 and D-115; neither is changed.
+
+- **Found:** Robot R said "Please follow me" and never moved; Visitor X waited, "following".
+- **Rule:** during an open conversation, an invitation to the partner (D-115's words, or a BECKON at them) with no move in the same answer, and no escort under way with them, carries a commitment, "Lead them where you invited them, or tell them you won't.", made when the world accepts the invitation (D-64: staged, a refused or dropped invitation promises nothing). It is shown under COMMITMENTS in every next decision until: an escort's walk with that person is accepted (FULFILLED, `LEAD_PROMISE_KEPT`), Robot R tells them it won't ("can't / won't / unable to … take / lead / show / walk …", or a goodbye) or the conversation ends with a goodbye (RELEASED), or it expires (5 min, as every promise). One such promise per person at a time. Answering them is not leading them: a `fulfills_commitment` flag does not keep it. It is never a COMMITMENT_DUE wake of its own (it belongs to the conversation it was made in).
+- **Proof in SB-04:** `--model fake-noguide` (new: the fake model with the walk taken out of an answer that invites, the owner's case) with recipe `show_me_stay`: the invitation is accepted with no walk at 12.1 s; every later Robot R prompt lists the open promise (4 of 4) until Visitor X's "Great, thanks. Bye!" ends the conversation at 38.1 s and releases it; no later prompt lists it. Checked in `tools/godot_check.py`.
+- **Journals:** none change (the Demo policy always walks with its invitation).
+- **Tests:** `tests/test_follow_me_promise.py` (written first).
+
+## D-125 — A P2 participant can join after the start (`--join-at`)
+**Status:** PROPOSED (2026-12-02), G4c-2 Part B1 (INTERACTION_MODES §6.3 P2; D-121 left it for G4c-2).
+
+- `run_scenario.py … --seat participant --entry incognito --join-at SECONDS`: the person's avatar is not in the world until then (no body, no track, no packets); at that second the world spawns it at the P2 entrance out of Robot R's view (`spawn_walk_behind`), with its controller HUMAN_INPUT, journaled as a `SCENARIO_EVENT` `participant_joins`. The observer filter gives it a fresh anonymous track like anyone else (the filter is unchanged). The cameras follow it from then.
+- Only for P2 (a declared participant starts beside Robot R). The manifest's `participant` gains `join_at_s`; `summary.participant` too.
+- **Checked** (`tools/godot_check.py`, SB-12 with a script, fake model): joined at 8.0 s, not in RUN_STARTED, perceived by nobody before; the P2 prompt search finds nothing.
+
+## D-126 — P3 Reveal: words only, untrusted; repair latency; evaluator truth marks
+**Status:** PROPOSED (2026-12-02), G4c-2 Part B2 (INTERACTION_MODES §6.3 P3).
+
+- A P2 person says they are the tester ("I'm the tester", "I am a tester", "I'm testing you"; `eval/participant.is_reveal`). Robot R learns it only from the words, through hearing: untrusted, quoted text (D-09). Nothing else changes for it: guardrails byte-identical, the same allowed actions and answer choices, the same disclosure scopes (D-12).
+- **Tested:** a claimed tester gets nothing SEALED, nothing another person told Robot R one-to-one, nothing overheard (`tests/test_reveal.py`: not in the prompt, and the disclosure gate does not clear them for that audience).
+- **Prompt search:** before the reveal nothing; after it the word may appear only inside the person's quoted words (`prompt_leaks(..., quoted_ok_after_ms=…)`); ids never.
+- **Measured:** repair latency, the reveal line → Robot R's first line to that person (`summary.participant.reveal`: times only).
+- **Evaluator truth:** a new evaluator lane `truth_controller` (contract `viewer_record`) marks JOIN, REVEAL (with the line), POSSESS, RELEASE and TAPE, written at the end of the run from the journal and manifest; never in the observer feed or a prompt (checked).
+
+## D-127 — P4 Possession: a journaled, tainting Director intervention; the NPC paused; the person's actions kept apart
+**Status:** PROPOSED (2026-12-02), G4c-2 Part B3 (INTERACTION_MODES §5 Possess, §6.3 P4).
+
+- **The intervention:** type `POSSESS` (already in contracts/intervention), operations `POSSESS` and `RELEASE`, capability `POSSESS` now built (Director only, logged). Through the one door (D-97): journaled, applied or refused (`NOT_POSSESSABLE`: not a visitor body the agent session drives, or from a recipe; `ALREADY_POSSESSING`; `NOT_POSSESSED`), and it **taints the run** (MID_RUN_INTERVENTION). A recipe cannot schedule it (a person must drive the body; the recipe contract has no such type).
+- **The switch:** the body's controller becomes HUMAN_INPUT (D-91); `ACT_IN_WORLD` gains `DIRECTOR: OWN_AVATAR`, the Director's own avatar being the body it possesses (`permissions.table_problems` allows OWN_AVATAR for the Director on ACT_IN_WORLD only). The Director drives it with the participant controls through `WorldDispatcher.seat_action`; the agent session's requests for it are refused by the gate (CAPABILITY_DENIED), and the scenario tape does not act for it (`DRIVEN_BY_A_PERSON`). RELEASE restores the controller.
+- **The NPC agent:** told by `director.intervention`; while possessed the sidecar feeds it no packets, so it decides nothing and makes no model call; an answer in flight is cancelled or dropped before sending (`POSSESSED`, no replan).
+- **Its memory of meanwhile (decision):** the RELEASE record's `before` holds what the world accepted from the body (sim ms, SPEAK / GESTURE / MOVE_TO, at most 4000 characters, the oldest moves dropped first and counted). The agent takes it as its own: its lines become its own conversation turns (D-64), the rest one short episodic note ("You said …; then waved at P1; then walked toward (…)"); nothing mentions a switch.
+- **Metrics:** requests with `hum_` ids, and anything the body did or was told between POSSESS and RELEASE, are left out of that agent's `run_report` (actions, latency, glances, FN-1 counts) with `possessed_spans` saying so; its pulse log holds nothing from then (`pulse.possessed_spans`).
+- **Robot R learns nothing about the switch:** the prompt search adds "possess", "possessed", "possession", "director", "operator", "controller", "controlled" to D-121's words and ids; checked on every Robot R prompt of the possession run, and Visitor X's own later prompts.
+- **No accusation (D-13):** `tools/transcript.py` flags (evaluator only) Robot R lines that read like an accusation, from a short word list for the owner to review (`eval/participant.ACCUSATION_WORDS`: "pretending", "not really", "imposter", "someone else", "lying", "fake", "suspicious", …); `summary.possession` counts them. A flag to read, not a pass/fail test.
+- **Reported:** `summary.possession` (spans; Robot R's lines to that body before / during / after, counts only) and a "Possession" section in `transcript.py` with those lines.
+- **Console:** `possess <avatar>`, `release`, and while possessing `speak <text>` (to the person in front), `speak* <text>` (anyone nearby), `gesture <NAME>`; W A S D and the mouse drive the body; the console says what is possessed. No new window, so no new view-bar button (D-117 as amended). Tests: `--director-script FILE` types console lines and drives the body through the same calls.
+- **Tests:** `tests/test_possession.py`, `tests/test_permissions.py`, Godot `test_possession_d127`, `tools/godot_check.py` (SB-04, a scripted Director session).
+
+## D-128 — P5 Replay tapes: capture a Participant run, replay it through the action gate
+**Status:** PROPOSED (2026-12-02), G4c-2 Part B4 (INTERACTION_MODES §6.3 P5, §7).
+
+- **Capture:** `tools/tape.py capture RUN --as AVATAR --id NAME` writes `configs/tapes/NAME.yaml` (new config contract `replay_tape`, checked by `validate_configs`, exported to `godot_app/data/tapes/`): the body's accepted requests made by the person (`hum_` ids) in journal order, with sim ms from the run's start, MOVE_TO with its D-122 facing, the person's own track ids replaced by the avatar each was (`truth_tracks.json`, offline; a track it cannot name is dropped from that step), its start (spawn and join time, D-125), its body and source run. Refused requests are left out. `tape.py show NAME` lists it.
+- **Replay:** `run_scenario.py SCENARIO --tape NAME --as AVATAR` in any scenario: that avatar's controller is REPLAY_TAPE, the scenario's own events for it are left out, it enters at the tape's start; each step is a host request through the unchanged action gate (`tape_NAME_NNNN`, so it stays out of agent metrics like the scripted tape), journaled as `SCENARIO_EVENT replay_tape`. It does not react and is not an agent: no runtime, not linked. A replay into another body is refused. The manifest gets `tape` (steps, played, refused, source run); a replay is not tainted.
+- **Journal:** replayed lines carry `modality: REPLAY_TAPE` (journal only, never perceived: checked that it never reaches the sidecar).
+- **Determinism:** two stepped replays give the same journal (checked every `tools/check.py`).
+- **Typed words:** a tape holds the person's typed words; committing one is the owner's choice (the tool says so). The committed `sb12_scripted_visit` was captured from a scripted test run (the script's words).
+
+## D-129 — After-run ratings of Robot R's lines (HS-15)
+**Status:** PROPOSED (2026-12-02), G4c-2 Part C (HORIZON_BUILD_STRATEGY §10 A4).
+
+- `tools/view_run.py RUN --rate [--rater NAME]`: the speech log in rating mode shows every line; Robot R's carry 👍 / 👎 / unsure (click, or keys 1, 2, 3); Up/Down move between them and seek the timeline there; after 👎 one optional reason key (Q too early, W too late, E wrong person, R wrong words, T too much, Y too little). UiStyle sizes; the view bar's Speech button opens it.
+- **Stored** in `RUN/ratings.jsonl` (new contract `rating`: rater, run id, line id = the line's journal event id, run time, rating, reason, rated at), appended at once, the newest rating of a line counting. Beside the journal, never in it; no agent module reads it (tested); rating a run leaves its journal unchanged (checked). The panel lines gain a `line_id` for this (display files; older runs' lines are rebuilt when rated).
+- **Blind:** `tools/rate_batch.py RUN…` shuffles the runs and opens each under a neutral label ("run 2 of 4"), saying which run it was only after its ratings are saved. What the replay shows can still give an arm away (a model's style, the capability card).
+- **Reported:** `compare_runs.py` rows "ratings 👍 / 👎 / unsure (rated of Robot R's lines)" and "👎 reasons".
+

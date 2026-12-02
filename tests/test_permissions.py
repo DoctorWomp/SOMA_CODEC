@@ -73,7 +73,15 @@ def test_not_built_names_its_gate():
     assert perm.check(TABLE, "DIRECTOR", "WORLD_CHANGE").ok          # built at G4b
     assert perm.check(TABLE, "DIRECTOR", "BYPASS_LAYER", "robot_r").gate == "G5"
     assert perm.check(TABLE, "SPECTATOR", "TIME_CONTROL").gate == "G4b"   # not built yet: time scale and step
-    assert perm.check(TABLE, "DIRECTOR", "POSSESS", "visitor_x").gate == "G4c"
+    # G4c-2 (D-127): possession is built, for the Director only, and logged; the Director drives only the
+    # body it possesses (its "own avatar" while possessing), nobody else's.
+    d = perm.check(TABLE, "DIRECTOR", "POSSESS", "visitor_x")
+    assert d.ok and d.logged
+    for seat in ("SPECTATOR", "PARTICIPANT", "EVALUATOR", "AGENT", "HOST"):
+        assert not perm.check(TABLE, seat, "POSSESS", "visitor_x", own_avatar="visitor_x").ok
+    assert perm.check(TABLE, "DIRECTOR", "ACT_IN_WORLD", "visitor_x", own_avatar="visitor_x").ok
+    assert perm.check(TABLE, "DIRECTOR", "ACT_IN_WORLD", "visitor_x").code == "NOT_OWN_AVATAR"
+    assert perm.check(TABLE, "DIRECTOR", "ACT_IN_WORLD", "robot_r", own_avatar="visitor_x").code == "NOT_OWN_AVATAR"
 
 
 def test_audiences_and_readable_records():

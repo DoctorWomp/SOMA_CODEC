@@ -35,7 +35,10 @@ EVALUATOR_FILE = "evaluator_truth.jsonl"
 TRUTH_TRACKS_FILE = "truth_tracks.json"
 OBSERVER_LANES = ("meta", "sight", "hearing", "tracks", "handles", "pulse", "decision", "action", "result",
                   "delivery", "beacon", "intervention")
-EVALUATOR_LANES = ("truth_tracks", "truth_labels", "truth_goals", "prompt", "answer", "intervention_detail")
+EVALUATOR_LANES = ("truth_tracks", "truth_labels", "truth_goals", "prompt", "answer", "intervention_detail",
+                   "truth_controller")
+# Evaluator lanes written at the end of a run (from Godot's files and the journal), never live.
+END_OF_RUN_LANES = ("truth_tracks", "truth_controller")
 # HORIZON layers: shown in the viewer, empty until G5 builds them (no layer is faked).
 HORIZON_LAYERS = ("L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8")
 
@@ -100,6 +103,12 @@ class FeedBuilder:
             persona = personas.get(entry["persona"], {})
             goals[avatar_id] = {"persona_id": entry["persona"], "private_goal": persona.get("private_goal")}
         self._add("EVALUATOR", None, "truth_goals", 0, {"goals": goals})
+
+    def truth_controller(self, events: list[dict[str, Any]]) -> None:
+        """G4c-2 (D-125 to D-128): who drove a body and when (join, reveal, possession, tape), for the
+        Evaluator only."""
+        for e in events:
+            self._add("EVALUATOR", None, "truth_controller", int(e["t_ms"]), {k: v for k, v in e.items() if k != "t_ms"})
 
     def truth_tracks(self, tracks: dict[str, dict[str, str]], t_ms: int) -> None:
         for observer, per in sorted(tracks.items()):
@@ -367,6 +376,9 @@ def build_run(run_dir: Path, cs: Any = None, write: bool = True) -> tuple[list[d
     if tracks_path.is_file():
         builder.truth_tracks(json.loads(tracks_path.read_text(encoding="utf-8")),
                              int(scenario["duration_ticks"]) * 1000 // int(scenario["tick_hz"]))
+    from range_service.eval.participant import controller_events   # noqa: PLC0415
+
+    builder.truth_controller(controller_events(run_dir, manifest))
     obs, ev = builder.take()
     if write:
         write_jsonl(run_dir / "viewer" / OBSERVER_FILE, obs)

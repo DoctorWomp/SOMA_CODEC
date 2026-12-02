@@ -62,7 +62,7 @@ from range_service import expressions as expression_rules  # noqa: E402
 from range_service.agents.gateway import ProviderError, parse_output  # noqa: E402
 from range_service.agents.inference import ENGINE, build_llama, load_inference  # noqa: E402
 from range_service.agents.runtime import OUTPUT_CAPS  # noqa: E402
-from range_service.eval.promptset import promise_items  # noqa: E402
+from range_service.eval.promptset import interjection_items, promise_items  # noqa: E402
 from range_service.configs import load_and_check  # noqa: E402
 from range_service.eval import bakeoff as bk  # noqa: E402
 from range_service.eval import live_diag  # noqa: E402
@@ -79,6 +79,7 @@ PROMPT_SET_V2 = REPO / "bakeoff" / "prompts_v2.jsonl"  # G3c-1: Robot R, NPCs an
 PROMPT_SET = REPO / "bakeoff" / "prompts_v3.jsonl"     # G3c-2: C1 formats and observations, answer choices
 PROMPT_SET_V4 = REPO / "bakeoff" / "prompts_v4.jsonl"  # G3h: the pulse on; Robot R as LEAN sends it (handles, D-113)
 PROMPT_SET_V5 = REPO / "bakeoff" / "prompts_v5.jsonl"  # G4c-1: NPC prompts name people by handle too (D-116)
+PROMPT_SET_V6 = REPO / "bakeoff" / "prompts_v6.jsonl"  # G4c-2: the speaker named in the trigger; interjections (D-123)
 RESULTS = REPO / "results" / "bakeoff"
 BODIES = ("wheeled_humanoid", "legged_humanoid", "quadruped", "quadruped_arm")
 
@@ -173,6 +174,9 @@ def cmd_build_set(args: argparse.Namespace) -> int:
         # G3h (D-113): the promise situations as a LEAN run sends them (format lines, activity, handles).
         promises = [dict(focal_item(i, "LEAN", True), answer_format="LEAN") for i in promises]
     items += promises
+    if lean_set:
+        # G4c-2 (D-123, FN-11): someone else asks while Robot R talks with its partner.
+        items += interjection_items(cs, tuple(args.bodies))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("".join(json.dumps(i, sort_keys=True) + "\n" for i in items), encoding="utf-8")
     print(f"Wrote {len(items)} prompts to {args.out}")
@@ -726,7 +730,7 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     p_set = sub.add_parser("build-set")
-    p_set.add_argument("--out", type=Path, default=PROMPT_SET_V5)   # never overwrite v1-v4 (results stay comparable)
+    p_set.add_argument("--out", type=Path, default=PROMPT_SET_V6)   # never overwrite v1-v5 (results stay comparable)
     p_set.add_argument("--bodies", nargs="+", default=list(BODIES))
     p_set.add_argument("--focal-answer", default="LEAN", choices=["FULL", "LEAN"],
                        help="G3h: Robot R's prompts as this answer format sends them (prompts_v4: LEAN, with handles)")

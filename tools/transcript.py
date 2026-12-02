@@ -9,6 +9,11 @@ Writes ``transcript.md`` in the run folder and prints it.
 
 **Evaluator-level (D-90):** it names avatars by their real ids (from viewer/truth_tracks.json) and
 quotes raw model answers of held decisions. Fine on your own PC; share summaries, not this file.
+
+G4c-2 (D-127): a possession is told (who drove which body, when), Robot R's lines to that body are
+listed before, during and after it, and any Robot R line that reads like an accusation gets an
+evaluator flag under it ("⚑ ... reads like an accusation"): a short word list for review (D-13),
+not a pass/fail test.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from range_service.eval.participant import accusation_words, possession_report   # noqa: E402
 from range_service.eval.run_paths import RunPathError, resolve_run   # noqa: E402
 from range_service.viewer import lines as panel_lines   # noqa: E402  (one formatter: the panels' lines, D-117)
 
@@ -115,6 +121,14 @@ def _intervention(iv: dict[str, Any]) -> str:
         return f"told {target} to say “{args.get('text')}”"
     if op == "TRIGGER_EVENT":
         return f"triggered {args.get('event_type')} for {target}"
+    if op == "POSSESS":
+        return f"possessed {target}: a person drives it now (P4)"
+    if op == "RELEASE":
+        try:
+            n = len(json.loads(iv.get("before") or "{}").get("accepted", []))
+        except (json.JSONDecodeError, AttributeError):
+            n = 0
+        return f"released {target}: its agent takes it back ({n} of the person's actions and lines kept as its own)"
     return f"{op} {target or ''} {str(after or '')[:100]}".strip()
 
 
@@ -136,6 +150,14 @@ def build(run: Path, show_all: bool = False, only: str | None = None) -> list[st
     for line in panel_lines.global_lines(journal):
         seq += 1
         rows.append((float(line["t_ms"]), seq, panel_lines.render(line, {})))
+    for e in journal:
+        # D-127, D-13: a Robot R line that reads like an accusation, flagged for review (evaluator only).
+        if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "robot_r":
+            words = accusation_words(e["payload"]["text"])
+            if words:
+                seq += 1
+                rows.append((float(e["sim_time_ms"]), seq,
+                             f"{_t(e['sim_time_ms'])}  ⚑ robot_r's line reads like an accusation ({', '.join(words)}): review (D-13)"))
     for e in journal:
         kind, p, ms = e["kind"], e.get("payload", {}), e.get("sim_time_ms", 0)
         actor = e.get("actor_id")
@@ -207,9 +229,23 @@ def build(run: Path, show_all: bool = False, only: str | None = None) -> list[st
     if only:
         rows[:] = [r for r in rows if f" {only} " in f" {r[2]} " or "[DIRECTOR]" in r[2] or "— run" in r[2]]
     rows.sort()
-    return [f"# Transcript: {run.name}", "",
-            "Evaluator-level: real names and raw answers of held decisions. Keep it local (D-90).", "",
-            "```text", *[line for _, _, line in rows], "```"]
+    out = [f"# Transcript: {run.name}", "",
+           "Evaluator-level: real names and raw answers of held decisions. Keep it local (D-90).", "",
+           "```text", *[line for _, _, line in rows], "```"]
+    for avatar, rep in possession_report(journal).items():
+        # D-127: Robot R's lines to a possessed body, before, during and after the person drove it.
+        spans = ", ".join(f"{_t(a)} to {_t(b)}" for a, b in rep["spans_ms"])
+        first, last = rep["spans_ms"][0][0], rep["spans_ms"][-1][1]
+        out += ["", f"## Possession: {avatar} (a person drove it {spans})", ""]
+        for label, keep in (("before", lambda t: t < first), ("during", lambda t: first <= t <= last),
+                            ("after", lambda t: t > last)):
+            said = [e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "robot_r"
+                    and e["payload"].get("addressee_id") == avatar and keep(e["sim_time_ms"])]
+            out.append(f"- Robot R's lines to {avatar} {label}: {len(said)}")
+            out += [f"  - {_t(e['sim_time_ms'])} “{e['payload']['text']}”"
+                    + (f" ⚑ reads like an accusation ({', '.join(accusation_words(e['payload']['text']))})"
+                       if accusation_words(e["payload"]["text"]) else "") for e in said]
+    return out
 
 
 def cues(run: Path, avatar: str) -> list[str]:

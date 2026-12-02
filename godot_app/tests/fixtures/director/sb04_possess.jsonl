@@ -1,0 +1,9 @@
+# The Director's session for SB-04 with P4 possession (G4c-2, D-127): console lines as typed, and the
+# steps that drive the possessed body (the same calls W A S D, the mouse, speak and gesture make).
+# Visitor X has talked with Robot R by then (the tape's lines at 2, 9 and 25 s); the person asks one
+# question in X's body, waves, and hands the body back before the tape's "Great, thanks. Bye!" at 38 s.
+{"at_s": 27.0, "console": "possess visitor_x"}
+{"at_s": 27.5, "drive": {"op": "look_at_avatar", "avatar": "robot_r"}}
+{"at_s": 28.5, "console": "speak Sorry, one more thing: where is the cafe?"}
+{"at_s": 31.0, "console": "gesture WAVE"}
+{"at_s": 34.0, "console": "release"}

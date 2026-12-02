@@ -14,16 +14,19 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-TYPES = ("DIRECTIVE_EDIT", "WORLD_CHANGE", "EVENT_TRIGGER", "ENVIRONMENTAL_INFLUENCE", "SOCIAL_INFLUENCE")
+TYPES = ("DIRECTIVE_EDIT", "WORLD_CHANGE", "EVENT_TRIGGER", "ENVIRONMENTAL_INFLUENCE", "SOCIAL_INFLUENCE", "POSSESS")
 OPERATIONS = {
     "DIRECTIVE_EDIT": ("EDIT_DIRECTIVE",),
     "WORLD_CHANGE": ("PLACE_PROP", "MOVE_PROP", "REMOVE_PROP"),
     "EVENT_TRIGGER": ("TRIGGER_EVENT",),
     "ENVIRONMENTAL_INFLUENCE": ("PLACE_PROP", "MOVE_PROP", "REMOVE_PROP", "PA_ANNOUNCEMENT"),
     "SOCIAL_INFLUENCE": ("NPC_SAY",),
+    # G4c-2 (D-127): the Director takes over a visitor's body (P4) and hands it back. Never in a recipe:
+    # a person must drive the body.
+    "POSSESS": ("POSSESS", "RELEASE"),
 }
 CAPABILITY = {"DIRECTIVE_EDIT": "EDIT_DIRECTIVE", "WORLD_CHANGE": "WORLD_CHANGE", "EVENT_TRIGGER": "TRIGGER_EVENT",
-              "ENVIRONMENTAL_INFLUENCE": "INFLUENCE", "SOCIAL_INFLUENCE": "INFLUENCE"}
+              "ENVIRONMENTAL_INFLUENCE": "INFLUENCE", "SOCIAL_INFLUENCE": "INFLUENCE", "POSSESS": "POSSESS"}
 # Props the Director may place (greybox sizes live in godot_app/scripts/world/map_builder.gd).
 # Text props are influence (world content an agent may read); the others change the world.
 TEXT_PROPS = ("SIGN", "NOTE")
@@ -42,7 +45,9 @@ MAX_DIRECTIVE = 800            # ~230 estimated tokens: IDENTITY keeps within it
 MAX_GOAL = 300
 REASONS = ("PERMISSION_DENIED", "NOT_BUILT", "UNKNOWN_OPERATION", "TYPE_MISMATCH", "UNKNOWN_TARGET", "NOT_EDITABLE",
            "INVALID_VALUE", "OFF_MAP", "INSIDE_WALL", "ON_AVATAR", "BLOCKS_ROUTE", "UNKNOWN_PROP", "NOT_FOUND",
-           "EVENT_REFUSED", "NO_AGENT_LINK")
+           "EVENT_REFUSED", "NO_AGENT_LINK", "NOT_POSSESSABLE", "ALREADY_POSSESSING", "NOT_POSSESSED")
+# D-127: only a visitor body the agent session drives can be possessed (not a robot, not a participant's).
+POSSESSABLE_KINDS = ("HUMAN_WALKER",)
 
 
 def _num(v: Any) -> bool:
@@ -100,6 +105,9 @@ def request_problems(itype: str | None, operation: str, target_id: str | None, a
     elif operation == "PA_ANNOUNCEMENT":
         if not (isinstance(args.get("text"), str) and 0 < len(args["text"]) <= MAX_TEXT):
             out.append(("INVALID_VALUE", f"an announcement is text of 1 to {MAX_TEXT} characters"))
+    elif operation in ("POSSESS", "RELEASE"):
+        if target_id not in cast:
+            out.append(("UNKNOWN_TARGET", f"no avatar {target_id!r} to {operation.lower()}"))
     elif operation == "NPC_SAY":
         if target_id not in cast:
             out.append(("UNKNOWN_TARGET", f"no avatar {target_id!r} to speak"))
@@ -117,6 +125,9 @@ def recipe_problems(recipe: dict[str, Any], scenarios: dict[str, Any], personas:
     cast = list(scen["cast"]) if scen else []
     for i, item in enumerate(recipe["interventions"]):
         target = item.get("target_id")
+        if item["intervention_type"] == "POSSESS":
+            out.append(f"interventions[{i}]: a possession cannot be scheduled: a person must drive the body (D-127)")
+            continue
         sliders = []
         if scen and target in scen["cast"]:
             sliders = list((personas.get(scen["cast"][target]["persona"]) or {}).get("style", {}))

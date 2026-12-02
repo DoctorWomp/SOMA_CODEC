@@ -21,6 +21,7 @@ extends Node
 
 signal intervened(entry: Dictionary)        # {"status", "reason", "request", "intervention"} as journaled
 signal inspected(result: Dictionary)
+signal possession_changed(avatar_id: String)   # G4c-2 (D-127): the body possessed now, or "" after a release
 
 const OPERATIONS := {
 	"DIRECTIVE_EDIT": ["EDIT_DIRECTIVE"],
@@ -28,19 +29,30 @@ const OPERATIONS := {
 	"EVENT_TRIGGER": ["TRIGGER_EVENT"],
 	"ENVIRONMENTAL_INFLUENCE": ["PLACE_PROP", "MOVE_PROP", "REMOVE_PROP", "PA_ANNOUNCEMENT"],
 	"SOCIAL_INFLUENCE": ["NPC_SAY"],
+	"POSSESS": ["POSSESS", "RELEASE"],
 }
 const CAPABILITY := {"DIRECTIVE_EDIT": "EDIT_DIRECTIVE", "WORLD_CHANGE": "WORLD_CHANGE", "EVENT_TRIGGER": "TRIGGER_EVENT",
-	"ENVIRONMENTAL_INFLUENCE": "INFLUENCE", "SOCIAL_INFLUENCE": "INFLUENCE"}
+	"ENVIRONMENTAL_INFLUENCE": "INFLUENCE", "SOCIAL_INFLUENCE": "INFLUENCE", "POSSESS": "POSSESS"}
 const TEXT_PROPS := ["SIGN", "NOTE"]
 const EVENTS := ["say", "pa_announcement", "wave", "small_wave", "gesture", "move_to", "avatar_approaches", "leave", "turn_to"]
 const EDITABLE := ["directive", "goal", "slider"]
 const MAX_TEXT := 500
+## G4c-2 (D-127): only a visitor body the agent session drives may be possessed (never a robot under
+## test or a participant's body); one at a time; never from a recipe (a person must drive it).
+const POSSESSABLE_KINDS := ["HUMAN_WALKER"]
+const MAX_RECORD := 4000             # contracts/intervention: before/after text
 
 var world: RangeWorld
 var link: LinkClient
 var counter := 0
 var history: Array = []        # every journaled entry, in order (tests, the HUD)
 var _waiting: Dictionary = {}  # request id -> request sent to the sidecar
+## P4 (D-127): the body possessed now ("" none), its controller before, and what the world accepted from
+## it meanwhile (the person's actions: the NPC's memory takes them from the release record).
+var possessed := ""
+var possessed_from := ""
+var possession_log: Array = []
+var driver: ParticipantController   # the controls that drive the possessed body (set by main)
 var _hold_started_ms := -1
 const ANSWER_TIMEOUT_MS := 15000   # a stepped world never stays held for good (as LinkClient.STEP_TIMEOUT_MS)
 
@@ -132,7 +144,87 @@ func request(principal: String, operator: String, itype, operation: String, targ
 		"NPC_SAY":
 			var to = args.get("to")
 			return _via_gate(req, target, "SPEAK", {"channel": "LOCAL", "text": String(args["text"]), "addressee_id": to})
+		"POSSESS":
+			return _possess(req, target)
+		"RELEASE":
+			return _release(req, target)
 	return _journal(req, "REFUSED", "UNKNOWN_OPERATION", null)
+
+
+## P4 (D-127): the body's controller becomes HUMAN_INPUT and the Director seat drives it (its own avatar
+## meanwhile). Journaled; the sidecar is told (director.intervention), so the NPC agent stops deciding.
+func _possess(req: Dictionary, target: String) -> Dictionary:
+	if bool(req["pre_scheduled"]):
+		return _journal(req, "REFUSED", "NOT_POSSESSABLE", null)       # a recipe cannot drive a body
+	if possessed != "":
+		return _journal(req, "REFUSED", "ALREADY_POSSESSING", null)
+	var a: Avatar = world.avatars[target]
+	if not POSSESSABLE_KINDS.has(String(a.body.get("kind", ""))) or not WorldDispatcher.AGENT_CONTROLLERS.has(a.controller):
+		return _journal(req, "REFUSED", "NOT_POSSESSABLE", null)
+	possessed_from = a.controller
+	possessed = target
+	possession_log = []
+	world.set_controller(target, "HUMAN_INPUT")
+	world.dispatcher.set_possessed(target)
+	var out := _journal(req, "APPLIED", "", _record(req, target, possessed_from, "HUMAN_INPUT"))
+	possession_changed.emit(target)
+	return out
+
+
+## Hand the body back: its controller as before. The release record's `before` holds what the world
+## accepted from the body while possessed (sim times, actions, lines): the NPC's memory of meanwhile.
+func _release(req: Dictionary, target: String) -> Dictionary:
+	if possessed == "" or target != possessed:
+		return _journal(req, "REFUSED", "NOT_POSSESSED", null)
+	if driver != null:
+		driver.move(Vector2.ZERO)                     # stop walking before the agent takes the body back
+		driver = null
+	var before := _possession_summary()
+	world.set_controller(target, possessed_from)
+	world.dispatcher.set_possessed("")
+	var back := possessed_from
+	possessed = ""
+	possessed_from = ""
+	var out := _journal(req, "APPLIED", "", _record(req, target, before, back))
+	possession_changed.emit("")
+	return out
+
+
+## Called by the world dispatcher for every request the possessed body made (D-127).
+func note_possessed(req: Dictionary, result: Dictionary) -> void:
+	if possessed == "" or String(req.get("agent_id", "")) != possessed or not bool(result.get("accepted", false)):
+		return
+	var action := String(req["action"])
+	var args: Dictionary = req.get("args", {})
+	var kept := {}
+	match action:
+		"SPEAK":
+			kept = {"text": args.get("text"), "addressee_id": args.get("addressee_id")}
+		"GESTURE":
+			kept = {"gesture": args.get("gesture"), "target_id": args.get("target_id")}
+		"MOVE_TO":
+			kept = {"destination": args.get("destination")}
+		_:
+			return                                        # looks and stops: not worth remembering
+	possession_log.append({"t_ms": SimClock.ms_at(world.clock.tick), "action": action, "args": kept})
+
+
+## JSON of the possessed span (at most MAX_RECORD characters: the oldest moves go first, then the oldest
+## entries, and the number left out is said).
+func _possession_summary() -> String:
+	var entries := possession_log.duplicate()
+	var omitted := 0
+	var text := JSON.stringify({"controller": "HUMAN_INPUT", "accepted": entries, "omitted": omitted}, "", true)
+	while text.length() > MAX_RECORD and not entries.is_empty():
+		var i := -1
+		for k in entries.size():
+			if String(entries[k]["action"]) == "MOVE_TO":
+				i = k
+				break
+		entries.remove_at(i if i >= 0 else 0)
+		omitted += 1
+		text = JSON.stringify({"controller": "HUMAN_INPUT", "accepted": entries, "omitted": omitted}, "", true)
+	return text
 
 
 ## The shape rules (range_service/director.py request_problems): "" or "REASON: words".
@@ -179,6 +271,9 @@ func problems(req: Dictionary) -> String:
 				return "UNKNOWN_TARGET: no such avatar"
 			if String(args.get("text", "")).is_empty() or String(args.get("text", "")).length() > MAX_TEXT:
 				return "INVALID_VALUE: text"
+		"POSSESS", "RELEASE":
+			if target == null or not world.avatars.has(String(target)):
+				return "UNKNOWN_TARGET: no such avatar"
 	return ""
 
 

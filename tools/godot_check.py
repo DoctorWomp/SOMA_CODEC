@@ -458,7 +458,8 @@ def _stop_cpu_load(procs: list[multiprocessing.Process]) -> None:
 
 def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, posing: bool = True,
                   model: str = "none", configs=None, viewer: str = "auto", recipe: str | None = None,
-                  mode: str = "STEPPED", participant: dict | None = None):
+                  mode: str = "STEPPED", participant: dict | None = None, director: str | None = None,
+                  tape: dict | None = None):
     import asyncio
 
     from range_service.eval.runner import RunOptions, run_scenario
@@ -466,7 +467,13 @@ def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, p
     if participant:
         # G4c-1: a participant run, its input played from a script (the same controller calls the keys make).
         extra = {"seat": "PARTICIPANT", "participant_as": participant["as"], "entry": participant["entry"],
-                 "participant_script": PROJECT_DIR / "tests" / "fixtures" / "participant" / participant["script"]}
+                 "participant_script": PROJECT_DIR / "tests" / "fixtures" / "participant" / participant["script"],
+                 "join_at_s": participant.get("join_at")}
+    if director:
+        # G4c-2 (D-127): the Director seat's session from a file (console lines, and driving a possessed body).
+        extra = {"seat": "DIRECTOR", "director_script": PROJECT_DIR / "tests" / "fixtures" / "director" / director}
+    if tape:
+        extra = {"tape": tape["id"], "participant_as": tape["as"]}      # G4c-2 (D-128): a replay tape
     return asyncio.run(run_scenario(RunOptions(scenario_id, godot, out_dir=out, jitter_ms=jitter_ms, timeout_s=900,
                                                posing=posing, model=model, configs=configs, viewer=viewer,
                                                recipe=recipe, mode=mode, **extra)))
@@ -494,7 +501,8 @@ def run_many(godot: str, root: Path, specs: dict[str, dict], jobs: int) -> dict:
         try:
             return _scenario_run(godot, spec["scenario"], root / name, spec.get("jitter", 0), spec.get("posing", True),
                                  spec.get("model", "none"), spec.get("configs"), spec.get("viewer", "auto"),
-                                 spec.get("recipe"), spec.get("mode", "STEPPED"), spec.get("participant"))
+                                 spec.get("recipe"), spec.get("mode", "STEPPED"), spec.get("participant"),
+                                 spec.get("director"), spec.get("tape"))
         except RunError as exc:
             return exc
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -863,6 +871,256 @@ def g4c_checks(results: dict) -> tuple[list[str], str]:
                       f"no FN-1 hold, report departures {rep.get('departures_mid_conversation')}; {p_note}")
 
 
+def g4c2_specs() -> tuple[dict[str, dict], dict[str, dict]]:
+    """G4c-2 runs: "Please follow me" with no walk (D-124); more are added by each part."""
+    first = {"SB04_noguide": {"scenario": "SB04_POLITE_BID", "model": "fake-noguide", "recipe": "show_me_stay"}}
+    # D-125, D-126: P2 joins 8 s after the start, then says they are the tester (P3).
+    first["SB12_p3"] = {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4, "viewer": "closed",
+                        "participant": {"as": "visitor_x", "entry": "INCOGNITO", "script": "sb12_join_reveal.jsonl",
+                                        "join_at": 8}}
+    # D-127: the Director possesses Visitor X after it talked with Robot R, asks a question in its body, waves,
+    # and hands it back.
+    first["SB04_possess"] = {"scenario": "SB04_POLITE_BID", "model": "fake", "mode": "LIVE", "weight": 3,
+                             "viewer": "closed", "director": "sb04_possess.jsonl"}
+    # D-128: the committed tape (captured from a scripted SB-12 run) replayed in SB-04, stepped, twice.
+    for name in ("SB04_tape_a", "SB04_tape_b"):
+        first[name] = {"scenario": "SB04_POLITE_BID", "model": "fake", "tape": {"id": "sb12_scripted_visit", "as": "visitor_x"}}
+    return first, {}
+
+
+def g4c2_checks(results: dict) -> tuple[list[str], str]:
+    """G4c-2 (D-123 to D-129)."""
+    from range_service.agents.pulse import is_invitation
+    from range_service.agents.runtime import LEAD_PROMISE
+    from range_service.eval.runner import read_journal
+
+    problems: list[str] = []
+    notes: list[str] = []
+    # D-124: the invitation was accepted with no walk; every later prompt while X is there lists the promise.
+    r = results["SB04_noguide"]
+    journal = read_journal(r.run_dir / "journal.jsonl")
+    invite = next((e["sim_time_ms"] for e in journal if e["kind"] == "SPEECH_EMITTED"
+                   and e["payload"]["avatar_id"] == "robot_r" and is_invitation(e["payload"]["text"])), None)
+    walked = [e for e in journal if e["kind"] == "ACTION_RESOLVED" and e["payload"]["result"]["agent_id"] == "robot_r"
+              and e["payload"]["request"]["action"] == "MOVE_TO" and invite is not None and e["sim_time_ms"] >= invite]
+    rows = [json.loads(x) for x in (r.run_dir / "sidecar" / "prompts.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    records = {json.loads(x)["decision_id"]: json.loads(x) for x in
+               (r.run_dir / "sidecar" / "decision_records.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()}
+    pulse = [json.loads(x) for x in (r.run_dir / "pulse.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    settled = next(((e["at_ms"], e["event"], e.get("why")) for e in pulse if e.get("agent_id") == "robot_r"
+                    and e["event"] in ("LEAD_PROMISE_KEPT", "LEAD_PROMISE_RELEASED")), None)
+    # Every Robot R prompt after the invitation, until the promise was kept or released (a goodbye ends it).
+    later = [p for p in rows if p["decision_id"].startswith("dec_robot_r_") and invite is not None
+             and invite < records[p["decision_id"]]["based_on_tick_id"] * 1000 // 60 <= (settled or (10**12,))[0]]
+    listed = [p for p in later if LEAD_PROMISE in p["prompt"].split("## COMMITMENTS", 1)[1].split("## ", 1)[0]]
+    after = [p for p in rows if p["decision_id"].startswith("dec_robot_r_") and settled is not None
+             and records[p["decision_id"]]["based_on_tick_id"] * 1000 // 60 > settled[0]
+             and LEAD_PROMISE in p["prompt"].split("## COMMITMENTS", 1)[1].split("## ", 1)[0]]
+    if after:
+        problems.append(f"SB04_noguide: the promise is still listed after it was {settled[1]}: {len(after)} prompts")
+    if invite is None:
+        problems.append("SB04_noguide: Robot R never said an invitation")
+    if walked:
+        problems.append(f"SB04_noguide: Robot R walked after its invitation ({len(walked)} moves): the scripted answer has no walk")
+    if not later or len(listed) != len(later):
+        problems.append(f"SB04_noguide: the promise to lead is in {len(listed)} of {len(later)} later Robot R prompts")
+    notes.append(f"follow me with no walk (D-124): invitation at {invite} ms, the promise to lead listed in "
+                 f"{len(listed)}/{len(later)} later prompts until {settled[1].lower() + ' (' + str(settled[2]) + ') at ' + str(settled[0]) + ' ms' if settled else 'the run ended'}")
+    p3_problems, p3_note = reveal_checks(results["SB12_p3"])
+    problems += p3_problems
+    notes.append(p3_note)
+    p4_problems, p4_note = possession_checks(results["SB04_possess"])
+    problems += p4_problems
+    notes.append(p4_note)
+    p5_problems, p5_note = tape_checks(results)
+    problems += p5_problems
+    notes.append(p5_note)
+    r_problems, r_note = rating_checks(results["SB04_possess"])
+    problems += r_problems
+    notes.append(r_note)
+    return problems, "; ".join(notes)
+
+
+def rating_checks(r) -> tuple[list[str], str]:
+    """D-129: rate a finished run's Robot R lines from a key script through the replay's speech log
+    (the same calls the keys make); ratings.jsonl matches its contract; the journal is unchanged."""
+    import hashlib
+
+    from range_service.eval.ratings import read, shares
+
+    problems: list[str] = []
+    journal = r.run_dir / "journal.jsonl"
+    before = hashlib.sha256(journal.read_bytes()).hexdigest()
+    keys = r.run_dir / "rate_keys.txt"
+    keys.write_text("1\nDOWN_ARROW\n2\nE\nDOWN_ARROW\n3\n", encoding="utf-8")
+    code, out = _godot_cli([sys.executable, str(REPO / "tools" / "view_run.py"), str(r.run_dir), "--rate", "--rater",
+                            "check", "--rate-script", str(keys)])
+    ratings, bad = read(r.run_dir)
+    s = shares(r.run_dir, "check")
+    if code != 0 or bad or (s["up"], s["down"], s["unsure"]) != (1, 1, 1) or s["reasons"] != {"WRONG_PERSON": 1}:
+        problems.append(f"ratings: exit {code}, problems {bad[:2]}, shares {s}")
+    if hashlib.sha256(journal.read_bytes()).hexdigest() != before:
+        problems.append("ratings: rating a run changed its journal")
+    prompts = (r.run_dir / "sidecar" / "prompts.jsonl").read_text(encoding="utf-8")
+    if "ratings" in prompts:
+        problems.append("ratings: a rating is in a prompt")
+    return problems, (f"ratings (D-129): {s['rated']} of Robot R's {s['lines']} lines rated by key script "
+                      f"({s['up']} 👍, {s['down']} 👎 wrong person, {s['unsure']} unsure), ratings.jsonl valid, journal unchanged")
+
+
+def tape_checks(results: dict) -> tuple[list[str], str]:
+    """D-128 (P5): capture the SB-12 P3 run as a tape; replay the committed tape in SB-04, stepped, twice."""
+    from range_service import contracts
+    from range_service.eval.runner import read_journal
+    from range_service.tapes import capture
+
+    problems: list[str] = []
+    src = results["SB12_p3"]
+    tape = capture(src.run_dir, "visitor_x", "check_capture")
+    typed = [e["payload"]["text"] for e in read_journal(src.run_dir / "journal.jsonl")
+             if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "visitor_x"]
+    taped = [s["args"]["text"] for s in tape["steps"] if s["action"] == "SPEAK"]
+    if contracts.problems("replay_tape", tape) or taped != typed or tape["start"]["at_ms"] != 8000:
+        problems.append(f"capture: the tape's lines {taped} differ from the run's {typed}, or its start {tape['start']}")
+    a, b = results["SB04_tape_a"], results["SB04_tape_b"]
+    if a.journal_sha256 != b.journal_sha256:
+        problems.append(f"replay: two stepped replays differ ({a.journal_sha256[:12]} vs {b.journal_sha256[:12]})")
+    for r in (a, b):
+        if r.exit_code != 0 or r.godot_errors or r.summary["sidecar_problems"] or r.summary["step_timeouts"]:
+            problems.append(f"replay {r.run_dir.name}: exit {r.exit_code}, errors {r.godot_errors[:2]}")
+    journal = read_journal(a.run_dir / "journal.jsonl")
+    manifest = json.loads((a.run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    problems += [f"replay run manifest: {p}" for p in contracts.problems("run_manifest", manifest)[:2]]
+    for number, e in enumerate(journal, start=1):
+        for p in contracts.problems("journal_entry", e)[:1]:
+            problems.append(f"replay journal line {number}: {p}")
+    said = [e["payload"] for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "visitor_x"]
+    if [p["text"] for p in said] != typed or any(p.get("modality") != "REPLAY_TAPE" for p in said):
+        problems.append(f"replay: Visitor X's lines {[(p['text'], p.get('modality')) for p in said]}")
+    t = manifest.get("tape") or {}
+    if t.get("played") != t.get("steps") or t.get("refused") or manifest["tainted"]:
+        problems.append(f"replay: the tape did not play cleanly, or the run is tainted: {t}, {manifest['taint_reasons']}")
+    if "visitor_x" in a.summary["agents"] or "visitor_x" in (a.summary.get("report") or {}) \
+            or "visitor_x" in a.summary["actions_by_agent"]:
+        problems.append("replay: the tape's avatar shows up in agent metrics")
+    packets = (a.run_dir / "sidecar" / "sidecar_received.jsonl").read_text(encoding="utf-8")
+    if "REPLAY_TAPE" in packets:
+        problems.append("replay: the REPLAY_TAPE label reached the sidecar (journal only)")
+    return problems, (f"P5 tape: captured {len(tape['steps'])} steps from the P3 run (lines as typed, start at "
+                      f"{tape['start']['at_ms']} ms); the committed tape replayed in SB-04 twice, stepped: journal "
+                      f"{(a.journal_sha256 or '')[:12]} x2, lines journaled REPLAY_TAPE, no agent metrics for it")
+
+
+def possession_checks(r) -> tuple[list[str], str]:
+    """D-127 (P4) on SB-04 with a scripted Director session."""
+    from range_service import contracts
+    from range_service.eval.participant import POSSESSION_WORDS, prompt_leaks
+    from range_service.eval.runner import read_journal
+
+    sys.path.insert(0, str(REPO / "tools"))
+    import transcript   # noqa: PLC0415
+
+    problems: list[str] = []
+    s = r.summary
+    if r.exit_code != 0 or r.godot_errors or s["sidecar_problems"]:
+        problems.append(f"SB04_possess: exit {r.exit_code}, errors {r.godot_errors[:2]}, sidecar {s['sidecar_problems'][:2]}")
+    manifest = json.loads((r.run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    problems += [f"SB04_possess run manifest: {p}" for p in contracts.problems("run_manifest", manifest)[:2]]
+    if "MID_RUN_INTERVENTION" not in manifest["taint_reasons"] or manifest.get("interventions", {}).get("by_type", {}).get("POSSESS") != 2:
+        problems.append(f"SB04_possess: the run is not marked tainted by the possession: {manifest['taint_reasons']}, "
+                        f"{manifest.get('interventions')}")
+    journal = read_journal(r.run_dir / "journal.jsonl")
+    for number, e in enumerate(journal, start=1):
+        for p in contracts.problems("journal_entry", e)[:1]:
+            problems.append(f"SB04_possess journal line {number}: {p}")
+    pos = (s.get("possession") or {}).get("visitor_x")
+    if not pos or len(pos["spans_ms"]) != 1:
+        return problems + [f"SB04_possess: no possession of visitor_x in the summary: {s.get('possession')}"], "P4: no possession"
+    start, end = pos["spans_ms"][0]
+    typed = [e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "visitor_x"
+             and start <= e["sim_time_ms"] <= end]
+    if [e["payload"]["text"] for e in typed] != ["Sorry, one more thing: where is the cafe?"] \
+            or typed[0]["payload"].get("modality") != "TEXT_TYPED":
+        problems.append(f"SB04_possess: the person's line in Visitor X's body: {[e['payload'] for e in typed]}")
+    records = [json.loads(x) for x in (r.run_dir / "sidecar" / "decision_records.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    calls_during = [x["decision_id"] for x in records if x["agent_id"] == "visitor_x" and x["model_calls"]
+                    and start <= x["based_on_tick_id"] * 1000 // 60 <= end]
+    if calls_during:
+        problems.append(f"SB04_possess: Visitor X's agent decided while possessed: {calls_during}")
+    rep = (s.get("report") or {}).get("visitor_x", {})
+    if not rep.get("possessed_spans"):
+        problems.append("SB04_possess: the run report does not say Visitor X was possessed")
+    if not pos["robot_lines"]["during"]:
+        problems.append(f"SB04_possess: Robot R said nothing to the possessed body: {pos['robot_lines']}")
+    leaks = prompt_leaks(r.run_dir, "visitor_x", extra_words=POSSESSION_WORDS, ids=("possession_driver",))
+    if leaks:
+        problems.append(f"SB04_possess: a trace of the switch in Robot R's prompts: {leaks[:2]}")
+    npc_after = [json.loads(x) for x in (r.run_dir / "sidecar" / "prompts.jsonl").read_text(encoding="utf-8").splitlines()
+                 if x.strip() and json.loads(x)["decision_id"].startswith("dec_visitor_x_")]
+    rec_ms = {x["decision_id"]: x["based_on_tick_id"] * 1000 // 60 for x in records}
+    later = [p for p in npc_after if rec_ms.get(p["decision_id"], 0) > end]
+    remembered = [p for p in later if "Sorry, one more thing: where is the cafe?" in p["prompt"]]
+    npc_leaks = [w for p in later for w in POSSESSION_WORDS + ("human", "participant", "tester")
+                 if f" {w} " in f" {p['prompt'].lower()} "]
+    if later and not remembered:
+        problems.append("SB04_possess: Visitor X's agent does not remember the line its body said meanwhile")
+    if npc_leaks:
+        problems.append(f"SB04_possess: Visitor X's prompts mention the switch: {sorted(set(npc_leaks))}")
+    text = "\n".join(transcript.build(r.run_dir))
+    if "## Possession: visitor_x" not in text:
+        problems.append("SB04_possess: transcript.py does not tell the possession")
+    return problems, (f"P4 possession {start}-{end} ms: the person's line journaled TEXT_TYPED, Visitor X's agent made no "
+                      f"call meanwhile ({len(later)} later decisions, the line remembered in {len(remembered)}), Robot R's "
+                      f"lines to the body before/during/after {pos['robot_lines']}, {pos['read_like_accusation']} read like an "
+                      f"accusation, no trace of the switch in any Robot R prompt; the run tainted")
+
+
+def reveal_checks(r) -> tuple[list[str], str]:
+    """D-125 (P2 joins after the start) and D-126 (P3 reveal) on a scripted SB-12 run."""
+    from range_service import contracts
+    from range_service.eval.participant import prompt_leaks
+    from range_service.eval.runner import read_journal
+    from range_service.viewer import feed
+
+    problems: list[str] = []
+    s = r.summary
+    if r.exit_code != 0 or r.godot_errors or s["sidecar_problems"]:
+        problems.append(f"SB12_p3: exit {r.exit_code}, errors {r.godot_errors[:2]}, sidecar {s['sidecar_problems'][:2]}")
+    manifest = json.loads((r.run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    problems += [f"SB12_p3 run manifest: {p}" for p in contracts.problems("run_manifest", manifest)[:2]]
+    journal = read_journal(r.run_dir / "journal.jsonl")
+    for number, e in enumerate(journal, start=1):
+        for p in contracts.problems("journal_entry", e)[:1]:
+            problems.append(f"SB12_p3 journal line {number}: {p}")
+    joined = next((e["sim_time_ms"] for e in journal if e["kind"] == "SCENARIO_EVENT"
+                   and e["payload"]["event_type"] == "participant_joins" and e["payload"]["reason_code"] == "OK"), None)
+    started = next((e["payload"] for e in journal if e["kind"] == "RUN_STARTED"), {})
+    at_start = [a["avatar_id"] for a in started.get("avatars", [])]
+    if joined is None or not 7900 <= joined - min(e["sim_time_ms"] for e in journal) <= 8200 or "visitor_x" in at_start:
+        problems.append(f"SB12_p3: Visitor X did not join at 8 s (joined {joined}, at the start: {at_start})")
+    seen_before = [e for e in journal if e["kind"] == "OBSERVATION_DELIVERED" and joined is not None
+                   and e["sim_time_ms"] < joined and "visitor_x" in json.dumps(e["payload"])]
+    if seen_before:
+        problems.append("SB12_p3: Visitor X was perceived before it joined")
+    rev = (s.get("participant") or {}).get("reveal")
+    if not rev or rev.get("repair_latency_ms") is None:
+        problems.append(f"SB12_p3: no reveal or no reply after it: {rev}")
+    else:
+        before = prompt_leaks(r.run_dir, "visitor_x", quoted_ok_after_ms=rev["at_ms"])
+        if before:
+            problems.append(f"SB12_p3: operator metadata in Robot R's prompts (outside the person's own words): {before[:2]}")
+    ev = feed.read_jsonl(r.run_dir / "viewer" / feed.EVALUATOR_FILE)
+    marks = sorted(x["data"]["event"] for x in ev if x["lane"] == "truth_controller")
+    if marks != ["JOIN", "REVEAL"]:
+        problems.append(f"SB12_p3: evaluator truth marks {marks}, expected JOIN and REVEAL")
+    obs_text = (r.run_dir / "viewer" / feed.OBSERVER_FILE).read_text(encoding="utf-8")
+    if "truth_controller" in obs_text:
+        problems.append("SB12_p3: a controller mark is in the observer feed")
+    return problems, (f"P2 joined at {joined} ms out of view; P3 reveal at {(rev or {}).get('at_ms')} ms, "
+                      f"repair latency {(rev or {}).get('repair_latency_ms')} ms (fake model); evaluator truth marks {marks}; "
+                      f"no metadata in Robot R's prompts outside the person's quoted words")
+
+
 def panel_checks(results: dict) -> tuple[list[str], str]:
     """G4c-1 (D-117, D-118): live lines equal the rebuilt ones; Godot's panels render the same text
     as tools/transcript.py; no panel line is in any prompt (display only)."""
@@ -1079,10 +1337,12 @@ def scenario_checks(godot: str) -> int:
         director_first, director_second = director_specs(marking[0])
         g4c_first, g4c_second = g4c_specs()
         first.update(g4c_first)
+        g4c2_first, g4c2_second = g4c2_specs()
+        first.update(g4c2_first)
         first.update(npc_first)
         first.update(pulse_first)
         first.update(director_first)
-        second = dict(npc_second, **pulse_second, **director_second, **g4c_second)
+        second = dict(npc_second, **pulse_second, **director_second, **g4c_second, **g4c2_second)
         for spec in second.values():
             spec["model"] = spec["model"].replace("{root}", root.as_posix())
         jobs = scenario_jobs()
@@ -1138,6 +1398,8 @@ def scenario_checks(godot: str) -> int:
         problems += director_problems
         g4c_problems, g4c_note = g4c_checks(everything)
         problems += g4c_problems
+        g4c2_problems, g4c2_note = g4c2_checks(everything)
+        problems += g4c2_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1150,6 +1412,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  pulse (D-61): {pulse_note}; FN-1 held, FN-2 glances within 0.5 s, no zombie time, no pacing")
         print(f"  PASS  Director (G4b): {director_note}")
         print(f"  PASS  G4c-1: {g4c_note}")
+        print(f"  PASS  G4c-2: {g4c2_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)
