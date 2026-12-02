@@ -51,6 +51,8 @@ from tools.godot_check import find_godot  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
+    from range_service.console import safe_console   # noqa: PLC0415
+    safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     parser = argparse.ArgumentParser(prog="tools/run_scenario.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("scenario", help="scenario id, e.g. SB04_POLITE_BID")

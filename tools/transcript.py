@@ -264,6 +264,8 @@ def cues(run: Path, avatar: str) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from range_service.console import safe_console   # noqa: PLC0415
+    safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     parser = argparse.ArgumentParser(prog="tools/transcript.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("run", help="a run folder (as printed after 'Run folder:'), or 'latest'")

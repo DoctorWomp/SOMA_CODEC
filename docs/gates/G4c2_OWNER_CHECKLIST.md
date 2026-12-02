@@ -92,10 +92,10 @@ After Visitor X has talked with Robot R a little (about 25 s), press **F6** and 
 
 ## 6. P5: a tape from your own session
 
-Use the run of step 4 (it is no longer the latest after step 5: give its folder, printed after "Run folder:").
+`latest` here means the newest run in which you drove Visitor X (step 4's), even after the Director run of step 5.
 
 ```powershell
-uv run python tools/tape.py capture runs\<the step 4 run folder> --as visitor_x --id my_visit
+uv run python tools/tape.py capture latest --as visitor_x --id my_visit
 ```
 
 ```powershell
