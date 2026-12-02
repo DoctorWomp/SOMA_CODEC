@@ -209,6 +209,8 @@ func _process(delta: float) -> void:
 	_play_script()
 	if typing or world == null or not _keys_active():
 		return
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return                              # D-127: typing in the Director console (or any text line) is not walking
 	var input := Vector2(Input.get_axis("cam_left", "cam_right"), Input.get_axis("cam_back", "cam_forward"))
 	move(input)
 
