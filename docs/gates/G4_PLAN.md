@@ -1,6 +1,6 @@
 # G4 — Controls: Spectator, Director, Participant, layer viewer v1
 
-**Status:** G4a merged (D-90 to D-96 APPROVED, owner 2026-11-24; owner checks: [G4a](G4a_OWNER_CHECKLIST.md)). G4b merged (D-97 to D-109 PROPOSED until the owner finishes [G4b](G4b_OWNER_CHECKLIST.md)). G4c-1 (Participant, P1/P2, the two readable panels) on a draft PR; G4c-2 (P3 reveal, P4 possession, P5 tape capture) planned.
+**Status:** G4a merged (D-90 to D-96 APPROVED, owner 2026-11-24). G4b merged and G4c-1 merged with the owner's checklist fixes (D-97 to D-109 and D-115 to D-122 APPROVED, owner 2026-12-02; owner checks: [G4a](G4a_OWNER_CHECKLIST.md), [G4b](G4b_OWNER_CHECKLIST.md), [G4c-1](G4c1_OWNER_CHECKLIST.md)). Next: G4c-2 (P3 reveal, P4 possession, P5 tape capture, after-run ratings).
 **Scope:** [RANGE_V0_SCOPE.md](../RANGE_V0_SCOPE.md) §2.4 (layer viewer) and §4 (G4 row) · [INTERACTION_MODES.md](../INTERACTION_MODES.md) §2, §4–§7, §10 · [HORIZON_OPERATIONAL_ARCHITECTURE.md](../HORIZON_OPERATIONAL_ARCHITECTURE.md) (per-observer labels, D-62) · [ART_DIRECTION.md](../ART_DIRECTION.md) §3.1, §7, §8 · Blueprint §7 (modes), §18 (T06–T12), §20 (G4 gate: *T06–T12 pass via real controls*) · [DECISIONS.md](../DECISIONS.md) D-03, D-12, D-13, D-25, D-51, D-62, D-63, D-69, D-72 to D-74, D-85, D-87, D-110, D-111
 
 ## Goal
