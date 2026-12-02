@@ -25,7 +25,8 @@ extends Node3D
 ## the action gate; --spawn=AVATAR:SPAWN starts an avatar at another spawn point (a P2 entrance);
 ## --participant-script=PATH plays a participant's moves and lines (tests only).
 ## G4c-2 (D-125): --join-at=SECONDS: a P2 participant's avatar is not in the world until then, and
-## enters at its entrance (out of Robot R's view). --tape=ID --tape-as=AVATAR (D-128) replays a
+## enters at its entrance (out of Robot R's view). Replay: --rate [--rater=NAME] [--blind=LABEL] opens the
+## speech log in rating mode (D-129; --rate-script=PATH for tests). --tape=ID --tape-as=AVATAR (D-128) replays a
 ## replay tape (data/tapes/ID.json) as that avatar; --director-script=PATH (tests, D-127) types Director
 ## console lines and drives a possessed body.
 
@@ -88,6 +89,11 @@ var panels_initial := ""                # --panels=open|collapsed (tests); else 
 var join_at_s := 0.0                    # G4c-2 (D-125): -- --join-at=SECONDS, a P2 participant joins then
 var director_script_path := ""          # G4c-2 (D-127): -- --director-script=PATH (tests): console lines and driving
 var tape_id := ""                       # G4c-2 (D-128): -- --tape=ID --tape-as=AVATAR replays a tape as that avatar
+var rate_mode := false                  # G4c-2 (D-129): replay with -- --rate: rate Robot R's lines (RUN/ratings.jsonl)
+var rater_name := "owner"               # -- --rater=NAME
+var blind_label := ""                   # -- --blind=LABEL: tools/rate_batch.py hides which run (arm) this is
+var rate_script := ""                   # tests: -- --rate-script=PATH, rating keys from a file, then quit
+var rating_session: RatingSession
 var tape_as := ""
 var _director_script: Array = []
 var possession_driver: ParticipantController   # D-127: the controls of the body the Director possesses
@@ -192,6 +198,14 @@ func _read_args() -> void:
 			panels_initial = arg.trim_prefix("--panels=")
 		elif arg.begins_with("--as="):
 			participant_as = arg.trim_prefix("--as=")
+		elif arg == "--rate":
+			rate_mode = true
+		elif arg.begins_with("--rater="):
+			rater_name = arg.trim_prefix("--rater=")
+		elif arg.begins_with("--blind="):
+			blind_label = arg.trim_prefix("--blind=")
+		elif arg.begins_with("--rate-script="):
+			rate_script = arg.trim_prefix("--rate-script=")
 		elif arg.begins_with("--tape="):
 			tape_id = arg.trim_prefix("--tape=")
 		elif arg.begins_with("--tape-as="):
@@ -575,7 +589,12 @@ func _run_replay() -> void:
 	bg.add_child(help)
 	_setup_viewer(replay_dir, false, viewer_observer)
 	_setup_view_bar()
-	if panels_dump != "":
+	if rate_mode:
+		_setup_rating(help)
+	if rate_script != "":
+		await _play_rate_script(rate_script)
+		get_tree().quit(0)
+	elif panels_dump != "":
 		# G4c-1 (D-117, D-118): the panels' text exactly as rendered, for the comparison with transcript.py.
 		var observer := layer_viewer.observer
 		var out := {"observer": observer, "global": TextPanel.rendered(lines_store.global_lines, lines_store.handles),
@@ -599,6 +618,42 @@ func _run_replay() -> void:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(screenshot_path)
 		get_tree().quit(0)
+
+
+## G4c-2 (D-129): after-run ratings in the speech log. The ratings go to RUN/ratings.jsonl, beside the
+## journal (never in it); with --blind the run's name is never shown (tools/rate_batch.py).
+func _setup_rating(help: Label) -> void:
+	var run_dir := replay_dir.trim_suffix("/").get_base_dir()
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string(run_dir.path_join("run_manifest.json")))
+	rating_session = RatingSession.new()
+	rating_session.setup(run_dir.path_join("ratings.jsonl"), rater_name,
+		String(manifest.get("run_id", "")) if manifest is Dictionary else "")
+	panel_dock.set_collapsed("speech", false)
+	panel_dock.speech.enable_rating(rating_session)
+	panel_dock.refresh(true)
+	var shown := blind_label if blind_label != "" else "this run"
+	DisplayServer.window_set_title("SOMA RANGE — rating %s" % shown)
+	help.text += "
+RATING %s as %s · Up/Down: Robot R's lines · 1 👍 · 2 👎 · 3 unsure · after 👎: Q W E R T Y reason" % [
+		shown, rating_session.rater]
+
+
+## Tests: rating keys from a file, one per line ("DOWN_ARROW", "1", "2", "Q", ...), then a dump of what
+## was rated next to the file (PATH + ".done.json").
+func _play_rate_script(path: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	panel_dock.refresh(true)
+	var done := []
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		var key := line.strip_edges()
+		if key == "" or key.begins_with("#") or panel_dock.speech.rating == null:
+			continue
+		var out := panel_dock.speech.rating_key(key)
+		done.append({"key": key, "result": out})
+		await get_tree().process_frame
+	_write_json(path + ".done.json", {"lines": panel_dock.speech.rating.lines.size() if panel_dock.speech.rating else 0,
+		"steps": done, "status": panel_dock.speech.status.text})
 
 
 ## G4a end-to-end check on a finished run (tools/godot_check.py): select the observer, scrub to every

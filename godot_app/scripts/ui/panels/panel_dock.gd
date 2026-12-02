@@ -79,6 +79,7 @@ func setup(lines: LinesStore, seat_dispatcher: WorldDispatcher, camera_rig: Came
 	speech.line_clicked.connect(_seek)
 	cues.line_clicked.connect(_seek)
 	speech.tab_changed.connect(func(_t: String) -> void: refresh(true))
+	speech.rating_changed.connect(func() -> void: refresh(true))
 	speech.who_filter.item_selected.connect(func(_i: int) -> void: refresh(true))
 	speech.channel_filter.item_selected.connect(func(_i: int) -> void: refresh(true))
 	_load_prefs()

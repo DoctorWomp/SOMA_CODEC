@@ -56,9 +56,12 @@ NAME = re.compile(r"⟦([^⟦⟧]+)⟧")              # a speaker or addressee i
 
 
 def _rec(panel: str, observer: str | None, t_ms: int, text: str, who: str | None, style: str = "NORMAL",
-         director: bool = False, **_ignored: Any) -> dict[str, Any]:
-    return {"schema_version": SCHEMA_VERSION, "panel": panel, "observer": observer, "t_ms": int(t_ms), "text": text,
-            "who": who, "style": style, "director": director}
+         director: bool = False, line_id: str | None = None, **_ignored: Any) -> dict[str, Any]:
+    rec = {"schema_version": SCHEMA_VERSION, "panel": panel, "observer": observer, "t_ms": int(t_ms), "text": text,
+           "who": who, "style": style, "director": director}
+    if line_id is not None:
+        rec["line_id"] = line_id          # G4c-2 (D-129): a spoken line's journal event id, what a rating names
+    return rec
 
 
 def handles_of(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, str]]:
@@ -120,7 +123,7 @@ class GlobalLines:
                 director = (p["avatar_id"], p.get("text")) in said_by_director
                 self._out.append(_rec("GLOBAL", None, e["sim_time_ms"], speech_text(
                     e["sim_time_ms"], p["avatar_id"], p.get("addressee_id"), p.get("channel", "LOCAL"), p.get("text", ""),
-                    director), p["avatar_id"], director=director))
+                    director), p["avatar_id"], director=director, line_id=p.get("event_id")))
             elif e["kind"] == "COMMS_EVENT" and p.get("channel") == "PA":
                 sender = str(p.get("sender_id") or "PA")
                 director = sender == "director" or sender.startswith("recipe:")

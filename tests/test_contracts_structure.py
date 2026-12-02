@@ -18,6 +18,8 @@ EXPECTED = {
     # configs
     "scenario", "persona", "body", "map", "preset", "expression", "directive",
     "model_catalog", "inference", "model_registry", "pulse", "permissions", "recipe", "replay_tape",
+    # records beside a run (G4c-2)
+    "rating",
     # viewer records (G4a)
     "viewer_record",
     # shared definitions
