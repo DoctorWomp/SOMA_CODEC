@@ -30,6 +30,8 @@ from range_service.tapes import CaptureError, capture, to_yaml  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
+    from range_service.console import safe_console   # noqa: PLC0415
+    safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     parser = argparse.ArgumentParser(prog="tools/tape.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)

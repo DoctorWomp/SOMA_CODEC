@@ -34,6 +34,8 @@ from tools.godot_check import PROJECT_DIR, find_godot  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
+    from range_service.console import safe_console   # noqa: PLC0415
+    safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     parser = argparse.ArgumentParser(prog="tools/view_run.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("run", help="a run folder (as printed after 'Run folder:'), or 'latest' for the newest one")

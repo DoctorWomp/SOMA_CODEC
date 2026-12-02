@@ -34,6 +34,8 @@ def order(runs: list[Path], seed: int | None) -> list[Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from range_service.console import safe_console   # noqa: PLC0415
+    safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     parser = argparse.ArgumentParser(prog="tools/rate_batch.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("runs", nargs="+", help="run folders (or latest)")
@@ -54,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         cmd = [sys.executable, str(tool), str(run), "--rate", "--rater", args.rater, "--blind", label]
         if args.rate_script is not None:
             cmd += ["--rate-script", str(args.rate_script)]
-        code = subprocess.run(cmd, capture_output=True, text=True).returncode
+        code = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode
         r = shares(run, args.rater)
         # Saved: now it may be said which run (and so which arm) it was.
         print(f"  {label} was {run.name}: {r['rated']} of {r['lines']} lines rated ({r['up']} 👍, {r['down']} 👎, "

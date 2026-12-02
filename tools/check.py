@@ -98,6 +98,8 @@ PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
 
 
 def main(argv: list[str] | None = None) -> int:
+    from range_service.console import safe_console   # noqa: PLC0415
+    safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     args = sys.argv[1:] if argv is None else argv
     require_godot = "--require-godot" in args
 

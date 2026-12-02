@@ -367,6 +367,8 @@ def _run(cmd: list[str], timeout: int, env: dict[str, str] | None = None) -> tup
 
 
 def main(argv: list[str] | None = None) -> int:
+    from range_service.console import safe_console   # noqa: PLC0415
+    safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     args = sys.argv[1:] if argv is None else argv
     require = "--require" in args
     test_filter = ""
@@ -1154,7 +1156,9 @@ def panel_checks(results: dict) -> tuple[list[str], str]:
 
 
 def _godot_cli(cmd: list[str]) -> tuple[int, str]:
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    # Owner's PC (2026-12-02): read the tool as UTF-8, and let it write UTF-8, whatever the code page.
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, env=env)
     return proc.returncode, proc.stdout + proc.stderr
 
 
