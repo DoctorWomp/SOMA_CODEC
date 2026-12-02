@@ -25,7 +25,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from range_service.configs import CONFIGS_DIR, load_and_check  # noqa: E402
-from range_service.eval.run_paths import RunPathError, resolve_run  # noqa: E402
+from range_service.eval.run_paths import RunPathError, latest_participant_run, resolve_run  # noqa: E402
 from range_service.tapes import CaptureError, capture, to_yaml  # noqa: E402
 
 
@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     cap = sub.add_parser("capture", help="a Participant run's body as a replay tape")
-    cap.add_argument("run", help="a run folder, or 'latest'")
+    cap.add_argument("run", help="a run folder, or 'latest': the newest run in which a person drove that avatar")
     cap.add_argument("--as", dest="avatar", required=True, help="the avatar the person drove (e.g. visitor_x)")
     cap.add_argument("--id", required=True, help="the tape's id: configs/tapes/ID.yaml")
     cap.add_argument("--about", default=None, help="one line saying what the tape shows")
@@ -60,7 +60,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {step['at_ms'] / 1000:7.1f} s  {step['action']:<8} {what}" + (f" → {who}" if who and who != what else ""))
         return 0
     try:
-        run = resolve_run(args.run)
+        # "latest" here: the newest run in which a person drove that avatar (owner's checklist, 2026-12-02)
+        run = latest_participant_run(args.avatar) if str(args.run).strip().lower() == "latest" else resolve_run(args.run)
         tape = capture(run, args.avatar, args.id, args.about)
     except (RunPathError, CaptureError) as exc:
         print(f"FAIL  {exc}")
