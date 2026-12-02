@@ -161,6 +161,36 @@ You are Visitor X in SB-12 (SB-04 with a person in X's body; D-120). In the wind
 
 In any watched run (the viewer feed on, the default with `--watch`) and in `tools/view_run.py`: **F7** the speech log (bottom right: GLOBAL, everything said; LOCAL, what the focused avatar heard), **F8** the inner cues of the avatar the camera follows (its evidence and decisions in words). Names are bold, each in its own color, picked at random when the window opens. The "–" in a title bar collapses a panel to a tab at the bottom-right edge, which counts new lines and restores it. `--panels open|collapsed` sets them at start; otherwise they open as you left them (a local preference). `uv run python tools/transcript.py latest` prints the same speech lines, `--cues robot_r` the same cues (D-117, D-118).
 
+### Join late, reveal, possess, tape, rate (G4c-2)
+
+```bash
+uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --watch --model llama --entry incognito --join-at 20
+```
+
+P2 entering 20 s after the start, out of Robot R's view (D-125). Saying "I'm the tester" in the chat is P3: Robot R learns it only from your words; `summary.json` `participant.reveal` has the repair latency (D-126).
+
+```bash
+uv run python tools/run_scenario.py SB04_POLITE_BID --mode live --model llama --watch --seat director
+```
+
+P4 (D-127): in the Director console (F6) `possess visitor_x`, then W A S D and the mouse drive it, `speak <text>` (to the person in front), `speak* <text>` (anyone nearby), `gesture WAVE`; `release` hands it back. Journaled; the run is tainted; `tools/transcript.py latest` lists Robot R's lines to that body before, during and after, and flags any that read like an accusation.
+
+```bash
+uv run python tools/tape.py capture latest --as visitor_x --id my_visit
+```
+
+```bash
+uv run python tools/run_scenario.py SB04_POLITE_BID --tape my_visit --as visitor_x
+```
+
+P5 (D-128): a Participant run as a replay tape (`configs/tapes/`, contract `replay_tape`; it holds your typed words, so committing it is your choice), replayed in any scenario through the action gate; a stepped replay is repeatable.
+
+```bash
+uv run python tools/view_run.py latest --rate
+```
+
+After-run ratings (D-129): in the speech log, Up/Down choose Robot R's lines, 1 👍, 2 👎, 3 unsure, then Q W E R T Y for a reason (too early, too late, wrong person, wrong words, too much, too little); saved to `RUN/ratings.jsonl`. `tools/rate_batch.py RUN...` rates runs blind; `tools/compare_runs.py` shows the shares.
+
 ### Repeat the determinism checks under CPU load
 
 ```bash

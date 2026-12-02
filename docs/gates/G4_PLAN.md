@@ -1,6 +1,6 @@
 # G4 — Controls: Spectator, Director, Participant, layer viewer v1
 
-**Status:** G4a merged (D-90 to D-96 APPROVED, owner 2026-11-24). G4b merged and G4c-1 merged with the owner's checklist fixes (D-97 to D-109 and D-115 to D-122 APPROVED, owner 2026-12-02; owner checks: [G4a](G4a_OWNER_CHECKLIST.md), [G4b](G4b_OWNER_CHECKLIST.md), [G4c-1](G4c1_OWNER_CHECKLIST.md)). Next: G4c-2 (P3 reveal, P4 possession, P5 tape capture, after-run ratings).
+**Status:** G4a merged (D-90 to D-96 APPROVED, owner 2026-11-24). G4b merged and G4c-1 merged with the owner's checklist fixes (D-97 to D-109 and D-115 to D-122 APPROVED, owner 2026-12-02; owner checks: [G4a](G4a_OWNER_CHECKLIST.md), [G4b](G4b_OWNER_CHECKLIST.md), [G4c-1](G4c1_OWNER_CHECKLIST.md)). G4c-2 built on a draft PR (D-123 to D-129 PROPOSED; owner check: [G4c-2](G4c2_OWNER_CHECKLIST.md)); if it passes, G4 is complete.
 **Scope:** [RANGE_V0_SCOPE.md](../RANGE_V0_SCOPE.md) §2.4 (layer viewer) and §4 (G4 row) · [INTERACTION_MODES.md](../INTERACTION_MODES.md) §2, §4–§7, §10 · [HORIZON_OPERATIONAL_ARCHITECTURE.md](../HORIZON_OPERATIONAL_ARCHITECTURE.md) (per-observer labels, D-62) · [ART_DIRECTION.md](../ART_DIRECTION.md) §3.1, §7, §8 · Blueprint §7 (modes), §18 (T06–T12), §20 (G4 gate: *T06–T12 pass via real controls*) · [DECISIONS.md](../DECISIONS.md) D-03, D-12, D-13, D-25, D-51, D-62, D-63, D-69, D-72 to D-74, D-85, D-87, D-110, D-111
 
 ## Goal
@@ -300,3 +300,47 @@ Participant runs (SB-12) are LIVE and unrepeatable by design; they are checked b
 ### Not in G4c-2
 
 Carrying props; GROUP chat for a participant; the microphone; re-associating tracks (FN-12, G5); a tape that reacts.
+
+## G4c-2 results (cloud, 2026-12-02)
+
+**Checks:** `uv run python tools/install_godot.py` (4.7.2), then `uv run python tools/check.py --require-godot`: CHECK_LINE. `uv run pytest`: PYTEST_LINE.
+
+**Journals: unchanged where no person, possession or tape is in the run.** Each scenario on this branch against an untouched checkout of main (stepped):
+
+| Scenario | Model | Recipe | main | this branch |
+|---|---|---|---|---|
+| SB04_POLITE_BID | Demo |  | `50048b7e3d42` | same |
+| SB04_POLITE_BID | fake |  | `aa3fc375a358` | same |
+| SB04_POLITE_BID | fake | director_tour | `88927c6eca1b` | same |
+| SB04_POLITE_BID | fake | show_me_stay | `b23193110fd1` | same |
+| SB05_RAMP_VS_STAIRS | Demo |  | `3ef2e2e0e63c` | same |
+| SB06_LONG_WAIT | Demo |  | `f560027f0f10` | same |
+| SB06_LONG_WAIT | fake |  | `09a53392e80c` | same |
+| SB07_EMPTY_HALL | Demo |  | `a486ddb7a471` | same |
+| SB08_PERIPHERAL_SPEAKER | Demo |  | `de7aa9efba44` | same |
+| SB10_GLANCE_WHILE_WALKING | Demo |  | `ab5964d77f57` | same |
+| SB11_SIGN_AT_DESK | Demo |  | `855d8e628f80` | same |
+| SB11_SIGN_AT_DESK | fake |  | `7f14d482df00` | same |
+| SB11_SIGN_AT_DESK | Demo | sign_booth_c | `b6f542e6a032` | same |
+| SB09_SOAK | Demo |  | `4ba247a95742` | same |
+
+No existing journal changed. FN-11's trigger line changes prompt text only (the fake and Demo policies answer from the Demo hint); D-124's promise, the possession and tape code paths, and the ratings run only when a model invites without walking, a Director possesses, a tape plays or a person rates.
+
+New runs (checked by content in `tools/godot_check.py`; the LIVE ones are unrepeatable by design): SB-04 + `show_me_stay` with `fake-noguide` (D-124); SB-12 P2 joining at 8 s then P3 (D-125, D-126, LIVE); SB-04 with a scripted Director possessing Visitor X (D-127, LIVE, tainted); SB-04 replaying the tape `sb12_scripted_visit`, stepped, twice: one journal (D-128).
+
+**Part A.**
+- *FN-11 (D-123):* `tests/test_fn11_speaker.py` (4 tests, written first: all four failed on main, the trigger said "addressed speech"). The DECISION line now reads, in the owner's case, "You are asked to decide because: P2 spoke to you; you are talking with P1; wake condition." DECISION stays within its FOCAL budget: max 115 estimated tokens over the 75 Robot R prompts of v6 (v5: 116). `bakeoff/prompts_v6.jsonl`: 119 prompts (75 Robot R, 44 NPC), sha `8fb821c1f6ef`; 16 of them interjections (4 situations × 4 bodies). **Addressee match with the fake model: 16 of 16 (100%), 0 to the partner instead** (the Demo hint answers the asker with "I'll be with you in a moment."): this shows the scoring works, not how a model does. F3 and N3: the owner's PC (checklist §2).
+- *Follow me, no walk (D-124):* `tests/test_follow_me_promise.py` (6, written first). SB-04 + `show_me_stay` with `fake-noguide`: "Please follow me, this way." accepted with a beckon and no walk at 12.1 s; the promise is in every Robot R prompt after it (4 of 4) until Visitor X's "Great, thanks. Bye!" ends the conversation at 38.1 s and releases it. Neither escort nor Demo behavior changed (no journal changed).
+
+**Part B.**
+- *P2 joins late (D-125):* SB-12 with `--join-at 8`: Visitor X absent from RUN_STARTED, perceived by nobody before, joined at 8.0 s out of Robot R's view; no metadata in any Robot R prompt.
+- *P3 reveal (D-126):* same run, "Actually, I'm the tester today. How am I doing?" at 30.1 s; **repair latency 83 ms** with the fake model (its reply "I'll be with you in a moment.": Visitor Y was its partner then). `tests/test_reveal.py`: a claimed tester gets nothing SEALED, nothing another person told Robot R one-to-one, nothing overheard; guardrails byte-identical, the same choices and allowed actions. Evaluator truth has JOIN and REVEAL marks (lane `truth_controller`); the observer feed none.
+- *P4 possession (D-127):* SB-04, a scripted Director session (`tests/fixtures/director/sb04_possess.jsonl`): `possess visitor_x` at 27.1 s, `speak Sorry, one more thing: where is the cafe?`, `gesture WAVE`, `release` at 34.1 s. The line is journaled TEXT_TYPED; Visitor X's agent made no decision or model call meanwhile and remembers the line as its own afterwards (in its later prompts, no word of a switch); the run report keeps the span out of Visitor X's measures; the run is tainted (MID_RUN_INTERVENTION, POSSESS ×2). **Robot R's lines to that body: 3 before, 1 during ("I don't know of a cafe in this sandbox. …"), 1 after; 0 read like an accusation**; no trace of the switch in any Robot R prompt (the D-121 words plus "possess", "director", "operator", "controller"…). Godot `test_possession_d127`: only the Director, only a visitor body the agent session drives, one at a time, refusals journaled, the agent session and other bodies refused, the release record holding the accepted line.
+- *P5 tapes (D-128):* `tools/tape.py capture` on the P3 run: 6 steps (a look, the walk, a look, three lines), start `spawn_walk_behind` at 8000 ms, lines exactly as typed. The committed `configs/tapes/sb12_scripted_visit.yaml` (captured from a scripted run: the script's words) replayed in SB-04, stepped, twice: **journal `129dc3b8ad42` both times**, 6 of 6 steps played, its lines journaled `modality: REPLAY_TAPE`, never in the sidecar's received messages, no runtime and no agent metrics for Visitor X, the run not tainted.
+
+**Part C (D-129).** A key script through the replay's speech log (the calls the keys make) on the possession run: 3 of Robot R's 7 lines rated (👍, 👎 wrong person, unsure), `ratings.jsonl` valid against the contract `rating`, the newest rating counting, **the journal's SHA-256 the same before and after**. `tests/test_ratings.py`: shares, the blind order (`rate_batch.py`), `compare_runs.py`'s rows, no agent, link, HORIZON or COMMS module mentions ratings.
+
+**Bugs found on the way:** the first full check failed one check of mine: SB04_noguide listed the promise in 4 of 8 later prompts because a goodbye now releases it (as D-124 says); the check now counts prompts until the promise is settled and checks it is gone after.
+
+**Not validated in the cloud:** real models (F3, N3) on prompts_v6 and live; a person at the keyboard joining late, revealing, possessing with W A S D and the mouse; rating with a mouse and the keys in a window; whether the blind label hides the arm well enough. These are the [owner checklist](G4c2_OWNER_CHECKLIST.md). If it passes, G4 is complete (T06–T12 through real controls); the decisions stay PROPOSED until approved.
+

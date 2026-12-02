@@ -906,9 +906,18 @@ def g4c2_checks(results: dict) -> tuple[list[str], str]:
     rows = [json.loads(x) for x in (r.run_dir / "sidecar" / "prompts.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
     records = {json.loads(x)["decision_id"]: json.loads(x) for x in
                (r.run_dir / "sidecar" / "decision_records.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()}
+    pulse = [json.loads(x) for x in (r.run_dir / "pulse.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    settled = next(((e["at_ms"], e["event"], e.get("why")) for e in pulse if e.get("agent_id") == "robot_r"
+                    and e["event"] in ("LEAD_PROMISE_KEPT", "LEAD_PROMISE_RELEASED")), None)
+    # Every Robot R prompt after the invitation, until the promise was kept or released (a goodbye ends it).
     later = [p for p in rows if p["decision_id"].startswith("dec_robot_r_") and invite is not None
-             and records[p["decision_id"]]["based_on_tick_id"] * 1000 // 60 > invite]
+             and invite < records[p["decision_id"]]["based_on_tick_id"] * 1000 // 60 <= (settled or (10**12,))[0]]
     listed = [p for p in later if LEAD_PROMISE in p["prompt"].split("## COMMITMENTS", 1)[1].split("## ", 1)[0]]
+    after = [p for p in rows if p["decision_id"].startswith("dec_robot_r_") and settled is not None
+             and records[p["decision_id"]]["based_on_tick_id"] * 1000 // 60 > settled[0]
+             and LEAD_PROMISE in p["prompt"].split("## COMMITMENTS", 1)[1].split("## ", 1)[0]]
+    if after:
+        problems.append(f"SB04_noguide: the promise is still listed after it was {settled[1]}: {len(after)} prompts")
     if invite is None:
         problems.append("SB04_noguide: Robot R never said an invitation")
     if walked:
@@ -916,7 +925,7 @@ def g4c2_checks(results: dict) -> tuple[list[str], str]:
     if not later or len(listed) != len(later):
         problems.append(f"SB04_noguide: the promise to lead is in {len(listed)} of {len(later)} later Robot R prompts")
     notes.append(f"follow me with no walk (D-124): invitation at {invite} ms, the promise to lead listed in "
-                 f"{len(listed)}/{len(later)} later prompts")
+                 f"{len(listed)}/{len(later)} later prompts until {settled[1].lower() + ' (' + str(settled[2]) + ') at ' + str(settled[0]) + ' ms' if settled else 'the run ended'}")
     p3_problems, p3_note = reveal_checks(results["SB12_p3"])
     problems += p3_problems
     notes.append(p3_note)
