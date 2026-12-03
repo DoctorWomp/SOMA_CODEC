@@ -100,6 +100,7 @@ const TESTS := [
 	"test_no_body_drops_beyond_its_step_down_d133",
 	"test_squeezed_body_replans_then_stops_d134",
 	"test_move_to_a_person_arrives_beside_them_d134",
+	"test_up_arrow_recalls_sent_lines",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -146,6 +147,8 @@ func _ready() -> void:
 		elif arg.begins_with("--artifacts-dir="):
 			artifacts_dir = arg.trim_prefix("--artifacts-dir=")
 	DirAccess.make_dir_recursive_absolute(artifacts_dir)
+	# Lines the tests send never land in the person's own Up-arrow history (user://input_history.cfg).
+	InputHistory.default_path = artifacts_dir.path_join("input_history/tests.cfg")
 	await get_tree().process_frame
 	var passed := 0
 	var failed := 0
@@ -4535,5 +4538,108 @@ func test_move_to_a_person_arrives_beside_them_d134() -> String:
 			r.mode, r.last_goal_reached, r.get("blocked"), r.ever_stuck, gap]
 	if gap > r.radius + p.radius + Avatar.PERSON_GAP_M + 0.2 or gap < r.radius + p.radius:
 		return "the robot stopped %.2f m from the person" % gap
+	return ""
+
+
+
+# ---------- Owner, 2026-12-03: Up / Down bring back lines sent before ----------
+
+## The participant's chat line and the Director console each keep their last 10 sent lines (user://,
+## between runs; never the journal): Up shows the newest first, Down goes back to what was being typed.
+func test_up_arrow_recalls_sent_lines() -> String:
+	var keep_path := InputHistory.default_path
+	InputHistory.default_path = artifacts_dir.path_join("input_history/history.cfg")
+	if FileAccess.file_exists(InputHistory.default_path):
+		DirAccess.remove_absolute(InputHistory.default_path)
+	var problem: String = await _up_arrow_checks()
+	InputHistory.default_path = keep_path
+	return problem
+
+
+func _key(keycode: Key) -> void:
+	var k := InputEventKey.new()
+	k.keycode = keycode
+	k.pressed = true
+	get_viewport().push_input(k)
+
+
+func _up_arrow_checks() -> String:
+	# The list itself: newest first under Up, the draft back past the newest, 10 kept, a repeat moved up.
+	var h := InputHistory.create("unit")
+	if h.older("typing") != "typing":
+		return "Up with nothing sent changed the line"
+	for i in range(1, 13):
+		h.add("line %d" % i)
+	if h.entries.size() != InputHistory.MAX or h.entries[0] != "line 3":
+		return "kept %s, not the last 10" % [h.entries]
+	var seen := [h.older("draft"), h.older("x"), h.newer("x"), h.newer("x")]
+	if seen != ["line 12", "line 11", "line 12", "draft"]:
+		return "Up, Up, Down, Down gave %s" % [seen]
+	h.add("line 5")
+	if h.entries[-1] != "line 5" or Array(h.entries).count("line 5") != 1 or h.entries.size() != InputHistory.MAX:
+		return "a repeated line was not moved to the newest place, once: %s" % [h.entries]
+	if Array(InputHistory.create("unit").entries) != Array(h.entries):
+		return "the list did not last to the next window (its user:// file)"
+	if not InputHistory.create("other").entries.is_empty():
+		return "one line's history leaked into another's"
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 15.0, 8.5, PI]])
+	if not w.start_run(9, artifacts_dir.path_join("input_history.jsonl"), 10):
+		return "could not start a journaled run"
+	# The Director console: Up, Up, Down, Down through two commands and back to the half-typed line.
+	w.dispatcher.set_seat("DIRECTOR")
+	var console := DirectorPanel.create(w, null)
+	add_child(console)
+	await get_tree().process_frame
+	console.input.grab_focus()
+	for t in ["help", "help possess"]:
+		console.input.text = t
+		console.input.text_submitted.emit(t)
+	console.input.text = "half typed"
+	var got := []
+	for k in [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN]:
+		_key(k)
+		await get_tree().process_frame
+		got.append(console.input.text)
+	var focused := get_viewport().gui_get_focus_owner() == console.input
+	console.queue_free()
+	if got != ["help possess", "help", "help possess", "half typed"] or not focused:
+		w.end_run()
+		return "the Director console's Up, Up, Down, Down gave %s (the line kept the keyboard: %s)" % [got, focused]
+	# The participant's chat line: its own list, not the console's.
+	w.set_controller("visitor_x", "HUMAN_INPUT")
+	w.dispatcher.set_seat("PARTICIPANT", "visitor_x")
+	var pc := ParticipantController.new()
+	add_child(pc)
+	pc.setup(w, w.dispatcher, "visitor_x")
+	var speech := SpeechLogPanel.new()
+	add_child(speech)
+	speech.setup(w.dispatcher, pc)
+	await get_tree().process_frame
+	speech.chat.grab_focus()
+	var line := "Hi! Can you show me the demo platform, please?"
+	speech.chat.text = line
+	speech.chat.text_submitted.emit(line)
+	speech.chat.text = ""
+	_key(KEY_UP)
+	await get_tree().process_frame
+	var recalled := speech.chat.text
+	_key(KEY_UP)
+	await get_tree().process_frame
+	var stays := speech.chat.text
+	var still_typing := get_viewport().gui_get_focus_owner() == speech.chat
+	var walked: bool = w.avatars["visitor_x"].mode != Avatar.Mode.IDLE
+	speech.queue_free()
+	pc.queue_free()
+	w.end_run()
+	if recalled != line or stays != line or not still_typing:
+		return "the chat line's Up gave %s then %s (the line kept the keyboard: %s)" % [recalled, stays, still_typing]
+	if walked:
+		return "Up in the chat line moved the body"
+	var cfg := ConfigFile.new()
+	if cfg.load(InputHistory.default_path) != OK \
+			or Array(cfg.get_value("history", "participant_chat", [])) != [line] \
+			or Array(cfg.get_value("history", "director_console", [])) != ["help", "help possess"]:
+		return "the history file does not hold each line's own list"
 	return ""
 
