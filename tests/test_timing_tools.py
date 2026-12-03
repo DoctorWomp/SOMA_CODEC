@@ -66,9 +66,9 @@ def test_diagnose_takes_latest_and_prints_one_row_per_scenario_and_arm(tmp_path,
     assert [f.name for f in folders] == ["a", "b", "c"]
     rows = []
     for f in folders:
-        summ = json.loads((f / "summary.json").read_text())
+        summ = json.loads((f / "summary.json").read_text(encoding="utf-8"))
         for r in live_diag.diagnose_folder(f):
-            r.update(scenario_id=json.loads((f / "run_manifest.json").read_text())["scenario_id"],
+            r.update(scenario_id=json.loads((f / "run_manifest.json").read_text(encoding="utf-8"))["scenario_id"],
                      arm=bk.arm_name(summ["conditions"]), rendered=True, vram_warning=True, _folder=str(f))
             rows.append(r)
     summary = bk.scenario_summary(rows)
