@@ -150,7 +150,7 @@ func observe(observer: Avatar) -> Dictionary:
 	_issued[observer.avatar_id] = issued
 	for target_id in tracks:
 		issued[String(tracks[target_id]["track_id"])] = String(target_id)
-	return {
+	var packet := {
 		"schema_version": "1.0",
 		"observer_id": observer.avatar_id,
 		"based_on_tick_id": tick,
@@ -159,6 +159,11 @@ func observe(observer: Avatar) -> Dictionary:
 		"observer_pose": pose,
 		"observations": items,
 	}
+	if observer.blocked:
+		# G4d (D-134): one fact about its own motion, from its own body: it stopped short of its goal.
+		packet["self_motion"] = {"state": "BLOCKED", "since_ms": observer.blocked_since_ms,
+			"goal": {"x": _r(observer.goal.x), "y": _r(observer.goal.y), "z": _r(observer.goal.z)}}
+	return packet
 
 
 func _speech_item(listener: Avatar, eye: Vector3, speech: Dictionary, seen_now: Dictionary, tracks: Dictionary, now_ms: int) -> Dictionary:

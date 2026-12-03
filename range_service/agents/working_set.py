@@ -89,6 +89,7 @@ class WorkingSet:
     sounds: dict[str, dict[str, Any]] = field(default_factory=dict)  # G4b: event id -> {"sound_class", "level_db", "bearing", ...}
     turns: list[Turn] = field(default_factory=list)
     pose: dict[str, float] | None = None
+    self_motion: dict[str, Any] | None = None      # G4d (D-134): its own body's "blocked" fact, from the packet
     now_ms: int = 0
     tick: int = 0
     expired_count: int = 0
@@ -98,6 +99,8 @@ class WorkingSet:
         self.now_ms = packet["sim_time_ms"]
         self.tick = packet["based_on_tick_id"]
         self.pose = packet["observer_pose"]
+        # G4d (D-134): one fact about its own motion from its body ("couldn't reach the goal; blocked").
+        self.self_motion = packet.get("self_motion")
         out = Perceived()
         present: set[str] = set()
         for item in packet["observations"]:

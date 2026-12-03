@@ -93,6 +93,13 @@ const TESTS := [
 	"test_participant_fps_walking_d122",
 	"test_possession_hands_the_keyboard_to_the_body",
 	"test_possession_d127",
+	"test_fn13_beside_the_ramp_never_stays_stuck_d130",
+	"test_goal_in_a_link_footprint_resolves_d130",
+	"test_new_goal_mid_ramp_leaves_by_an_end_d131",
+	"test_escort_up_the_ramp_with_a_close_follower_d131",
+	"test_no_body_drops_beyond_its_step_down_d133",
+	"test_squeezed_body_replans_then_stops_d134",
+	"test_move_to_a_person_arrives_beside_them_d134",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -4210,3 +4217,323 @@ func test_possession_hands_the_keyboard_to_the_body() -> String:
 	console.queue_free()
 	pc.queue_free()
 	return problem
+
+
+
+
+
+# ---------- G4d (FN-13): the ramp and its edges, fixed in the host (D-130 to D-134) ----------
+
+var _move_n := 0
+
+
+func _host_move(w: RangeWorld, who: String, dest: Vector3, target := "") -> Dictionary:
+	_move_n += 1
+	var args := {"target_id": target} if target != "" else {"destination": {"x": dest.x, "z": dest.z}}
+	return w.actions.submit_host({"schema_version": "1.0", "action_request_id": "tape_%04d" % _move_n,
+		"agent_id": who, "based_on_tick_id": w.clock.tick, "action": "MOVE_TO", "args": args}, who)
+
+
+## The step-down a body may make (D-133): its config, else the default.
+func _step_limit(a: Avatar) -> float:
+	return float(a.body["motion"].get("max_step_down_m", 0.20))
+
+
+## Problems in a trace: a drop between two ticks deeper than the body's limit, or a tick spent beside the
+## ramp in mid-air (off its side: outside the footprint, above the floor, below the platform).
+func _edge_problems(w: RangeWorld, a: Avatar, pos: Array) -> String:
+	var ramp := _grow(w.registry["links"]["platform_ramp"]["footprint"], 0.05)
+	var limit := _step_limit(a) + 0.03
+	for i in range(1, pos.size()):
+		var drop: float = pos[i - 1].y - pos[i].y
+		if drop > limit:
+			return "%s dropped %.2f m in one tick at %s (its limit %.2f)" % [a.avatar_id, drop, _v(pos[i]), _step_limit(a)]
+		if not _in_poly(pos[i], ramp) and pos[i].y > 0.05 and pos[i].y < 0.55:
+			return "%s left the ramp over its side at %s" % [a.avatar_id, _v(pos[i])]
+	return ""
+
+
+## The second FN-13 case (owner, 2026-12-03): the wheeled body at (15.91, 8.17) told to go to (18.0, 7.5),
+## inside the ramp's footprint. Alone, with a person close on its far side, and as an escort with a
+## follower: it never stays STUCK, and it reaches the goal as resolved (on the ramp, by the link).
+func test_fn13_beside_the_ramp_never_stays_stuck_d130() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var n := 0
+	for case in ["alone", "person_16.3", "person_15.9", "follower"]:
+		n += 1
+		var r := w.spawn_avatar("r%d" % n, "wheeled_humanoid", Vector3(15.91, 0, 8.17), PI / 2 + 0.3)
+		var p: Avatar = null
+		if case != "alone":
+			var at := Vector3(16.3, 0, 8.95) if case != "person_15.9" else Vector3(15.9, 0, 9.0)
+			p = w.spawn_avatar("p%d" % n, "human_walker", at, PI)
+		await _ticks(3)
+		var res := _host_move(w, r.avatar_id, Vector3(18.0, 0, 7.5))
+		var pos := [r.global_position]
+		var stuck_ticks := 0
+		for i in 60 * 25:
+			await get_tree().physics_frame
+			pos.append(r.global_position)
+			if case == "follower" and i % 20 == 0:
+				p.navigate_to(r.global_position + (p.global_position - r.global_position).normalized() * 1.0)
+			if r.stuck:
+				stuck_ticks += 1
+			if r.mode == Avatar.Mode.IDLE and i > 30:
+				break
+		var res_point = res.get("resolved")
+		if not res_point is Dictionary or String(res_point.get("how", "")) != "ON_LINK":
+			return "%s: the goal inside the ramp's footprint was not resolved onto the ramp: %s" % [case, res]
+		var goal := Vector3(float(res_point["x"]), float(res_point["y"]), float(res_point["z"]))
+		if r.mode != Avatar.Mode.IDLE:
+			return "%s: the robot is still pushing at %s (STUCK %d ticks)" % [case, _v(r.global_position), stuck_ticks]
+		# Alone or with a follower it gets there. With a person standing in the only gap (closer to the
+		# ramp than the robot is wide) it may not: then it stopped and said so, after one re-plan (D-134).
+		var reached := r.global_position.distance_to(goal) <= 0.45
+		if not reached and (case == "alone" or case == "follower" or not bool(r.get("blocked"))):
+			return "%s: the robot ended at %s, not at the resolved goal %s (blocked %s)" % [case, _v(r.global_position),
+				_v(goal), r.get("blocked")]
+		if reached and stuck_ticks > 0:
+			return "%s: the robot got there but was STUCK for %d ticks on the way" % [case, stuck_ticks]
+		print("FN13 %s: %s at %s" % [case, "reached" if reached else "stopped, blocked", _v(r.global_position)])
+		var edge := _edge_problems(w, r, pos)
+		if edge != "":
+			return "%s: %s" % [case, edge]
+		r.stop()
+		r.global_position = Vector3(2.0 + n, 0, 18.5)
+		if p != null:
+			p.stop()
+			p.global_position = Vector3(2.0 + n, 0, 15.5)
+		await _ticks(3)
+	return ""
+
+
+## D-130: a destination (or a person's position) inside a ramp's or stair's footprint resolves to a
+## point the body can reach, and the result says so; ground_height knows the ramp.
+func test_goal_in_a_link_footprint_resolves_d130() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var h := w.ground_height(18.0, 7.0)
+	if absf(h - 0.6 * (18.0 - 14.8) / 7.2) > 0.01:
+		return "ground_height on the ramp is %.3f, not the ramp's surface" % h
+	w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(12.0, 0, 9.0), 0.0)
+	w.spawn_avatar("visitor_x", "human_walker", Vector3(12.0, 0, 4.0), 0.0)
+	var on_ramp := w.spawn_avatar("visitor_y", "human_walker", Vector3(19.0, 0, 7.0), -PI / 2)
+	await _ticks(3)
+	if absf(on_ramp.global_position.y - w.ground_height(19.0, 7.0)) > 0.06:
+		return "a body placed on the ramp stands at y = %.2f, not on its surface" % on_ramp.global_position.y
+	var cases := [
+		["robot_r", Vector3(18.0, 0, 7.5), "", "ON_LINK"],          # the ramp: the wheeled body may use it
+		["robot_r", Vector3(21.2, 0, 2.0), "", "NEAREST_REACHABLE"],   # the stairs: it may not
+		["visitor_x", Vector3(21.2, 0, 2.0), "", "ON_LINK"],        # a walker may
+		["robot_r", Vector3.ZERO, "visitor_y", "ON_LINK"],          # a person standing on the ramp
+		["robot_r", Vector3(12.0, 0, 12.0), "", ""],                # the floor: nothing to resolve
+	]
+	var stairs := _grow(w.registry["links"]["platform_stairs"]["footprint"], 0.0)
+	for c in cases:
+		var res := _host_move(w, String(c[0]), c[1], String(c[2]))
+		if String(res["reason_code"]) != "OK":
+			return "MOVE_TO %s was refused: %s" % [c, res]
+		var got = res.get("resolved")
+		if String(c[3]) == "":
+			if got != null:
+				return "a floor goal should not be resolved: %s" % [got]
+			continue
+		if not got is Dictionary or String(got["how"]) != String(c[3]):
+			return "MOVE_TO %s: expected %s, got %s" % [c, c[3], got]
+		var p := Vector3(float(got["x"]), float(got["y"]), float(got["z"]))
+		if String(c[3]) == "ON_LINK" and absf(p.y - w.ground_height(p.x, p.z)) > 0.02:
+			return "an ON_LINK goal should be on the surface: %s" % _v(p)
+		if String(c[3]) == "NEAREST_REACHABLE" and (_in_poly(p, stairs) or p.y > 0.05):
+			return "a NEAREST_REACHABLE goal should be on the floor outside the stairs: %s" % _v(p)
+		(w.avatars[String(c[0])] as Avatar).stop()
+	return ""
+
+
+## The first FN-13 case: a wheeled body going up the ramp is re-targeted to the floor when 0.25 m up.
+## It leaves by an end, never over a side, and reaches the new goal. The same for a walker.
+func test_new_goal_mid_ramp_leaves_by_an_end_d131() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var n := 0
+	for body_id in ["wheeled_humanoid", "human_walker"]:
+		n += 1
+		var a := w.spawn_avatar("a%d" % n, body_id, Vector3(13.0, 0, 7.0), -PI / 2)
+		await _ticks(3)
+		_host_move(w, a.avatar_id, Vector3(25.0, 0, 4.0))
+		var pos := [a.global_position]
+		var redirected := false
+		var ramp := _grow(w.registry["links"]["platform_ramp"]["footprint"], 0.05)
+		for i in 60 * 40:
+			await get_tree().physics_frame
+			pos.append(a.global_position)
+			if not redirected and a.global_position.y >= 0.25:
+				redirected = true
+				_host_move(w, a.avatar_id, Vector3(15.0, 0, 10.0))
+			if redirected and a.mode == Avatar.Mode.IDLE:
+				break
+			if redirected and pos.size() > 1 and _in_poly(pos[-2], ramp) and not _in_poly(pos[-1], ramp):
+				var x: float = pos[-1].x
+				if x > 15.3 and x < 21.7:
+					return "%s left the ramp over its side at %s" % [body_id, _v(pos[-1])]
+		if not redirected:
+			return "%s never got 0.25 m up the ramp" % body_id
+		var edge := _edge_problems(w, a, pos)
+		if edge != "":
+			return edge
+		if not a.last_goal_reached:
+			return "%s did not reach the new goal on the floor; it ended at %s" % [body_id, _v(a.global_position)]
+		a.stop()
+		a.global_position = Vector3(2.0 + n, 0, 18.5)
+		await _ticks(3)
+	return ""
+
+
+## D-131, the owner's first FN-13 run as an escort: the robot leads Visitor X up the ramp, X follows close
+## behind, then stops beside the ramp's foot; the robot, 0.25 m up, turns back to X (MOVE_TO X). It
+## leaves the ramp by its foot, never over the side, and reaches X. Then X follows again, close behind,
+## and the robot reaches the top on the ramp.
+func test_escort_up_the_ramp_with_a_close_follower_d131() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var r := w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(13.0, 0, 7.0), -PI / 2)
+	var p := w.spawn_avatar("visitor_x", "human_walker", Vector3(11.8, 0, 7.2), -PI / 2)
+	await _ticks(3)
+	_host_move(w, "robot_r", Vector3(25.0, 0, 4.0))
+	var pos := [r.global_position]
+	var turned := false
+	var waiting := false
+	var ramp := _grow(w.registry["links"]["platform_ramp"]["footprint"], 0.05)
+	for i in 60 * 40:
+		await get_tree().physics_frame
+		pos.append(r.global_position)
+		if not turned and i % 20 == 0:
+			var back := Vector3(-sin(r.rotation.y), 0, -cos(r.rotation.y)) * -0.9
+			p.navigate_to(w.ground_point(r.global_position.x + back.x, r.global_position.z + back.z))
+		if not turned and r.global_position.y >= 0.25:
+			turned = true                                   # X stops beside the foot; the robot waits, looking back
+			p.navigate_to(Vector3(15.6, 0, 8.8))
+			r.stop()
+			waiting = true
+		if waiting and p.mode == Avatar.Mode.IDLE:
+			waiting = false                                 # X has stopped there: the robot turns back to them
+			_host_move(w, "robot_r", Vector3.ZERO, "visitor_x")
+		if turned and pos.size() > 1 and _in_poly(pos[-2], ramp) and not _in_poly(pos[-1], ramp) \
+				and pos[-1].x > 15.3 and pos[-1].x < 21.7:
+			return "the robot left the ramp over its side at %s, turning back to its follower" % _v(pos[-1])
+		if turned and not waiting and r.mode == Avatar.Mode.IDLE and i > 30:
+			break
+	var edge := _edge_problems(w, r, pos)
+	if edge != "":
+		return edge
+	if r.horizontal_distance_to(p.global_position) > 1.6:
+		return "the robot did not get back to its follower: robot %s, follower %s" % [_v(r.global_position), _v(p.global_position)]
+	# Lead again: X follows close behind; the robot reaches the top by the ramp.
+	_host_move(w, "robot_r", Vector3(25.0, 0, 4.0))
+	pos = [r.global_position]
+	for i in 60 * 30:
+		await get_tree().physics_frame
+		pos.append(r.global_position)
+		if i % 20 == 0:
+			var back := Vector3(-sin(r.rotation.y), 0, -cos(r.rotation.y)) * -0.9
+			p.navigate_to(w.ground_point(r.global_position.x + back.x, r.global_position.z + back.z))
+		if r.mode == Avatar.Mode.IDLE and i > 30:
+			break
+	edge = _edge_problems(w, r, pos)
+	if edge != "":
+		return edge
+	if not r.last_goal_reached or not _on_platform(w, r.global_position):
+		return "the robot did not reach the platform; it ended at %s (stuck %s)" % [_v(r.global_position), r.ever_stuck]
+	return ""
+
+
+## D-133: no body drops more than its step-down limit anywhere on Sandbox Flats: DIRECT drives at the
+## platform's edges and off the ramp's sides, per body (the world holds the step back).
+func test_no_body_drops_beyond_its_step_down_d133() -> String:
+	var w := await _world(ALL_BODIES)
+	var starts := [
+		[Vector3(23.2, 0, 4.0), Vector3(-1, 0, 0)],     # the platform's west edge, x = 22
+		[Vector3(28.8, 0, 4.0), Vector3(1, 0, 0)],      # its east edge, x = 30
+		[Vector3(26.0, 0, 6.8), Vector3(0, 0, 1)],      # its north edge, z = 8
+		[Vector3(18.6, 0, 7.0), Vector3(0, 0, 1)],      # off the ramp's north side
+		[Vector3(18.6, 0, 7.0), Vector3(0, 0, -1)],     # off its south side
+	]
+	var n := 0
+	for body_id in ALL_BODIES:
+		for st in starts:
+			n += 1
+			var dir: Vector3 = st[1]
+			var a := w.spawn_avatar("d%d" % n, body_id, st[0], atan2(-dir.x, -dir.z))
+			a.avoidance_enabled = false
+			await _ticks(5)
+			var start_y := a.global_position.y
+			a.drive(dir * 1.0)
+			var traces := await _run([a], 60 * 4)
+			var pos: Array = traces[a.avatar_id]["pos"]
+			var lowest := start_y
+			for q in pos:
+				lowest = minf(lowest, q.y)
+			if start_y - lowest > _step_limit(a) + 0.03:
+				return "%s driven from %s toward %s went down %.2f m (its limit %.2f), ending at %s" % [
+					body_id, _v(st[0]), _v(dir), start_y - lowest, _step_limit(a), _v(a.global_position)]
+			a.stop()
+			a.global_position = Vector3(1.0 + n * 0.8, 0, 19.0)
+			await _ticks(2)
+	return ""
+
+
+## D-134: a body squeezed between a person and the ramp's side (the goal on the floor beside the ramp)
+## re-plans once, then stops: one MOVE_BLOCKED in the journal and the fact in its own next packet.
+func test_squeezed_body_replans_then_stops_d134() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var r := w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(15.91, 0, 8.17), PI / 2 + 0.3)
+	w.spawn_avatar("visitor_x", "human_walker", Vector3(16.3, 0, 8.95), PI)
+	var path := artifacts_dir.path_join("blocked.jsonl")
+	if not w.start_run(9, path, 10):
+		return "could not start a journaled run"
+	w.sensing_enabled = true
+	var packets := []
+	w.senses.sampled.connect(func(_t: int, p: Dictionary) -> void:
+		if p.has("robot_r"):
+			packets.append(p["robot_r"]))
+	await _ticks(3)
+	_host_move(w, "robot_r", Vector3(18.0, 0, 8.25))
+	for i in 60 * 30:
+		await get_tree().physics_frame
+		if r.mode == Avatar.Mode.IDLE and i > 30:
+			break
+	await _ticks(12)
+	w.end_run()
+	if r.mode != Avatar.Mode.IDLE:
+		return "the squeezed robot never stopped pushing (at %s, stuck %s)" % [_v(r.global_position), r.stuck]
+	var blocked := []
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		var e = JSON.parse_string(line)
+		if e is Dictionary and e["kind"] == "MOVE_BLOCKED":
+			blocked.append(e["payload"])
+	if r.last_goal_reached:
+		return "the robot reached its goal; the case did not squeeze it (ended at %s)" % _v(r.global_position)
+	if blocked.size() != 1 or String(blocked[0]["avatar_id"]) != "robot_r" or int(blocked[0]["replans"]) != 1:
+		return "expected one MOVE_BLOCKED for robot_r after one re-plan: %s" % [blocked]
+	var told := packets.filter(func(p: Dictionary) -> bool:
+		return p.has("self_motion") and String(p["self_motion"]["state"]) == "BLOCKED")
+	if told.is_empty():
+		return "the robot's own packet never said it was blocked"
+	return ""
+
+
+## D-134: a MOVE_TO toward a person (target_id) arrives beside them; it is never reported blocked for not
+## standing on their spot.
+func test_move_to_a_person_arrives_beside_them_d134() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var r := w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(12.0, 0, 12.0), 0.0)
+	var p := w.spawn_avatar("visitor_x", "human_walker", Vector3(16.0, 0, 12.0), PI / 2)
+	await _ticks(3)
+	_host_move(w, "robot_r", Vector3.ZERO, "visitor_x")
+	for i in 60 * 15:
+		await get_tree().physics_frame
+		if r.mode == Avatar.Mode.IDLE and i > 30:
+			break
+	var gap := r.horizontal_distance_to(p.global_position)
+	if r.mode != Avatar.Mode.IDLE or not r.last_goal_reached or bool(r.get("blocked")) or r.ever_stuck:
+		return "the robot did not arrive beside the person (mode %d, reached %s, blocked %s, stuck %s, %.2f m away)" % [
+			r.mode, r.last_goal_reached, r.get("blocked"), r.ever_stuck, gap]
+	if gap > r.radius + p.radius + Avatar.PERSON_GAP_M + 0.2 or gap < r.radius + p.radius:
+		return "the robot stopped %.2f m from the person" % gap
+	return ""
+

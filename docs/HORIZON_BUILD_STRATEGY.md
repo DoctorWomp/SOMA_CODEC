@@ -1,6 +1,6 @@
 # HORIZON build strategy: honest senses first, then PRISM one question at a time
 
-**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-21) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
+**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-22) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
 
 **Inputs:**
 - [RANGE_V0_SCOPE.md](RANGE_V0_SCOPE.md) §2.3 and §4 (G5);
@@ -299,6 +299,7 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
 | HS-19 | Non-verbal vocalizations (laughter, cheering, applause) become sound events from people, with voice features (HS-2) and no words, scripted or persona-chosen; typed participant text never gets them. |
 | HS-20 | A "Read the room" scenario family (§6.5): overheard laughter on the way, then a bid, and "Okay, enough"; friend vs one-sided roasts later, from P5 tapes. |
 | HS-21 | Power and reach (Vibe Check Protocol, 2026-12-02): permission to use a channel comes only from trusted world data, never from words or clothing (D-09; the PA check already exists, D-101); content about a person is never carried to a wider audience than it was said in (D-12 applied to the robot's own outputs), and the robot offers the task part instead; who shapes the room stays an in-the-moment observation, never a stored status (D-13). |
+| HS-22 | Form factor (owner, 2026-12-03, from FN-13): a robot's route choices and words fit its body. A wheeled Robot R never says "let's take the stairs"; it leads by the ramp and says so. Its prompt already says "ramp only, no stairs" (`runtime._body_summary`); L0 ANCHOR will carry its self-state ("on the ramp, 0.25 m up, wheeled") so HORIZON's advice and the robot's words fit it. The world still enforces it (D-31, D-130 to D-134). |
 
 ## 10. The owner's answers (2026-12-01)
 

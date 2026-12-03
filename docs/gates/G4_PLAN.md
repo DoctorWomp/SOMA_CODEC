@@ -344,3 +344,87 @@ New runs (checked by content in `tools/godot_check.py`; the LIVE ones are unrepe
 
 **Not validated in the cloud:** real models (F3, N3) on prompts_v6 and live; a person at the keyboard joining late, revealing, possessing with W A S D and the mouse; rating with a mouse and the keys in a window; whether the blind label hides the arm well enough. These are the [owner checklist](G4c2_OWNER_CHECKLIST.md). If it passes, G4 is complete (T06–T12 through real controls); the decisions stay PROPOSED until approved.
 
+
+## G4d plan: two fixes before G5 (FN-13 at the ramp; Robot R on time with two model-driven NPCs)
+
+**Scope:** FIELD_NOTES FN-13 (both cases) · the owner's `bakeoff.py diagnose` of 13 PC runs (2026-12-03) · D-31, D-37, D-42, D-47, D-54 (the host owns navigation and safety), D-75 to D-89 (per-call records, conditions, the GPU guard, D-87's target), D-115, D-122, D-127. **Rules:** the host fixes the ramp, not HORIZON or the prompts; no default of Part B changes without the owner's approval on measured PC runs; Robot R's model (F3) stays. New decisions D-130 onward, all PROPOSED. Every scenario's journal is re-hashed against main; any that changes is listed with why; `links_used` must still say `platform_ramp`.
+
+### Part A: the ramp and its edges, fixed in the host
+
+**A0. Reproduced first** (a probe in Godot, then failing tests):
+- *Second case* (owner, 2026-12-03): the wheeled body at (15.91, 8.17), MOVE_TO (18.0, 7.5). **Alone it does not stick** (it ends beside the ramp at (17.66, 8.24), the floor point nearest the goal). **With a person standing close on its far side it does:** STUCK at (15.78, 8.11) and stays pinned against the ramp's side for the rest of the run in 5 of 10 placements of the person (still or following). The goal (18.0, 7.5) lies inside the ramp's footprint at height 0; navigation plans to the floor point nearest it, along the floor's edge; avoidance steps away from the person, into the ramp's side; nothing acts on STUCK.
+- *First case:* a wheeled body sent up the ramp, re-targeted to (15.0, 10.0) at 0.25 m up (x = 17.5): it turns and drives over the ramp's side (z from 7.0 to 8.1 at y 0.24), dropping 0.24 m to the floor.
+- The code findings (goal under the ramp at height 0, the ramp a link not walkable map, the floor ending 3 cm from where the robot stood, avoidance on links, no re-plan when knocked off the path, nothing acting on STUCK, a new goal mid-link starting from the floor beside) are verified one by one in the tests below.
+
+**A1. Fixes in the world** (each a decision):
+- **Goals resolve to reachable points (D-130).** `ground_height` knows ramps and the stairs' walking surface. A MOVE_TO destination (or a person's position, for target_id) inside a link's footprint resolves to: the point on the link's centre line nearest it, at the surface, reached by the link, when the body may use that link; else the nearest point of the body's walkable floor. The action result says which (`resolved`: the point and ON_LINK or NEAREST_REACHABLE) whenever the goal lay in a footprint.
+- **Finish the link and hold its line (D-131).** A body on a link (inside its footprint) that gets a new goal first drives along the link's centre line to the end that makes the trip shorter, then plans; an ON_LINK goal is reached by navigating to the link's entry end and then driving the centre line to it. While on a link, avoidance may slow a body or move it aside but never sideways past the link's lane (inside the curbs); it still reports its velocity, so others avoid it. (Planned as "no sideways push at all"; changed when two bodies meeting on the ramp deadlocked, see results.)
+- **Curbs (D-132).** The ramp gets side curbs (visible, colliding on WORLD) inside its footprint, so the navigation meshes stay as they are and physics cannot put a body over the side. Chosen over making the ramp walkable map: smaller, physically honest, and it keeps the link (and `links_used`).
+- **A step-down limit per body (D-133).** Optional `motion.max_step_down_m` (body contract): wheeled 0.05 m, legged humanoid and quadrupeds 0.20 m (one stair step), walker 0.25 m; absent = 0.20 m. Every tick the world holds back any motion whose leading edge would step down more than that (DIRECT drive, avoidance and other bodies' pushes, a participant's walking, possession): the 0.6 m platform edges and the ramp's sides are never crossed.
+- **A stuck body stops pushing (D-134).** Stuck (3 s without moving 5 cm, or 9 s without getting 0.25 m nearer its goal), it re-plans once from where it is; if the next window is no better it stops. One journal entry `MOVE_BLOCKED` (its goal, where it stopped), and one fact about its own motion in its next observation packet (`self_motion: BLOCKED`, "couldn't reach the goal; blocked"), which Robot R's prompt shows on its own line. No invented cause, nothing about anyone (D-13).
+
+**A2. Regression tests** (Godot, in `tools/check.py`), each failing on main first: the second case (alone, with a person beside, as an escort with a follower) never stays STUCK; a goal in the ramp's footprint resolves to a reachable point; a new goal mid-ramp leaves by an end; an escort up the ramp with a close follower reaches the top on the ramp; no body drops more than its limit anywhere on Sandbox Flats (DIRECT drives at every platform and ramp edge, per body); a squeezed body re-plans, then stops with MOVE_BLOCKED and the fact in its packet; SB-05 and capability gating unchanged.
+
+**A3.** The owner's form-factor note goes to G5 as HS-22 (HORIZON_BUILD_STRATEGY §9) and a line in FN-13: route choices and words fit the body (a wheeled Robot R leads by the ramp and says so); L0 ANCHOR will carry "on the ramp, 0.25 m up, wheeled"; the world still enforces it.
+
+### Part B: Robot R on time with two model-driven NPCs
+
+- **B0. Confirm the reading** from the per-call records and the simulated shared GPU (D-83, a model): what differs between the bake-off LIVE (8%) and SB-04 rendered (25%). No change before this.
+- **B1.** `bakeoff.py diagnose` takes `latest`, `latest-N` and several runs, and prints one summary row per scenario (timeouts share, p95, the other server's busy share overall and among timeouts): safe to paste.
+- **B2. Conditions, measured before any default changes:** first the GPU guard (cap 0, hold DECISIONS) on SB-04 rendered, recorded in `summary.json` and the run folder's name, with its cost to the NPCs (their p95 and timeouts against C2 6000 ms and C1 3000 ms); then, if needed, the long tail of Robot R's LEAN answers; then NPC pacing.
+- **B3.** One PC command for the A/B: SB-04 rendered, the default vs each condition, N runs each, printing per arm Robot R's timeouts share and p95, NPC timeouts and p95, and the VRAM hygiene.
+
+### Part C
+
+`docs/gates/G4d_OWNER_CHECKLIST.md`, with no placeholders: `latest`, `latest-1`, fixed ids, or tools that find the run.
+
+## G4d results (cloud, 2026-12-03)
+
+**Checks:** `uv run python tools/install_godot.py` (4.7.2 already installed), then `uv run python tools/check.py --require-godot`: **all checks passed** (Contracts, Configs, Godot data, Tests, Godot: 91 Godot tests, the seven new ones among them; 42 scenario runs in 641 s on 4 cores). `uv run pytest`: 1127 passed, 2 skipped.
+
+**Part A (FN-13), each test written first and failing on main** (run on an untouched checkout of main with only the test file copied in):
+
+| Godot test | On main | Here |
+|---|---|---|
+| `test_goal_in_a_link_footprint_resolves_d130` | fails: ground_height on the ramp is 0.000 | passes |
+| `test_fn13_beside_the_ramp_never_stays_stuck_d130` | fails: the goal (18.0, 7.5) not resolved onto the ramp | passes: alone, with a person at (16.3, 8.95) and with a follower it reaches (18.0, 0.27, 7.0) on the ramp by its foot; with the person at (15.9, 9.0), standing in the only gap, it stops after one re-plan, MOVE_BLOCKED |
+| `test_new_goal_mid_ramp_leaves_by_an_end_d131` | fails: the wheeled body left over the side at (17.86, 0.29, 7.81) | passes (wheeled and walker) |
+| `test_escort_up_the_ramp_with_a_close_follower_d131` | fails: over the side at (18.19, 0.31, 7.81) turning back to its follower | passes |
+| `test_no_body_drops_beyond_its_step_down_d133` | fails: a legged humanoid went down 0.60 m off the platform's west edge | passes (every body, three platform edges, both ramp sides) |
+| `test_squeezed_body_replans_then_stops_d134` | fails: never stopped pushing | passes: STUCK, one re-plan, BLOCKED; one MOVE_BLOCKED; its own packet says so |
+
+The code findings, verified: the goal under the ramp at height 0 (yes: `ground_height` knew platforms only); the ramp a link, not walkable map (yes); the robot 3 cm inside the floor's edge (yes: the floor for the 0.45 m size ends at z 8.20); avoidance ignoring the ramp's edges (yes: alone the robot is fine, with a person on its far side it is pinned); never re-planning when knocked off its path (yes); nothing acting on STUCK (yes); a new goal mid-link starting from the floor beside (yes, the first case).
+
+**Found while fixing:** (1) the step-down guard first measured from the body's origin, and a box on a slope rests a few cm above the surface under its centre, so the ramp's own slope read as a 7 cm drop for the wheeled body (limit 5 cm): it now measures from the ground under the body. (2) A progress measure of "distance left" alone flagged ordinary avoidance sidesteps as stuck (`test_avoidance_crossing`, `test_visitors_reach_goals`, `test_demo_smoke` failed); the 3 s "did not move" rule is kept as it was and the "no nearer" rule runs over 9 s. (3) `navigate_to` anchored progress before the new target was set. (5) Reviewing the diff: a MOVE_TO toward a person could never "arrive" (avoidance keeps bodies about 1 m apart), so with D-134 walking up to someone would have ended in MOVE_BLOCKED; such a move now arrives beside them (`test_move_to_a_person_arrives_beside_them_d134`; no scenario uses one). (4) "No avoidance at all on a link" deadlocked two bodies meeting on the ramp; avoidance is now kept but held inside the lane (D-131's known limit: a head-on meeting on the 1.5 m ramp waits, and one stops as blocked if it lasts).
+
+**Journals** (stepped, every scenario on this branch against current main, `d22200a`):
+
+| Scenario | Model | Recipe | main | this branch |
+|---|---|---|---|---|
+| SB04_POLITE_BID | Demo |  | `50048b7e3d42` | same |
+| SB04_POLITE_BID | fake |  | `aa3fc375a358` | same |
+| SB04_POLITE_BID | fake | director_tour | `88927c6eca1b` | same |
+| SB04_POLITE_BID | fake | show_me_stay | `b23193110fd1` | same |
+| SB05_RAMP_VS_STAIRS | Demo |  | `3ef2e2e0e63c` | same |
+| SB06_LONG_WAIT | Demo |  | `f560027f0f10` | `cd35cf37bf14` (changed) |
+| SB06_LONG_WAIT | fake |  | `09a53392e80c` | `5a6e8e9eeee0` (changed) |
+| SB07_EMPTY_HALL | Demo |  | `a486ddb7a471` | same |
+| SB08_PERIPHERAL_SPEAKER | Demo |  | `de7aa9efba44` | same |
+| SB10_GLANCE_WHILE_WALKING | Demo |  | `ab5964d77f57` | same |
+| SB11_SIGN_AT_DESK | Demo |  | `855d8e628f80` | same |
+| SB11_SIGN_AT_DESK | fake |  | `7f14d482df00` | same |
+| SB11_SIGN_AT_DESK | Demo | sign_booth_c | `b6f542e6a032` | same |
+| SB09_SOAK | Demo |  | `4ba247a95742` | same |
+
+**SB-06 changed (both models), and only it.** Its tape sends `visitor_z` to (16.6, 7.6), inside the ramp's footprint. On main it pushed against the ramp's side for the rest of the run (the FN-13 bug in a scripted visitor: it moved back and forth, so STUCK never printed). Now the goal resolves onto the ramp (D-130); `visitor_y`, standing at (15.0, 8.5), is in the only way to the ramp's foot; `visitor_z` stops after one re-plan (MOVE_BLOCKED at 20.1 s) beside the ramp, where it stood on main. All 25 tape events are still played, none refused. Main's SB-06 hashes were taken again on current main (`d22200a`): unchanged since G4c-1.
+
+`links_used` still says `platform_ramp` (SB-05's checks, `test_sb05_wheeled_takes_ramp`). Capability gating is unchanged: `test_sb05_wheeled_takes_ramp`, `test_sb05_stair_climbers`, `test_robot_blocked_by_steps` pass.
+
+**Part B.**
+- *B0, the reading:* confirmed as D-135 records, from the owner's table and the scheduler: no queue time (the priority scheduler serves Robot R first); generation slower when the NPC server works at the same time; most timeouts overlap NPC calls; SB-12 (one model-driven visitor, rendered) meets the target, SB-04 (two) does not. **The simulated shared GPU** (D-83, a model, not a measurement; `tools/ab_runs.py --model fake-gpu --headless --runs 2`, SB-04 LIVE): no timeouts in either arm (its profile is lighter than the owner's PC), but the guard cut the NPC server's share of Robot R's call time from 0.31 to 0.08, Robot R's p95 from 2191 to 2153 ms, and raised the NPCs' p95 from 1305 to 1893 ms (C1, deadline 3000) and from 1262 to 2503 ms (C2, deadline 6000), with no NPC timeout. Only the PC can say whether that takes SB-04 from 25% under 10%.
+- *B1:* `bakeoff.py diagnose latest`, `latest-N`, `--last N`, with the summary per scenario and arm (tested on synthetic run folders and on the four simulated runs).
+- *B2:* scenario runs record the GPU guard in `summary.json` (`conditions`, `gpu_guard`) and now in the folder name (`_guard-decisions-cap0`), and the NPCs' cost by tier (`summary.json` `npc_calls`). The other two conditions (the answers' tail, NPC pacing) wait for the PC's A/B.
+- *B3:* `uv run python tools/ab_runs.py --runs 3` (checklist §4).
+
+**Not validated in the cloud:** real models (F3 + N3) on the PC (whether the guard brings SB-04 under 10%, its cost to the NPCs); a person walking the ramp and the platform's edge with the keys; frame times with the curbs (two small static meshes).
+

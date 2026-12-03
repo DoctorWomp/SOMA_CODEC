@@ -40,6 +40,44 @@
       "items": {
         "$ref": "#/$defs/observation_item"
       }
+    },
+    "self_motion": {
+      "description": "G4d (D-134): one fact about the observer's own motion, from its own body: it stopped short of its MOVE_TO goal because it could not get there (blocked, after one re-plan). No cause and nothing about anyone. Present only until its next accepted move.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "goal",
+        "since_ms"
+      ],
+      "properties": {
+        "state": {
+          "const": "BLOCKED"
+        },
+        "goal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          }
+        },
+        "since_ms": {
+          "$ref": "common.schema.json#/$defs/time_ms"
+        }
+      }
     }
   },
   "$defs": {

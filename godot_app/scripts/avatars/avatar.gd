@@ -14,13 +14,22 @@ extends CharacterBody3D
 ## until rig step C) keeps its head fixed to the body (head_yaw = head_pitch = 0).
 
 signal goal_reached(avatar: Avatar)
+signal move_blocked(avatar: Avatar)   # G4d (D-134): it stopped: stuck after one re-plan
 
 enum Mode { IDLE, NAVIGATE, DIRECT, TURN }
 
 const GRAVITY := 9.8
 const ARRIVE_DISTANCE_M := 0.25
+const PERSON_GAP_M := 0.4            # G4d (D-134): a MOVE_TO toward a person stops this far from their body
 const STUCK_WINDOW_TICKS := 180
 const STUCK_MIN_PROGRESS_M := 0.05
+## G4d (D-133): how far a body may step down when its config does not say (one stair step).
+const DEFAULT_STEP_DOWN_M := 0.20
+## D-134: a body that moves but gets no nearer its goal (pushed back and forth beside an edge) for this
+## long, by less than this, is stuck too. Long enough for an avoidance sidestep to pass.
+const NO_PROGRESS_TICKS := 540
+const NO_PROGRESS_M := 0.25
+const EDGE_PROBE_M := 0.06           # how far past its footprint the step-down guard looks
 const GESTURE_DURATION_TICKS := RigSpec.GESTURE_BASE_TICKS   # 1.5 s at tempo 1; tempo divides it (D-56)
 const GAZE_HOLD_TICKS := 180              # a LOOK_AT holds the head on its target for 3 s
 const AMBIENT_HOLD_TICKS := 1 << 40        # an ambient display is held until replaced (D-73)
@@ -48,6 +57,15 @@ var max_turn_rate := 1.0
 var max_backward_speed := 0.0      # D-122: 0 = cannot walk backward keeping its facing
 var max_sideways_speed := 0.0      # D-122: 0 = cannot step sideways
 var hold_yaw := NAN                # D-122: the facing a MOVE_TO keeps while walking (NAN: face the path)
+var max_step_down := DEFAULT_STEP_DOWN_M   # D-133: the deepest edge it may go down (motion.max_step_down_m)
+## G4d (D-131): a straight drive along a link's centre line ({"to": Vector3, "then": Vector3 or null}), and
+## a link leg to take after the navigation in progress ({} when none).
+var _leg := {}
+var _leg_after_nav := {}
+var blocked := false                 # D-134: it stopped because it could not reach its goal
+var _arrive_m := ARRIVE_DISTANCE_M     # D-134: how near the goal counts as there (farther for a person)
+var blocked_since_ms := -1
+var _replans := 0
 var nav_mask := Layers.NAV_FLOOR
 var mode: Mode = Mode.IDLE
 var goal := Vector3.ZERO
@@ -83,7 +101,9 @@ var _avoid_rid: RID
 var _safe_velocity := Vector3.ZERO
 var _has_safe_velocity := false
 var _progress_anchor := Vector3.ZERO
+var _progress_left := 0.0
 var _progress_ticks := 0
+var _slow_ticks := 0
 
 
 func setup(id: String, body_config: Dictionary, appearance := {}) -> void:
@@ -98,6 +118,7 @@ func setup(id: String, body_config: Dictionary, appearance := {}) -> void:
 	height = float(body_config["dimensions"]["height_m"])
 	sensor_mount_height = float(body_config["sensors"]["mount_height_m"])
 	var motion: Dictionary = body_config["motion"]
+	max_step_down = float(motion.get("max_step_down_m", DEFAULT_STEP_DOWN_M))
 	max_speed = float(motion["max_speed_m_s"])
 	max_accel = float(motion["max_accel_m_s2"])
 	max_turn_rate = float(motion["max_turn_rate_rad_s"])
@@ -226,13 +247,39 @@ func _on_safe_velocity(safe: Vector3) -> void:
 ## Walk to a point using navigation (only links this body's capabilities allow). With `face_yaw`
 ## (D-122), the body keeps turning toward that yaw instead of the path, and walks backward or
 ## sideways where the path asks, within its backward and sideways speed limits.
-func navigate_to(target: Vector3, face_yaw := NAN) -> void:
+func navigate_to(target: Vector3, face_yaw := NAN, arrive_m := ARRIVE_DISTANCE_M) -> void:
 	hold_yaw = wrapf(face_yaw, -PI, PI) if not is_nan(face_yaw) else NAN
+	_arrive_m = arrive_m
+	nav_agent.target_desired_distance = arrive_m
 	goal = target
 	last_goal_reached = false
-	nav_agent.target_position = target
+	blocked = false
+	_replans = 0
+	_leg = {}
+	_leg_after_nav = {}
 	mode = Mode.NAVIGATE
-	_reset_progress()
+	_plan_with_links(target)
+	_reset_progress()                     # after planning: progress counts toward this goal
+
+
+## G4d (D-131): links (a ramp, the stairs) are driven along their centre line. A body on a link finishes
+## it to the end that makes the trip shorter before a new path starts (never over a side); a goal on a
+## link (D-130, ON_LINK) is reached by navigating to the link's entry end, then driving the line to it.
+func _plan_with_links(target: Vector3) -> void:
+	var here := world.link_at(global_position) if world != null else ""
+	var there := world.link_at(target) if world != null else ""
+	if here != "" and there == here:
+		_leg = {"to": world.on_link_line(here, target), "then": null}
+		return
+	if here != "":
+		_leg = {"to": world.link_exit(here, global_position, target), "then": target}
+		return
+	if there != "":
+		var entry := world.link_entry(there, global_position)
+		nav_agent.target_position = entry
+		_leg_after_nav = {"to": world.on_link_line(there, target), "then": null}
+		return
+	nav_agent.target_position = target
 
 
 ## Push the body in a direction without navigation. For tests: shows that the host's
@@ -269,6 +316,8 @@ func stop() -> void:
 	mode = Mode.IDLE
 	hold_yaw = NAN
 	_direct_velocity = Vector3.ZERO
+	_leg = {}
+	_leg_after_nav = {}
 
 
 ## Turn on the spot to face `yaw` (D-29), at the body's turn rate.
@@ -507,8 +556,27 @@ func _physics_process(delta: float) -> void:
 	var wanted_speed := 0.0
 	match mode:
 		Mode.NAVIGATE:
-			if nav_agent.is_navigation_finished():
-				_arrive()
+			if not _leg.is_empty():
+				var to_end := Vector3(_leg["to"].x - global_position.x, 0, _leg["to"].z - global_position.z)
+				if to_end.length() <= (ARRIVE_DISTANCE_M if _leg["then"] != null else _arrive_m):
+					var then = _leg["then"]
+					_leg = {}
+					if then == null:
+						_arrive()
+					else:
+						nav_agent.target_position = then      # off the link: plan from its end
+						_progress_left = minf(_progress_left, _left_to_go() + NO_PROGRESS_M)
+				else:
+					dir = to_end.normalized()
+					var rest := to_end.length() + (horizontal_distance_to(goal) if _leg["then"] != null else 0.0)
+					wanted_speed = minf(max_speed, sqrt(2.0 * max_accel * maxf(rest - 0.05, 0.0)))
+			elif nav_agent.is_navigation_finished():
+				if not _leg_after_nav.is_empty():
+					_leg = _leg_after_nav                       # at the link's entry end: drive the line
+					_leg_after_nav = {}
+					_progress_left = minf(_progress_left, _left_to_go() + NO_PROGRESS_M)
+				else:
+					_arrive()
 			else:
 				var next := nav_agent.get_next_path_position()
 				var to_next := Vector3(next.x - global_position.x, 0, next.z - global_position.z)
@@ -532,9 +600,15 @@ func _physics_process(delta: float) -> void:
 		NavigationServer3D.agent_set_position(_avoid_rid, global_position)
 		NavigationServer3D.agent_set_velocity(_avoid_rid, dir * wanted_speed if mode == Mode.NAVIGATE else Vector3.ZERO)
 		if avoidance_enabled and mode == Mode.NAVIGATE and _has_safe_velocity and wanted_speed > 0.0:
-			if _safe_velocity.length() > 0.001:
-				dir = _safe_velocity.normalized()
-			wanted_speed = minf(_safe_velocity.length(), wanted_speed)
+			var safe := _safe_velocity
+			# D-131: on a link a body keeps to the link's lane: avoidance may still slow it or move it aside to
+			# let someone pass, but never sideways past the lane's edge (inside the curbs, D-132).
+			var link_id := world.link_at(global_position) if world != null else ""
+			if link_id != "":
+				safe = world.keep_in_lane(link_id, global_position, safe, footprint.y / 2)
+			if safe.length() > 0.001:
+				dir = safe.normalized()
+			wanted_speed = minf(safe.length(), wanted_speed)
 	_steer(dir, wanted_speed, delta)
 	_update_head(delta)
 	_track_progress()
@@ -559,6 +633,7 @@ func _steer(dir: Vector3, wanted_speed: float, delta: float) -> void:
 	var forward := Vector3(-sin(rotation.y), 0, -cos(rotation.y))
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed
+	_hold_edges()
 	if is_on_floor():
 		velocity.y = 0.0
 	else:
@@ -586,6 +661,7 @@ func _steer_holding(dir: Vector3, wanted_speed: float, delta: float, turning: bo
 		_hold_dir = Vector3.ZERO
 	velocity.x = _hold_dir.x * speed
 	velocity.z = _hold_dir.z * speed
+	_hold_edges()
 	if is_on_floor():
 		velocity.y = 0.0
 	else:
@@ -598,10 +674,44 @@ func _steer_holding(dir: Vector3, wanted_speed: float, delta: float, turning: bo
 			contacts[other_id] = int(contacts.get(other_id, 0)) + 1
 
 
+## G4d (D-133): the world never lets a body go over an edge deeper than its step-down limit, whoever
+## moves it (navigation, DIRECT drive, a participant's walking, a possession): the part of this tick's
+## motion that would carry its leading edge over such a drop is held back (it may still slide along the
+## edge). Pushes from other bodies go through move_and_slide too, so the same hold applies to them.
+func _hold_edges() -> void:
+	if world == null:
+		return
+	var v := Vector2(velocity.x, velocity.z)
+	if v.length() < 0.0001:
+		return
+	if _safe_step(v.normalized()):
+		return
+	var keep := Vector2.ZERO
+	for axis in [Vector2(v.x, 0.0), Vector2(0.0, v.y)]:
+		if axis.length() > 0.0001 and _safe_step(axis.normalized()):
+			keep += axis
+	velocity.x = keep.x
+	velocity.z = keep.y
+
+
+func _safe_step(dir: Vector2) -> bool:
+	var reach := radius + EDGE_PROBE_M
+	var here := Vector2(global_position.x, global_position.z)
+	# The ground under the body, not its origin: on a slope a box rests a few cm above the surface point
+	# below its centre, which read a ramp's own slope as a drop.
+	var base := minf(global_position.y, world.ground_height(here.x, here.y))
+	var side := Vector2(-dir.y, dir.x) * minf(footprint.y, footprint.x) * 0.5
+	for offset in [Vector2.ZERO, side, -side]:
+		var p: Vector2 = here + dir * reach + offset
+		if base - world.ground_height(p.x, p.y) > max_step_down + 0.01:
+			return false
+	return true
+
+
 func _arrive() -> void:
 	mode = Mode.IDLE
 	hold_yaw = NAN
-	last_goal_reached = horizontal_distance_to(goal) <= ARRIVE_DISTANCE_M + 0.15 and absf(global_position.y - goal.y) < 0.3
+	last_goal_reached = horizontal_distance_to(goal) <= _arrive_m + 0.15 and absf(global_position.y - goal.y) < 0.3
 	goal_reached.emit(self)
 
 
@@ -613,25 +723,89 @@ func _on_link_reached(details: Dictionary) -> void:
 
 func _reset_progress() -> void:
 	_progress_anchor = global_position
+	_progress_left = _left_to_go()
 	_progress_ticks = 0
+	_slow_ticks = 0
 	stuck = false
 
 
-## Flags an avatar that has tried to navigate for 3 s without moving 5 cm.
+## G4d (D-134): how far the body still has to go: along the current link leg and the goal beyond it, or
+## along its navigation path (to the next path point, then the rest of the path). Progress is this
+## getting shorter, not the body moving: a body pushed back and forth beside an edge moves but gets nowhere.
+func _left_to_go() -> float:
+	if not _leg.is_empty():
+		var rest := horizontal_distance_to(_leg["to"])
+		return rest + (Vector2(_leg["to"].x - goal.x, _leg["to"].z - goal.z).length() if _leg["then"] != null else 0.0)
+	# The link leg still to come after this navigation (D-131), so the measure does not jump when it starts.
+	var after := 0.0
+	if not _leg_after_nav.is_empty():
+		var t := nav_agent.target_position
+		after = Vector2(_leg_after_nav["to"].x - t.x, _leg_after_nav["to"].z - t.z).length()
+	if nav_agent == null or nav_agent.get_current_navigation_path().is_empty():
+		return horizontal_distance_to(nav_agent.target_position if nav_agent != null else goal) + after
+	var path := nav_agent.get_current_navigation_path()
+	var i := clampi(nav_agent.get_current_navigation_path_index(), 0, path.size() - 1)
+	var total := horizontal_distance_to(path[i])
+	for k in range(i + 1, path.size()):
+		total += Vector2(path[k].x - path[k - 1].x, path[k].z - path[k - 1].z).length()
+	return total + after
+
+
+## Flags an avatar that has tried to navigate for 3 s without moving 5 cm. G4d (D-134): a stuck body
+## re-plans once from where it is; stuck again after that, it stops pushing and says so (one journal
+## entry MOVE_BLOCKED; its own next packet carries the fact).
 func _track_progress() -> void:
 	if mode != Mode.NAVIGATE:
 		_reset_progress()
 		return
 	_progress_ticks += 1
-	if _progress_ticks < STUCK_WINDOW_TICKS:
+	_slow_ticks += 1
+	var still := false
+	if _progress_ticks >= STUCK_WINDOW_TICKS:
+		still = horizontal_distance_to(_progress_anchor) < STUCK_MIN_PROGRESS_M     # as before G4d: did not move
+		_progress_anchor = global_position
+		_progress_ticks = 0
+	var nowhere := false
+	if _slow_ticks == 2:
+		_progress_left = _left_to_go()           # the path exists now (it is computed on the first physics frames)
+	if _slow_ticks >= NO_PROGRESS_TICKS:
+		nowhere = _progress_left - _left_to_go() < NO_PROGRESS_M      # moved, but got no nearer (D-134)
+		_progress_left = _left_to_go()
+		_slow_ticks = 0
+	if not (still or nowhere):
+		if _progress_ticks == 0:
+			stuck = false
 		return
-	var moved := horizontal_distance_to(_progress_anchor)
-	if moved < STUCK_MIN_PROGRESS_M and not stuck:
-		stuck = true
-		ever_stuck = true
+	if not stuck:
 		print("STUCK %s at (%.2f, %.2f, %.2f) heading to (%.2f, %.2f, %.2f)" % [
 			avatar_id, global_position.x, global_position.y, global_position.z, goal.x, goal.y, goal.z])
-	elif moved >= STUCK_MIN_PROGRESS_M:
-		stuck = false
-	_progress_anchor = global_position
-	_progress_ticks = 0
+	stuck = true
+	ever_stuck = true
+	if _replans < 1:
+		_replans += 1
+		var keep_replans := _replans
+		navigate_to(goal, hold_yaw, _arrive_m)   # re-plan from where it is (links finished first, D-131)
+		_replans = keep_replans
+		stuck = true
+		return
+	_block()
+
+
+func _block() -> void:
+	mode = Mode.IDLE
+	hold_yaw = NAN
+	_leg = {}
+	_leg_after_nav = {}
+	blocked = true
+	blocked_since_ms = SimClock.ms_at(world.clock.tick) if world != null and world.clock != null else 0
+	last_goal_reached = false
+	speed = 0.0
+	velocity = Vector3.ZERO
+	print("BLOCKED %s at (%.2f, %.2f, %.2f) heading to (%.2f, %.2f, %.2f)" % [
+		avatar_id, global_position.x, global_position.y, global_position.z, goal.x, goal.y, goal.z])
+	if world != null:
+		world.journal_write("MOVE_BLOCKED", avatar_id, {"avatar_id": avatar_id,
+			"goal": {"x": snappedf(goal.x, 0.01), "y": snappedf(goal.y, 0.01), "z": snappedf(goal.z, 0.01)},
+			"at": {"x": snappedf(global_position.x, 0.01), "y": snappedf(global_position.y, 0.01), "z": snappedf(global_position.z, 0.01)},
+			"replans": _replans})
+	move_blocked.emit(self)

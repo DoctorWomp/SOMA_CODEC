@@ -230,6 +230,7 @@ class AgentRuntime:
         self.places: dict[str, dict[str, float]] = dict(places or {})   # public floor-plan places (Demo policy)
         # G4c-2 (D-127): a person drives this body (the Director possesses it): no decisions, no model calls.
         self.possessed = False
+        self._blocked_seen: Any = None                    # G4d (D-134): the stop it already decided on
         self.possessions: list[dict[str, Any]] = []       # [{"from_ms", "to_ms", "remembered"}] (evaluator)
         self._moving = False
         if pulse is not None:
@@ -351,6 +352,15 @@ class AgentRuntime:
         if self._replan_due:
             self._replan_due = False
             triggers.append("ACTION_REJECTED")
+        blocked = self.ws.self_motion
+        if blocked and blocked.get("since_ms") != self._blocked_seen:
+            # G4d (D-134): its body could not reach the goal and stopped: decide again (once per stop).
+            self._blocked_seen = blocked.get("since_ms")
+            self.travel_to = None
+            if self.escort is not None:
+                self._log("ESCORT_END", partner=self.escort["partner"], why="BLOCKED")
+                self.escort = None
+            triggers.append("MOVE_BLOCKED")
 
         before = self.cognition.level
         signals = self._update_cognition(p, bool(p.addressed), packet)
@@ -1461,8 +1471,9 @@ class AgentRuntime:
             return
         if result["accepted"]:
             if sent["action"] == "MOVE_TO":
-                # G3f (SB-10): where it is walking, from its own accepted move (no speed in the packet).
-                self.travel_to = sent.get("destination")
+                # G3f (SB-10): where it is walking, from its own accepted move (no speed in the packet);
+                # G4d (D-130): the point the world resolved it to, when the goal was on a ramp or the stairs.
+                self.travel_to = result.get("resolved") or sent.get("destination")
                 if self.escort is not None and self._escort_move({"action": "MOVE_TO", "args": {"destination": sent.get("destination")}}):
                     self.escort["walking"] = True          # FN-8: the escort's walk is under way
                     self._settle_leads(self.escort["partner"], "FULFILLED", "walks with them")   # D-124
@@ -1589,7 +1600,7 @@ class AgentRuntime:
 
 
 _TRIGGER_ORDER = ["START", "ADDRESSED_SPEECH", "DIRECTED_GESTURE", "DIRECTED_EXPRESSION", "PERSON_NEAR",
-                  "PARTNER_LEFT", "GROUP_INVITE", "ACTION_REJECTED", "COMMITMENT_DUE", "TASK_STEP",
+                  "PARTNER_LEFT", "GROUP_INVITE", "ACTION_REJECTED", "MOVE_BLOCKED", "COMMITMENT_DUE", "TASK_STEP",
                   "WAKE_CONDITION", "PULSE_REVIEW"]
 
 

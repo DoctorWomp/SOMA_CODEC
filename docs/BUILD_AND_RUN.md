@@ -191,6 +191,22 @@ uv run python tools/view_run.py latest --rate
 
 After-run ratings (D-129): in the speech log, Up/Down choose Robot R's lines, 1 👍, 2 👎, 3 unsure, then Q W E R T Y for a reason (too early, too late, wrong person, wrong words, too much, too little); saved to `RUN/ratings.jsonl`. `tools/rate_batch.py RUN...` rates runs blind; `tools/compare_runs.py` shows the shares.
 
+### Robot R's timing with two model-driven NPCs (G4d)
+
+```bash
+uv run python tools/bakeoff.py diagnose latest-2 latest-1 latest
+```
+
+Robot R's calls in those runs (also `--last N`, or run folders), with one summary row per scenario and arm: timeouts and their share (D-87's target: at most 10%), p95, generated tokens, the NPC server's busy share overall and among Robot R's timeouts, the NPCs' calls by tier against their deadlines, runs with a VRAM warning. Counts only; written to `results/bakeoff/diagnosis.md` (D-135).
+
+```bash
+uv run python tools/ab_runs.py --runs 3
+```
+
+SB-04 rendered (F3 + N3), the default and the GPU guard (cap 0, hold DECISIONS) in turn, N runs each: per arm, Robot R's and the NPCs' timeouts and p95 and the VRAM hygiene (`results/ab/`). No default changes from it. `--model fake-gpu --headless` runs it on the simulated GPU (a model, D-83). A run's folder name carries its non-default conditions (`_guard-decisions-cap0`).
+
+The ramp (FN-13, D-130 to D-134): a goal on the ramp or the stairs resolves to a point the body can reach (the action result says so), a body on the ramp finishes it by an end, the ramp has side curbs, every body has a step-down limit (`motion.max_step_down_m`), and a stuck body re-plans once then stops (`MOVE_BLOCKED` in the journal, `BLOCKED` in godot.log, the fact in its own packet).
+
 ### Repeat the determinism checks under CPU load
 
 ```bash

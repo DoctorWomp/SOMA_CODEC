@@ -10,6 +10,7 @@ motion:
   max_speed_m_s: 1.4
   max_accel_m_s2: 1.5
   max_turn_rate_rad_s: 3.0
+  max_step_down_m: 0.25   # G4d (D-133): a person steps down a kerb, not off a 0.6 m platform
   max_backward_speed_m_s: 0.7   # D-122: people step back at about half their walking speed
   max_sideways_speed_m_s: 0.8   # and sidestep a little faster than that
 reach_m: 0.7

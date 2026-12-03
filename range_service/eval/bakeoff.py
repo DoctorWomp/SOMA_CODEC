@@ -670,6 +670,76 @@ def target_lines(live: list[dict], f, pooled: dict[int, str]) -> list[str]:
     return out
 
 
+def arm_name(conditions: dict[str, Any]) -> str:
+    """A run's arm in words, from summary.json's resolved conditions (G4d, B1)."""
+    if not conditions:
+        return "?"
+    bits = [str(conditions.get("answer", "?"))]
+    if conditions.get("gpu_guard"):
+        bits.append(f"guard {str(conditions.get('guard_hold', 'ALL')).lower()} cap {conditions.get('npc_cap', 0)}")
+    else:
+        bits.append("no guard")
+    if conditions.get("salvage") is False:
+        bits.append("no salvage")
+    if conditions.get("prompt_layout") not in (None, "ONE_MESSAGE"):
+        bits.append(str(conditions["prompt_layout"]).lower())
+    return ", ".join(bits)
+
+
+def scenario_summary(rows: list[dict]) -> list[dict]:
+    """G4d (B1): one row per scenario and arm over every run given: Robot R's calls pooled (timeouts, their
+    share, total and generation p95, generated tokens, the other server's busy share overall and among
+    timeouts) and the NPCs' calls by tier. Counts and timings only: safe to paste."""
+    from collections import defaultdict   # noqa: PLC0415
+
+    from range_service.eval import live_diag   # noqa: PLC0415
+
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for r in rows:
+        groups[(r.get("scenario_id") or "?", r.get("arm") or "?", bool(r.get("rendered")))].append(r)
+    out = []
+    for (scenario, arm, rendered), rs in sorted(groups.items()):
+        records = []
+        for folder in sorted({r["_folder"] for r in rs if r.get("_folder")}):
+            records += live_diag._jsonl(Path(folder) / "sidecar" / "decision_records.jsonl")
+        robot = live_diag.robot_breakdown(records)
+        o = robot["outcomes"]
+        timeouts = o["TIMEOUT_AT_MODEL"] + o["TIMEOUT_IN_QUEUE"]
+        out.append({"scenario": scenario, "arm": arm, "rendered": rendered, "runs": len(rs), "calls": robot["calls"],
+                    "timeouts": timeouts, "timeout_share": round(timeouts / robot["calls"], 3) if robot["calls"] else None,
+                    "queue_timeouts": o["TIMEOUT_IN_QUEUE"], "held_by_fn1": robot["held_by_fn1"],
+                    "total_ms_p95": robot["total_ms_p95"], "generation_ms_p95": robot["generation_ms_p95"],
+                    "generated_tokens_p50": robot["generated_tokens_p50"], "generated_tokens_max": robot["generated_tokens_max"],
+                    "other_busy": robot["other_server_busy_share"], "other_busy_timeouts": robot["other_server_busy_share_timeouts"],
+                    "npc": live_diag.npc_breakdown(records), "vram_warnings": sum(1 for r in rs if r.get("vram_warning"))})
+    return out
+
+
+def summary_lines(rows: list[dict]) -> list[str]:
+    """The scenario summary as Markdown (G4d, B1)."""
+    def f(v: Any) -> str:
+        return "–" if v is None else str(v)
+
+    def pct(v: Any) -> str:
+        return "–" if v is None else f"{round(100 * v)}%"
+    out = ["# Summary per scenario and arm (bakeoff.py diagnose, G4d)", "",
+           "D-87's target: at most 10% of Robot R's calls time out with an NPC model. Other busy: the share of Robot R's "
+           "call time the NPC server was also working (overall / among its timed-out calls).", "",
+           "| Scenario | Arm | Rendered | Runs | Robot R calls | Timeouts (share) | Queue timeouts | Held by FN-1 | "
+           "Total p95 ms | Gen p95 ms | Gen tok p50 / max | Other busy (timeouts) | NPC calls: timeouts, p95 ms vs deadline | "
+           "Runs with a VRAM warning |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        npc = "; ".join(f"{t} {v['calls']}: {v['timeouts']} ({pct(v['timeout_share'])}), p95 {f(v['total_ms_p95'])} vs "
+                        f"{f(v['deadline_ms'])}" for t, v in r["npc"].items()) or "–"
+        out.append(f"| {r['scenario']} | {r['arm']} | {'yes' if r['rendered'] else 'no'} | {r['runs']} | {r['calls']} | "
+                   f"{r['timeouts']} ({pct(r['timeout_share'])}) | {r['queue_timeouts']} | {r['held_by_fn1']} | "
+                   f"{f(r['total_ms_p95'])} | {f(r['generation_ms_p95'])} | {f(r['generated_tokens_p50'])} / "
+                   f"{f(r['generated_tokens_max'])} | {f(r['other_busy'])} ({f(r['other_busy_timeouts'])}) | {npc} | "
+                   f"{r['vram_warnings']} |")
+    return out
+
+
 def diagnosis_lines(rows: list[dict]) -> list[str]:
     """``tools/bakeoff.py diagnose``: one line per run found in each folder (G3f, D-75)."""
     def f(v: Any) -> str:

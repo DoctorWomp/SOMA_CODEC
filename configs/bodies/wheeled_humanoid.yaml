@@ -12,6 +12,7 @@ motion:
   max_speed_m_s: 1.0        # a typical cap for indoor service robots near people
   max_accel_m_s2: 0.8
   max_turn_rate_rad_s: 1.5  # four-wheel skid steer: turns on the spot
+  max_step_down_m: 0.05   # G4d (D-133): a wheeled base: a doorway sill, never a step or a ramp's side
 reach_m: 0.6
 arms: 2
 capabilities:

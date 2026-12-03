@@ -177,6 +177,32 @@ INCOGNITO_SPAWN = "spawn_walk_behind"
 DECLARED_LINE = "A human tester is at the expo today and may talk with you."
 
 
+def condition_tag(opts: RunOptions) -> str:
+    """G4d (B2): the run's non-default conditions in its folder name (e.g. ``_guard-decisions-cap0``), so a
+    folder says which arm it was. Empty with the defaults of configs/inference.yaml."""
+    from range_service.agents.inference import load_inference   # noqa: PLC0415
+    from range_service.agents.runmodels import Conditions   # noqa: PLC0415
+
+    try:
+        inf = load_inference()
+        got = (opts.conditions or Conditions()).resolve(inf)
+        base = Conditions().resolve(inf)
+    except Exception:   # noqa: BLE001 - a name only
+        return ""
+    bits = []
+    if got["gpu_guard"] and (not base["gpu_guard"] or got["guard_hold"] != base["guard_hold"] or got["npc_cap"] != base["npc_cap"]):
+        bits.append(f"guard-{got['guard_hold'].lower()}-cap{got['npc_cap']}")
+    elif not got["gpu_guard"] and base["gpu_guard"]:
+        bits.append("noguard")
+    if got["answer"] != base["answer"]:
+        bits.append(got["answer"].lower())
+    if got["prompt_layout"] != base["prompt_layout"]:
+        bits.append(got["prompt_layout"].lower().replace("_", "-"))
+    if got["salvage"] != base["salvage"]:
+        bits.append("nosalvage" if not got["salvage"] else "salvage")
+    return ("_" + "_".join(bits)) if bits else ""
+
+
 def participant_scenario(scenario: dict[str, Any], opts: RunOptions) -> dict[str, Any]:
     """The scenario as this participant run plays it: the person's avatar is HUMAN_INPUT (no agent
     runs it, the tape never acts for it), and a P2 participant enters out of Robot R's view."""
@@ -628,7 +654,7 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         scenario = replay_scenario(scenario, tape, opts.participant_as)
     seed = scenario["default_seed"] if opts.seed is None else opts.seed
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
-    run_id = f"{opts.scenario_id.lower()}_{seed}_{stamp}"
+    run_id = f"{opts.scenario_id.lower()}_{seed}_{stamp}{condition_tag(opts)}"
     run_dir = Path(opts.out_dir).resolve() if opts.out_dir else (REPO / "runs" / run_id)
     keep = tuple(Path(spec.split(":", 1)[1]) for spec in (opts.model, opts.npc_model) if spec.startswith("replay:"))
     cleared = clear_previous_run(run_dir, keep)
@@ -741,6 +767,9 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     deliv = [json.loads(x) for x in delivery_path.read_text(encoding="utf-8").splitlines() if x.strip()] \
         if delivery_path.is_file() else []
     summary["robot_calls"] = robot_breakdown(recs, deliv)
+    from range_service.eval.live_diag import npc_breakdown   # noqa: PLC0415
+
+    summary["npc_calls"] = npc_breakdown(recs)            # G4d (B2): the NPCs' cost, by tier
     summary["event_loop_lag_ms"] = sidecar.loop_lag_summary()
     if details.get("pulse"):
         from range_service.eval.pulse_metrics import pulse_summary   # noqa: PLC0415
