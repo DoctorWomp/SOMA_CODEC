@@ -60,3 +60,28 @@ def test_tape_capture_latest_is_the_newest_run_a_person_drove_that_avatar_in(tmp
     assert latest_participant_run("visitor_x", tmp_path) == person.resolve()
     with pytest.raises(RunPathError, match="visitor_y"):
         latest_participant_run("visitor_y", tmp_path)
+
+
+def test_latest_minus_n_counts_back_from_the_newest(tmp_path):
+    """Owner's G4c-2 checklist (2026-12-02): "rate_batch.py runs\\<run A> runs\\<run B>" and the same
+    for compare_runs.py were typed literally; two runs are now "latest-1 latest"."""
+    oldest = _run(tmp_path, "sb04_a", 1000)
+    middle = _run(tmp_path, "sb04_b", 2000)
+    newest = _run(tmp_path, "sb04_c", 3000)
+    assert resolve_run("latest-0", tmp_path) == newest.resolve()
+    assert resolve_run("latest-1", tmp_path) == middle.resolve()
+    assert resolve_run("Latest - 2", tmp_path) == oldest.resolve()
+    with pytest.raises(RunPathError, match="only 3 run folders"):
+        resolve_run("latest-3", tmp_path)
+
+
+def test_compare_runs_explains_a_placeholder_instead_of_a_traceback(tmp_path, monkeypatch, capsys):
+    from tools import compare_runs
+
+    monkeypatch.chdir(tmp_path)
+    assert compare_runs.main(["runs\\<run A>", "runs\\<run B>"]) == 2
+    out = capsys.readouterr().out
+    assert out.startswith("FAIL") and "latest-1" in out
+    _run(tmp_path, "unfinished", 1000)                              # a manifest but no summary.json
+    assert compare_runs.main(["unfinished"]) == 2
+    assert "no summary.json" in capsys.readouterr().out

@@ -2,6 +2,7 @@
 
     uv run python tools/compare_runs.py runs/<pulse on> runs/<pulse off>
     uv run python tools/compare_runs.py runs/<headless> runs/<rendered> --agent robot_r
+    uv run python tools/compare_runs.py latest-1 latest        (the two newest runs)
 
 For the pulse on/off and headless/rendered comparisons: keep the scene, seed, models and render
 preset the same and change one thing. Prints a Markdown table of what each run measured: offered
@@ -109,11 +110,20 @@ def main(argv: list[str] | None = None) -> int:
     safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     parser = argparse.ArgumentParser(prog="tools/compare_runs.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("runs", nargs="+", type=Path)
+    parser.add_argument("runs", nargs="+", help="run folders, or latest / latest-1 (the run before the newest)")
     parser.add_argument("--agent", default="robot_r")
     args = parser.parse_args(argv)
-    cols = [column(r, args.agent) for r in args.runs]
-    names = [r.name[-28:] for r in args.runs]
+    from range_service.eval.run_paths import RunPathError, resolve_run   # noqa: PLC0415
+    try:
+        runs = [resolve_run(r) for r in args.runs]
+        for r in runs:
+            if not (r / "summary.json").is_file():
+                raise RunPathError(f"{r} has no summary.json: give a finished run folder")
+    except RunPathError as exc:
+        print(f"FAIL  {exc}")     # owner's G4c-2 checklist: a placeholder path gave a traceback
+        return 2
+    cols = [column(r, args.agent) for r in runs]
+    names = [r.name[-28:] for r in runs]
     print("| measure | " + " | ".join(names) + " |")
     print("|---|" + "---|" * len(names))
     for key in cols[0]:
