@@ -120,6 +120,12 @@
           "type": "number",
           "minimum": 0,
           "maximum": 10
+        },
+        "max_step_down_m": {
+          "description": "G4d (D-133): the deepest edge the body may go down (a platform's edge, a ramp's side); the world holds back any motion over a deeper drop, whoever moves the body. Absent: 0.20 m (one stair step).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },

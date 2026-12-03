@@ -47,7 +47,8 @@
         "SCENARIO_EVENT",
         "EXPRESSION_SHOWN",
         "RUN_ENDED",
-        "INTERVENTION"
+        "INTERVENTION",
+        "MOVE_BLOCKED"
       ]
     },
     "actor_id": {
@@ -312,6 +313,22 @@
         "properties": {
           "payload": {
             "$ref": "#/$defs/intervention_journal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "MOVE_BLOCKED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/move_blocked"
           }
         }
       }
@@ -899,6 +916,67 @@
           }
         }
       ]
+    },
+    "move_blocked": {
+      "description": "G4d (D-134): a body that could not reach its MOVE_TO goal stopped pushing: stuck for one window, re-planned once, stuck again. Its goal and where it stopped; no cause and nothing about anyone (D-13).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "avatar_id",
+        "goal",
+        "at",
+        "replans"
+      ],
+      "properties": {
+        "avatar_id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "goal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          }
+        },
+        "at": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          }
+        },
+        "replans": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        }
+      }
     }
   }
 }

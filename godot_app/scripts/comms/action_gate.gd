@@ -101,8 +101,10 @@ func submit(request, controlled: Array) -> Dictionary:
 		if recent.size() > RATE_LIMIT:
 			outcome = "RATE_LIMITED"
 	var events: Array = []
+	var done_extra := {}
 	if outcome == "OK":
 		var done := _execute(world.avatars[agent_id], String(req["action"]), req["args"])
+		done_extra = done
 		outcome = done["reason_code"]
 		if done.get("event_id", "") != "":
 			events.append(done["event_id"])
@@ -116,6 +118,8 @@ func submit(request, controlled: Array) -> Dictionary:
 		"resulting_event_ids": events,
 		"resolved_at_tick_id": tick,
 	}
+	if outcome == "OK" and done_extra.has("resolved"):
+		result["resolved"] = done_extra["resolved"]       # G4d (D-130)
 	resolved.append({"request": req, "result": result})
 	world.journal_write("ACTION_RESOLVED", result["agent_id"], {"request": req, "result": result})
 	return result
@@ -240,13 +244,17 @@ func _execute(agent: Avatar, action: String, args: Dictionary) -> Dictionary:
 						or float(d.get("z", -1)) < 0 or float(d.get("z", -1)) > bounds.y:
 					return {"reason_code": "TARGET_UNKNOWN"}
 				dest = world.ground_point(float(d["x"]), float(d["z"]))
-			if args.has("face_yaw_rad"):
+			if args.has("face_yaw_rad") and not agent.can_hold_facing():
 				# D-122: walk while keeping a facing, only for a body that can step back or sideways.
-				if not agent.can_hold_facing():
-					return {"reason_code": "CAPABILITY_DENIED"}
-				agent.navigate_to(dest, float(args["face_yaw_rad"]))
-				return ok
-			agent.navigate_to(dest)
+				return {"reason_code": "CAPABILITY_DENIED"}
+			# G4d (D-130): a goal inside a ramp's or stair's footprint becomes a point this body can reach,
+			# and the result says which.
+			var res := world.resolve_goal(agent.body, dest)
+			if not res.is_empty():
+				dest = res["point"]
+				ok["resolved"] = {"x": snappedf(dest.x, 0.01), "y": snappedf(dest.y, 0.01), "z": snappedf(dest.z, 0.01),
+					"how": res["how"]}
+			agent.navigate_to(dest, float(args["face_yaw_rad"]) if args.has("face_yaw_rad") else NAN)
 			return ok
 		"TURN_TO", "LOOK_AT":
 			if args.has("yaw_rad"):

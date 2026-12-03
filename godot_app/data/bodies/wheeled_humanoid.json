@@ -18,7 +18,8 @@
     "motion": {
       "max_speed_m_s": 1.0,
       "max_accel_m_s2": 0.8,
-      "max_turn_rate_rad_s": 1.5
+      "max_turn_rate_rad_s": 1.5,
+      "max_step_down_m": 0.05
     },
     "reach_m": 0.6,
     "arms": 2,

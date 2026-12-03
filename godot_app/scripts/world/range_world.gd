@@ -531,6 +531,83 @@ func ground_point(x: float, z: float) -> Vector3:
 	return Vector3(x, ground_height(x, z), z)
 
 
+# ---------------- G4d (FN-13): links as the world drives them (D-130, D-131) ----------------
+
+const LINK_EXIT_M := 0.3     # a link leg ends this far past the link's end, so the body is off the link
+
+## The link (ramp or stairs) whose footprint holds `p` (x/z), or "".
+func link_at(p: Vector3) -> String:
+	var ids: Array = registry.get("links", {}).keys()
+	ids.sort()
+	for link_id in ids:
+		if Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), registry["links"][link_id]["footprint"]):
+			return String(link_id)
+	return ""
+
+
+## The point of the link's centre line nearest `p`, on its surface.
+func on_link_line(link_id: String, p: Vector3) -> Vector3:
+	var info: Dictionary = registry["links"][link_id]
+	var a: Vector3 = info["from"]
+	var b: Vector3 = info["to"]
+	var q := Geometry3D.get_closest_point_to_segment(Vector3(p.x, a.y, p.z), Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, b.z))
+	return ground_point(q.x, q.z)
+
+
+## One end of a link, LINK_EXIT_M past it (low: the floor before its foot; high: the platform past its top).
+func link_end(link_id: String, high: bool) -> Vector3:
+	var info: Dictionary = registry["links"][link_id]
+	var a: Vector3 = info["from"]
+	var b: Vector3 = info["to"]
+	var d := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var e := (b + d * LINK_EXIT_M) if high else (a - d * LINK_EXIT_M)
+	return ground_point(e.x, e.z)
+
+
+## D-131: a velocity for a body on a link, with its sideways part removed where it would take the body
+## past the lane's edge (the link's half width, less the curbs and the body's own half width).
+func keep_in_lane(link_id: String, at: Vector3, v: Vector3, half_width: float) -> Vector3:
+	var info: Dictionary = registry["links"][link_id]
+	var a: Vector3 = info["from"]
+	var b: Vector3 = info["to"]
+	var d := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var n := Vector3(-d.z, 0, d.x)
+	var offset := Vector3(at.x - a.x, 0, at.z - a.z).dot(n)
+	var lane := float(info["width"]) / 2.0 - MapBuilder.CURB_WIDTH_M - half_width - 0.03
+	var side := v.dot(n)
+	if absf(offset) >= lane and signf(side) == signf(offset):
+		return v - n * side
+	return v
+
+
+## D-131: where a body on a link leaves it for `target`: the end that makes the trip shorter.
+func link_exit(link_id: String, from: Vector3, target: Vector3) -> Vector3:
+	var low := link_end(link_id, false)
+	var high := link_end(link_id, true)
+	return low if from.distance_to(low) + low.distance_to(target) <= from.distance_to(high) + high.distance_to(target) else high
+
+
+## D-131: where a body off a link enters it to reach a point on it: its nearer end.
+func link_entry(link_id: String, from: Vector3) -> Vector3:
+	var low := link_end(link_id, false)
+	var high := link_end(link_id, true)
+	return low if from.distance_to(low) <= from.distance_to(high) else high
+
+
+## D-130: a goal inside a link's footprint, as a point `body` can reach: on the link's line (its surface,
+## reached by the link) when the body may use the link, else the nearest point of its walkable floor.
+## {} for a goal outside every footprint; else {"point": Vector3, "how": "ON_LINK" | "NEAREST_REACHABLE"}.
+func resolve_goal(body: Dictionary, dest: Vector3) -> Dictionary:
+	var link_id := link_at(dest)
+	if link_id == "":
+		return {}
+	var cap := String(registry["links"][link_id]["required_capability"])
+	if bool(body["capabilities"].get(cap, false)):
+		return {"point": on_link_line(link_id, dest), "how": "ON_LINK"}
+	var near := NavigationServer3D.map_get_closest_point(nav_map_for(body), Vector3(dest.x, 0.0, dest.z))
+	return {"point": ground_point(near.x, near.z), "how": "NEAREST_REACHABLE"}
+
+
 func spawn_point(spawn_id: String) -> Dictionary:
 	return registry["spawns"].get(spawn_id, {})
 

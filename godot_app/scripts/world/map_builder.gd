@@ -13,6 +13,10 @@ const FLOOR_THICKNESS_M := 0.2
 const RAMP_WIDTH_M := 1.5
 const STAIR_WIDTH_M := 1.5
 const MAX_STEP_RISE_M := 0.18
+## G4d (D-132): a ramp's side curbs, inside its footprint (so the navigation meshes are unchanged): this
+## wide and this high above the ramp's surface. They stop a body going over the side, whatever moves it.
+const CURB_WIDTH_M := 0.06
+const CURB_HEIGHT_M := 0.15
 const GRID_STEP_M := 5.0
 const ZONE_VOLUME_HEIGHT_M := 3.0
 
@@ -80,12 +84,41 @@ static func build(root: Node3D, map: Dictionary) -> Dictionary:
 
 ## Height of the walkable surface at (x, z): the highest platform containing the point, else 0.
 static func ground_height(map: Dictionary, p: Vector2) -> float:
+	var h := platform_height(map, p)
+	# G4d (D-130): a ramp's surface, and the stairs' walking surface, are ground too (inside the link's
+	# footprint, rising along its line from its low end to its high end).
+	for link in map.get("nav_links", []):
+		var on := link_surface(map, link, p)
+		if on >= 0.0:
+			h = maxf(h, on)
+	return h
+
+
+## The floor or a platform at `p`, ignoring ramps and stairs.
+static func platform_height(map: Dictionary, p: Vector2) -> float:
 	var h := 0.0
 	for platform in map.get("platforms", []):
 		var a: Dictionary = platform["area"]
 		if p.x >= float(a["x_min"]) and p.x <= float(a["x_max"]) and p.y >= float(a["z_min"]) and p.y <= float(a["z_max"]):
 			h = maxf(h, float(platform["height_m"]))
 	return h
+
+
+## The surface height of a nav link (ramp, or the stairs' walking surface) at `p`, or -1 outside its footprint.
+static func link_surface(map: Dictionary, link: Dictionary, p: Vector2) -> float:
+	var a := _p2(link["from"])
+	var b := _p2(link["to"])
+	var length := a.distance_to(b)
+	if length < 0.1:
+		return -1.0
+	var d := (b - a) / length
+	var along := (p - a).dot(d)
+	var width := RAMP_WIDTH_M if String(link["kind"]) == "RAMP" else STAIR_WIDTH_M
+	if along < 0.0 or along > length or absf((p - a).dot(Vector2(-d.y, d.x))) > width / 2:
+		return -1.0
+	var fh := platform_height(map, a)
+	var th := platform_height(map, b)
+	return fh + (th - fh) * along / length
 
 
 static func _p2(point: Dictionary) -> Vector2:
@@ -243,6 +276,29 @@ static func _wedge_body(parent: Node, node_name: String, pts: Array, layer: int,
 	return body
 
 
+## D-132: one side curb of a ramp: a slanted bar from the ramp's foot to its top, CURB_HEIGHT_M above the
+## ramp's surface, colliding on WORLD for everyone. `c`: low outer, low inner, high outer, high inner.
+static func _curb_body(parent: Node, node_name: String, c: Array, fh: float, th: float) -> StaticBody3D:
+	var pts := [
+		Vector3(c[0].x, fh, c[0].y), Vector3(c[1].x, fh, c[1].y), Vector3(c[2].x, fh, c[2].y), Vector3(c[3].x, fh, c[3].y),
+		Vector3(c[0].x, fh + CURB_HEIGHT_M, c[0].y), Vector3(c[1].x, fh + CURB_HEIGHT_M, c[1].y),
+		Vector3(c[2].x, th + CURB_HEIGHT_M, c[2].y), Vector3(c[3].x, th + CURB_HEIGHT_M, c[3].y)]
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = PackedVector3Array(pts)
+	cs.shape = shape
+	body.add_child(cs)
+	var faces := [[pts[0], pts[1], pts[3], pts[2]], [pts[4], pts[5], pts[7], pts[6]], [pts[0], pts[2], pts[6], pts[4]],
+		[pts[1], pts[3], pts[7], pts[5]], [pts[0], pts[1], pts[5], pts[4]], [pts[2], pts[3], pts[7], pts[6]]]
+	body.add_child(MeshKit.mesh_instance(MeshKit.convex_faces(faces), Palette.material("partition", true), "Mesh"))
+	parent.add_child(body)
+	return body
+
+
 ## A ramp or a stair between the floor and a platform, placed by a map nav_link.
 ## Ramp: one solid wedge for everyone. Stairs: real steps for bodies that cannot use stairs,
 ## plus a smooth walking surface only bodies with can_use_stairs collide with (D-31).
@@ -251,8 +307,8 @@ static func _build_link(parent: Node3D, link: Dictionary, map: Dictionary) -> Di
 	var kind := String(link["kind"])
 	var from2 := _p2(link["from"])
 	var to2 := _p2(link["to"])
-	var fh := ground_height(map, from2)
-	var th := ground_height(map, to2)
+	var fh := platform_height(map, from2)
+	var th := platform_height(map, to2)
 	if th <= fh or from2.distance_to(to2) < 0.1:
 		push_error("MapBuilder: nav link '%s' must rise from 'from' to 'to' (got %.2f m -> %.2f m)" % [link_id, fh, th])
 		return {}
@@ -273,6 +329,11 @@ static func _build_link(parent: Node3D, link: Dictionary, map: Dictionary) -> Di
 	var steps := 0
 	if kind == "RAMP":
 		_wedge_body(node, "Ramp", pts, Layers.WORLD, "ramp")
+		for side in [1.0, -1.0]:
+			var outer: Vector2 = n * float(side) * width / 2
+			var inner: Vector2 = n * float(side) * (width / 2 - CURB_WIDTH_M)
+			_curb_body(node, "Curb" + ("Left" if side > 0 else "Right"),
+				[from2 + outer, from2 + inner, to2 + outer, to2 + inner], fh, th)
 	else:
 		steps = int(ceil((th - fh) / MAX_STEP_RISE_M - 1e-6))
 		var rise := (th - fh) / steps

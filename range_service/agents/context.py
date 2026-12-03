@@ -212,6 +212,11 @@ class ContextAssembler:
         if ws.pose is not None:
             header = (f"You: at ({ws.pose['x']:.1f}, {ws.pose['z']:.1f}), facing "
                       f"{round(math.degrees(ws.pose['yaw_rad']))} deg.")
+            sm = ws.self_motion
+            if sm:
+                # G4d (D-134): its own body's fact, nothing more (no cause, nothing about anyone).
+                header += (f"\nYou couldn't reach your goal ({sm['goal']['x']:.1f}, {sm['goal']['z']:.1f}): blocked, "
+                           f"stopped {ago(now, sm['since_ms'])}.")
         ranked = []
         for track_id, s in ws.tracks.items():
             if s.left_ms is not None:

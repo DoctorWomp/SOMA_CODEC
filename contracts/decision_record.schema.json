@@ -74,7 +74,8 @@
           "TASK_STEP",
           "START",
           "WAKE_CONDITION",
-          "PULSE_REVIEW"
+          "PULSE_REVIEW",
+          "MOVE_BLOCKED"
         ]
       }
     },
