@@ -232,11 +232,15 @@ func _execute(agent: Avatar, action: String, args: Dictionary) -> Dictionary:
 				"addressee_id": args.get("addressee_id")})
 		"MOVE_TO":
 			var dest: Vector3
+			var arrive := Avatar.ARRIVE_DISTANCE_M
 			if args.has("target_id"):
 				var who := resolve(agent, args["target_id"])
 				if who == null:
 					return {"reason_code": "TARGET_UNKNOWN"}
 				dest = who.global_position
+				# G4d (D-134): toward a person it arrives beside them (bodies and a small gap apart), not on
+				# their spot, which it could never reach (and would then report as blocked).
+				arrive = agent.radius + who.radius + Avatar.PERSON_GAP_M
 			else:
 				var d: Dictionary = args["destination"]
 				var bounds: Vector2 = world.registry["bounds"]
@@ -254,7 +258,7 @@ func _execute(agent: Avatar, action: String, args: Dictionary) -> Dictionary:
 				dest = res["point"]
 				ok["resolved"] = {"x": snappedf(dest.x, 0.01), "y": snappedf(dest.y, 0.01), "z": snappedf(dest.z, 0.01),
 					"how": res["how"]}
-			agent.navigate_to(dest, float(args["face_yaw_rad"]) if args.has("face_yaw_rad") else NAN)
+			agent.navigate_to(dest, float(args["face_yaw_rad"]) if args.has("face_yaw_rad") else NAN, arrive)
 			return ok
 		"TURN_TO", "LOOK_AT":
 			if args.has("yaw_rad"):

@@ -20,6 +20,7 @@ enum Mode { IDLE, NAVIGATE, DIRECT, TURN }
 
 const GRAVITY := 9.8
 const ARRIVE_DISTANCE_M := 0.25
+const PERSON_GAP_M := 0.4            # G4d (D-134): a MOVE_TO toward a person stops this far from their body
 const STUCK_WINDOW_TICKS := 180
 const STUCK_MIN_PROGRESS_M := 0.05
 ## G4d (D-133): how far a body may step down when its config does not say (one stair step).
@@ -62,6 +63,7 @@ var max_step_down := DEFAULT_STEP_DOWN_M   # D-133: the deepest edge it may go d
 var _leg := {}
 var _leg_after_nav := {}
 var blocked := false                 # D-134: it stopped because it could not reach its goal
+var _arrive_m := ARRIVE_DISTANCE_M     # D-134: how near the goal counts as there (farther for a person)
 var blocked_since_ms := -1
 var _replans := 0
 var nav_mask := Layers.NAV_FLOOR
@@ -245,8 +247,10 @@ func _on_safe_velocity(safe: Vector3) -> void:
 ## Walk to a point using navigation (only links this body's capabilities allow). With `face_yaw`
 ## (D-122), the body keeps turning toward that yaw instead of the path, and walks backward or
 ## sideways where the path asks, within its backward and sideways speed limits.
-func navigate_to(target: Vector3, face_yaw := NAN) -> void:
+func navigate_to(target: Vector3, face_yaw := NAN, arrive_m := ARRIVE_DISTANCE_M) -> void:
 	hold_yaw = wrapf(face_yaw, -PI, PI) if not is_nan(face_yaw) else NAN
+	_arrive_m = arrive_m
+	nav_agent.target_desired_distance = arrive_m
 	goal = target
 	last_goal_reached = false
 	blocked = false
@@ -554,7 +558,7 @@ func _physics_process(delta: float) -> void:
 		Mode.NAVIGATE:
 			if not _leg.is_empty():
 				var to_end := Vector3(_leg["to"].x - global_position.x, 0, _leg["to"].z - global_position.z)
-				if to_end.length() <= ARRIVE_DISTANCE_M:
+				if to_end.length() <= (ARRIVE_DISTANCE_M if _leg["then"] != null else _arrive_m):
 					var then = _leg["then"]
 					_leg = {}
 					if then == null:
@@ -707,7 +711,7 @@ func _safe_step(dir: Vector2) -> bool:
 func _arrive() -> void:
 	mode = Mode.IDLE
 	hold_yaw = NAN
-	last_goal_reached = horizontal_distance_to(goal) <= ARRIVE_DISTANCE_M + 0.15 and absf(global_position.y - goal.y) < 0.3
+	last_goal_reached = horizontal_distance_to(goal) <= _arrive_m + 0.15 and absf(global_position.y - goal.y) < 0.3
 	goal_reached.emit(self)
 
 
@@ -780,7 +784,7 @@ func _track_progress() -> void:
 	if _replans < 1:
 		_replans += 1
 		var keep_replans := _replans
-		navigate_to(goal, hold_yaw)              # re-plan from where it is (links finished first, D-131)
+		navigate_to(goal, hold_yaw, _arrive_m)   # re-plan from where it is (links finished first, D-131)
 		_replans = keep_replans
 		stuck = true
 		return

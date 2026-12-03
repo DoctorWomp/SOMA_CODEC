@@ -99,6 +99,7 @@ const TESTS := [
 	"test_escort_up_the_ramp_with_a_close_follower_d131",
 	"test_no_body_drops_beyond_its_step_down_d133",
 	"test_squeezed_body_replans_then_stops_d134",
+	"test_move_to_a_person_arrives_beside_them_d134",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -4513,5 +4514,26 @@ func test_squeezed_body_replans_then_stops_d134() -> String:
 		return p.has("self_motion") and String(p["self_motion"]["state"]) == "BLOCKED")
 	if told.is_empty():
 		return "the robot's own packet never said it was blocked"
+	return ""
+
+
+## D-134: a MOVE_TO toward a person (target_id) arrives beside them; it is never reported blocked for not
+## standing on their spot.
+func test_move_to_a_person_arrives_beside_them_d134() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var r := w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(12.0, 0, 12.0), 0.0)
+	var p := w.spawn_avatar("visitor_x", "human_walker", Vector3(16.0, 0, 12.0), PI / 2)
+	await _ticks(3)
+	_host_move(w, "robot_r", Vector3.ZERO, "visitor_x")
+	for i in 60 * 15:
+		await get_tree().physics_frame
+		if r.mode == Avatar.Mode.IDLE and i > 30:
+			break
+	var gap := r.horizontal_distance_to(p.global_position)
+	if r.mode != Avatar.Mode.IDLE or not r.last_goal_reached or bool(r.get("blocked")) or r.ever_stuck:
+		return "the robot did not arrive beside the person (mode %d, reached %s, blocked %s, stuck %s, %.2f m away)" % [
+			r.mode, r.last_goal_reached, r.get("blocked"), r.ever_stuck, gap]
+	if gap > r.radius + p.radius + Avatar.PERSON_GAP_M + 0.2 or gap < r.radius + p.radius:
+		return "the robot stopped %.2f m from the person" % gap
 	return ""
 
