@@ -380,7 +380,7 @@ New runs (checked by content in `tools/godot_check.py`; the LIVE ones are unrepe
 
 ## G4d results (cloud, 2026-12-03)
 
-**Checks:** `uv run python tools/install_godot.py` (4.7.2 already installed), then `uv run python tools/check.py --require-godot`: CHECK_LINE. `uv run pytest`: PYTEST_LINE.
+**Checks:** `uv run python tools/install_godot.py` (4.7.2 already installed), then `uv run python tools/check.py --require-godot`: **all checks passed** (Contracts, Configs, Godot data, Tests, Godot: 91 Godot tests, the seven new ones among them; 42 scenario runs in 641 s on 4 cores). `uv run pytest`: 1127 passed, 2 skipped.
 
 **Part A (FN-13), each test written first and failing on main** (run on an untouched checkout of main with only the test file copied in):
 
