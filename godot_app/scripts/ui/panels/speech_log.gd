@@ -19,6 +19,7 @@ var local_button: Button
 var who_filter: OptionButton
 var channel_filter: OptionButton
 var chat: LineEdit
+var chat_history: InputHistory        # Up / Down bring back lines sent before (owner, 2026-12-03)
 var to_front: CheckBox
 var status: Label
 var participant: ParticipantController
@@ -70,7 +71,7 @@ func setup(seat_dispatcher: WorldDispatcher, participant_controls: ParticipantCo
 		box.add_child(row)
 		chat = LineEdit.new()
 		chat.name = "Chat"
-		chat.placeholder_text = "say something · Enter: to the person in front · Shift+Enter: to anyone nearby · Esc leaves"
+		chat.placeholder_text = "say something · Enter: to the person in front · Shift+Enter: to anyone nearby · Up: lines sent before · Esc leaves"
 		chat.max_length = WorldDispatcher.MAX_CHAT_CHARS
 		chat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chat.add_theme_font_size_override("font_size", UiStyle.body())
@@ -78,6 +79,7 @@ func setup(seat_dispatcher: WorldDispatcher, participant_controls: ParticipantCo
 		chat.focus_entered.connect(func() -> void: participant.typing = true)
 		chat.focus_exited.connect(func() -> void: participant.typing = false)
 		chat.gui_input.connect(_chat_keys)
+		chat_history = InputHistory.create("participant_chat")
 		row.add_child(chat)
 		to_front = CheckBox.new()
 		to_front.name = "ToFront"
@@ -271,6 +273,8 @@ func _send(text: String) -> void:
 	if participant == null:
 		return
 	var front := to_front.button_pressed != Input.is_key_pressed(KEY_SHIFT)     # Shift says it the other way
+	if chat_history != null:
+		chat_history.add(text)            # sent, whatever the world answers: Up brings it back to send again
 	var before := status.text
 	var r := participant.say(text, front)
 	if bool(r.get("accepted", false)):
@@ -281,6 +285,9 @@ func _send(text: String) -> void:
 
 
 func _chat_keys(event: InputEvent) -> void:
+	if chat_history != null and chat_history.handle(chat, event):
+		chat.accept_event()
+		return
 	if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
 		chat.release_focus()
 		if DisplayServer.get_name() != "headless":

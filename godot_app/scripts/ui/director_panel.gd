@@ -27,6 +27,7 @@ var world: RangeWorld
 var rig: CameraRig
 var point := Vector3.INF
 var input: LineEdit
+var history: InputHistory             # Up / Down bring back commands typed before (owner, 2026-12-03)
 var output: RichTextLabel
 var _marker: MeshInstance3D
 
@@ -78,9 +79,11 @@ func _ready() -> void:
 	output.add_theme_font_size_override("normal_font_size", UiStyle.fs(11))
 	box.add_child(output)
 	input = LineEdit.new()
-	input.placeholder_text = "command (help)"
+	input.placeholder_text = "command (help) · Up: commands typed before"
 	input.add_theme_font_size_override("font_size", UiStyle.body())
+	history = InputHistory.create("director_console")
 	input.text_submitted.connect(func(t: String) -> void:
+		history.add(t)
 		input.clear()
 		say(run(t)))
 	box.add_child(input)
@@ -104,6 +107,9 @@ func _ready() -> void:
 			_hand_keys_to_body.call_deferred())
 	# Owner, 2026-12-02: Esc leaves the console's line, as it does for the participant's chat line.
 	input.gui_input.connect(func(event: InputEvent) -> void:
+		if history.handle(input, event):
+			input.accept_event()
+			return
 		if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
 			input.release_focus()
 			input.accept_event())
