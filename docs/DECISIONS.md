@@ -137,6 +137,12 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-127 | P4 Possession: a journaled, tainting Director intervention; the NPC paused; the person's actions kept apart | APPROVED (owner, 2026-12-03) |
 | D-128 | P5 Replay tapes: capture a Participant run, replay it through the action gate | APPROVED (owner, 2026-12-03) |
 | D-129 | After-run ratings of Robot R's lines (HS-15) | APPROVED (owner, 2026-12-03) |
+| D-130 | A goal on a ramp or the stairs resolves to a point the body can reach (FN-13) | PROPOSED (2026-12-03) |
+| D-131 | A body on a link finishes it by an end and keeps to its lane (FN-13) | PROPOSED (2026-12-03) |
+| D-132 | The ramp has side curbs (FN-13) | PROPOSED (2026-12-03) |
+| D-133 | A step-down limit per body, enforced by the world for every kind of motion (FN-13) | PROPOSED (2026-12-03) |
+| D-134 | A stuck body re-plans once, then stops and says so (MOVE_BLOCKED; its own packet) (FN-13) | PROPOSED (2026-12-03) |
+| D-135 | Robot R's timing with two model-driven NPCs: the reading, the tools, conditions measured before any default | PROPOSED (2026-12-03) |
 
 ---
 
@@ -1623,4 +1629,49 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Stored** in `RUN/ratings.jsonl` (new contract `rating`: rater, run id, line id = the line's journal event id, run time, rating, reason, rated at), appended at once, the newest rating of a line counting. Beside the journal, never in it; no agent module reads it (tested); rating a run leaves its journal unchanged (checked). The panel lines gain a `line_id` for this (display files; older runs' lines are rebuilt when rated).
 - **Blind:** `tools/rate_batch.py RUN…` shuffles the runs and opens each under a neutral label ("run 2 of 4"), saying which run it was only after its ratings are saved. What the replay shows can still give an arm away (a model's style, the capability card).
 - **Reported:** `compare_runs.py` rows "ratings 👍 / 👎 / unsure (rated of Robot R's lines)" and "👎 reasons".
+
+## D-130 — A goal on a ramp or the stairs resolves to a point the body can reach (FN-13)
+**Status:** PROPOSED (2026-12-03), G4d Part A (FIELD_NOTES FN-13, second case; the host owns navigation, CLAUDE.md).
+
+- **Found:** the owner's `STUCK robot_r at (15.91, 0.00, 8.17) heading to (18.00, 0.00, 7.50)`. (18.0, 7.5) is inside the ramp's footprint (x 14.8–22, z 6.25–7.75); `ground_height` knew platforms only, so the gate made it a point *under* the ramp at height 0; the ramp is a navigation link, not walkable map, so navigation aimed at the floor's edge beside it. Reproduced in Godot: alone the robot ends beside the ramp; with a person standing close on its far side it is pinned against the ramp's side for the rest of the run (5 of 10 placements of the person).
+- **Rule:** `ground_height` knows a ramp's surface and the stairs' walking surface (inside the link's footprint, rising along its line). A MOVE_TO destination, or a person's position for `target_id`, inside a link's footprint resolves to the point on the link's centre line nearest it, at the surface (**ON_LINK**), when the body may use that link (D-31: its `required_capability`), reached by the link (D-131); otherwise to the nearest point of the body's walkable floor (**NEAREST_REACHABLE**). The action result says so (`resolved`: x, y, z, how), only then (contract `action_result`, optional; the runtime takes it as where it is going).
+- **Tests:** Godot `test_goal_in_a_link_footprint_resolves_d130`, `test_fn13_beside_the_ramp_never_stays_stuck_d130` (both fail on main).
+
+## D-131 — A body on a link finishes it by an end and keeps to its lane (FN-13)
+**Status:** PROPOSED (2026-12-03), G4d Part A (FN-13, first case).
+
+- **Found:** a wheeled body re-targeted to the floor 0.25 m up the ramp turned and drove over the ramp's side (reproduced: z 7.0 → 8.1 at y 0.24, then a 0.24 m drop). A new goal mid-link planned from the nearest walkable point, the floor beside the ramp.
+- **Rule:** a body inside a link's footprint that gets a new goal first drives along the link's centre line to the end that makes the trip shorter (0.3 m past it), then plans from there; an ON_LINK goal is reached by navigating to the link's nearer end and driving the line to it. On a link, avoidance may still slow a body or move it aside, but never sideways past the lane (the link's half width less the curbs and the body's half width): `RangeWorld.keep_in_lane`. Others avoid it as before (it still reports its velocity).
+- **Known limit:** two bodies meeting head-on on the 1.5 m ramp now wait for each other (the avoidance margins need about 1.0 m between centres; the lane allows about 0.8), and one stops after a while as blocked (D-134), where on main one of them could be pushed over the side. Ramps wide enough to pass, or one waiting at the end, are later choices.
+- **Tests:** Godot `test_new_goal_mid_ramp_leaves_by_an_end_d131` (a wheeled body and a walker) and `test_escort_up_the_ramp_with_a_close_follower_d131` (the owner's case as an escort: the follower stops beside the ramp's foot, the robot turns back to them from 0.25 m up, leaves by the foot, then leads again to the top). Both fail on main.
+
+## D-132 — The ramp has side curbs (FN-13)
+**Status:** PROPOSED (2026-12-03), G4d Part A.
+
+- A ramp gets two curbs (0.06 m wide, 0.15 m above its surface, along both sides, inside its footprint), visible and colliding on WORLD for everyone: physics cannot put a body over the side, whatever moves it. Inside the footprint, so the navigation meshes, which already treat the footprint as an obstruction, are unchanged.
+- **Chosen over** making the ramp walkable map on its capability layer: curbs and finishing the link (D-131) are the smaller change and physically honest, and the ramp stays a link, so `links_used` still says `platform_ramp`.
+
+## D-133 — A step-down limit per body, enforced by the world for every kind of motion (FN-13)
+**Status:** PROPOSED (2026-12-03), G4d Part A.
+
+- **Body contract:** optional `motion.max_step_down_m` (0–1 m). The bodies: wheeled humanoid 0.05 m, legged humanoid and both quadrupeds 0.20 m (one stair step), walker 0.25 m; absent: 0.20 m.
+- **Rule:** every tick, before a body moves, the world looks just past its footprint (its turning radius + 6 cm, at its centre and both sides) in the direction of motion; where the ground there is lower than the ground under it by more than its limit, that part of the motion is held back (it may still slide along the edge). It applies to every motion through the body: navigation, DIRECT drive, avoidance and pushes, a participant's walking (D-122), a possessed body (D-127). The 0.6 m platform edges and the ramp's sides are never crossed. The ground is the analytic ground (platforms, ramps, the stairs' walking surface, D-130), measured from the ground under the body, not its origin (a box on a slope rests a few cm above the surface point under its centre).
+- **Journals:** no scenario drives a body toward an edge, so none changed for this.
+- **Test:** Godot `test_no_body_drops_beyond_its_step_down_d133` (DIRECT drives at the platform's west, east and north edges and off both sides of the ramp, every body; fails on main: a legged humanoid went down 0.60 m).
+
+## D-134 — A stuck body re-plans once, then stops and says so (MOVE_BLOCKED; its own packet) (FN-13)
+**Status:** PROPOSED (2026-12-03), G4d Part A.
+
+- **Found:** `_track_progress` only printed STUCK; nothing stopped the pushing and nothing told the controller. And "moved 5 cm in 3 s" missed a body pushed back and forth beside an edge, getting nowhere.
+- **Rule:** a navigating body is stuck when it moved less than 5 cm in 3 s (as before), or when its remaining distance (its link leg, then its path) shrank by less than 0.25 m in 9 s (long enough for an avoidance sidestep). Stuck, it re-plans once from where it is (links finished first, D-131); stuck again, it stops: one journal entry `MOVE_BLOCKED` (contract `journal_entry`: its goal, where it stopped, the re-plans), and its own observation packets say so until its next move (contract `observation`, optional `self_motion`: BLOCKED, the goal, since when). No cause and nothing about anyone (D-13): only that its own body could not reach the goal.
+- **Agents:** a new trigger `MOVE_BLOCKED` (contract `decision_record`) wakes the agent once per stop; its OBSERVATIONS header says "You couldn't reach your goal (x, z): blocked, stopped -Ns."; an escort under way ends (`ESCORT_END BLOCKED`).
+- **Journals:** SB-06 (Demo and fake) changed, and only they: its tape sends `visitor_z` to (16.6, 7.6), inside the ramp's footprint. On main it pushed at the ramp's side for the rest of the run (the FN-13 bug in a scripted visitor); now the goal resolves onto the ramp (D-130), `visitor_y` stands in the only way to the ramp's foot, and `visitor_z` stops after one re-plan, MOVE_BLOCKED at 20.1 s, beside the ramp.
+- **Tests:** Godot `test_squeezed_body_replans_then_stops_d134` (fails on main: it never stopped pushing); `tests/test_move_blocked.py`.
+
+## D-135 — Robot R's timing with two model-driven NPCs: the reading, the tools, conditions measured before any default
+**Status:** PROPOSED (2026-12-03), G4d Part B.
+
+- **The reading (the owner's `diagnose` of 13 PC runs, confirmed against how the code schedules calls):** Robot R never waits in a queue (queue p50 0 ms, 0 queue timeouts: the priority scheduler, D-58, serves it first); its calls run slower while the NPC server works on the same GPU (generation p50 1917–2703 ms in SB-04 against 1556–1882 ms in SB-12; the NPC server busy for 0.23–0.74 of its call time in SB-04, 0–0.19 in SB-12) and most of its timeouts overlap NPC calls (0.55–0.96 of their time); long answers make the tail worse (generated tokens p50 77–101, up to 179, against LEAN's 70-token aim). What differs between the bake-off LIVE (8%) and SB-04 rendered (25%): both run SB-04's two model-driven visitors; the rendered runs add the client on the same GPU and the viewer feed (CPU only), and every SB-04 run had only 1635 MiB free after the servers started (other programs held 3845 MiB). SB-12, also rendered, with one model-driven visitor and a person, met the target at 6%: the second NPC's work overlapping Robot R's calls is the main difference; GPU memory below the reserve and rendering add to it. The simulated shared GPU (D-83, a model) is in G4_PLAN "G4d results".
+- **Tools:** `bakeoff.py diagnose` takes run folders, `latest`, `latest-N` and `--last N`, and prints one summary row per scenario and arm (Robot R's timeouts and their share, total and generation p95, generated tokens, the other server's busy share overall and among timeouts, the NPCs' calls by tier against their deadlines, runs with a VRAM warning): counts only, safe to paste. `summary.json` gains `npc_calls` (by tier: calls, timeouts, p50/p95 against C2 6000 ms and C1 3000 ms). A run's folder name carries its non-default conditions (e.g. `_guard-decisions-cap0`). `tools/ab_runs.py`: SB-04 rendered (F3 + N3), the default against each arm, N runs each, interleaved, printing per arm Robot R's timeouts share and p95, the NPCs' timeouts and p95, and the VRAM hygiene.
+- **Conditions, in order, measured before any default changes (owner's approval on PC runs):** first the GPU guard (cap 0, hold DECISIONS, D-78, D-89; the arm `guard`); then, only if it is not enough, the long tail of Robot R's answers; then NPC pacing. Neither of the last two is built yet. Robot R's model stays F3.
 

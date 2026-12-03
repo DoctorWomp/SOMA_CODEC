@@ -547,25 +547,60 @@ def cmd_live(args: argparse.Namespace) -> int:
     return 0
 
 
+def diagnose_folders(args: argparse.Namespace) -> list[Path]:
+    """G4d (B1): run folders from the command line: paths, ``latest``, ``latest-N`` (run_paths.resolve_run, as
+    compare_runs and rate_batch take them) and ``--last N`` (the N newest under runs/); else the bake-off's."""
+    from range_service.eval.run_paths import RUNS, resolve_run   # noqa: PLC0415
+
+    folders = [resolve_run(f) for f in args.folders]
+    if args.last:
+        manifests = sorted(RUNS.glob("*/run_manifest.json"), key=lambda p: p.stat().st_mtime) if RUNS.is_dir() else []
+        folders += [m.parent.resolve() for m in manifests[-args.last:]]
+    if not folders:
+        folders = sorted(p for p in RESULTS.glob("run_*") if (p / "sidecar" / "decision_records.jsonl").is_file())
+    seen, out = set(), []
+    for f in folders:
+        if f not in seen and (f / "sidecar" / "decision_records.jsonl").is_file():
+            seen.add(f)
+            out.append(f)
+    return out
+
+
 def cmd_diagnose(args: argparse.Namespace) -> int:
     """G3f (D-75): Robot R's calls in existing run folders, split run by run (folders the old harness
-    reused hold several runs). Writes diagnosis.json and diagnosis.md: counts and timings only."""
-    folders = args.folders or sorted(p for p in RESULTS.glob("run_*") if (p / "sidecar" / "decision_records.jsonl").is_file())
+    reused hold several runs). Writes diagnosis.json and diagnosis.md: counts and timings only.
+    G4d (B1): run shortcuts, and one summary row per scenario and arm (the run's conditions)."""
+    from range_service.eval.run_paths import RunPathError   # noqa: PLC0415
+
+    try:
+        folders = diagnose_folders(args)
+    except RunPathError as exc:
+        print(f"FAIL  {exc}")
+        return 2
     if not folders:
-        print(f"No run folders with decision records under {RESULTS}")
+        print(f"No run folders with decision records (give run folders, latest, latest-N or --last N; or under {RESULTS})")
         return 1
     rows = []
     for folder in folders:
         manifest = folder / "run_manifest.json"
-        settings = json.loads(manifest.read_text(encoding="utf-8")).get("resolved_settings", {}) if manifest.is_file() else {}
+        man = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+        settings = man.get("resolved_settings", {})
+        summary_path = folder / "summary.json"
+        summ = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.is_file() else {}
         for row in live_diag.diagnose_folder(folder):
             row["model"] = settings.get("model.catalog_label")
             row["npc_model"] = settings.get("npc_model.catalog_label") or settings.get("npc_model")
             row["run_mode"] = settings.get("run_mode") or settings.get("mode")
+            row["scenario_id"] = man.get("scenario_id")
+            row["arm"] = bk.arm_name(summ.get("conditions") or {})
+            row["rendered"] = not settings.get("headless", True)
+            row["vram_warning"] = bool((summ.get("vram_hygiene") or {}).get("warning"))
+            row["_folder"] = str(folder)
             rows.append(row)
     RESULTS.mkdir(parents=True, exist_ok=True)
-    (RESULTS / "diagnosis.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    md = bk.diagnosis_lines(rows)
+    (RESULTS / "diagnosis.json").write_text(json.dumps([{k: v for k, v in r.items() if k != "_folder"} for r in rows],
+                                                       indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    md = bk.summary_lines(bk.scenario_summary(rows)) + [""] + bk.diagnosis_lines(rows)
     (RESULTS / "diagnosis.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
     print(f"\nWritten: {RESULTS / 'diagnosis.md'} (paste it back) and diagnosis.json")
@@ -783,7 +818,8 @@ def main(argv: list[str] | None = None) -> int:
     p_live.add_argument("--npc-cap", type=int, default=None,
                         help="G3f (D-78): real NPC calls allowed in flight while Robot R thinks (default: config, 0)")
     p_diag = sub.add_parser("diagnose")
-    p_diag.add_argument("folders", nargs="*", type=Path, help="run folders (default: every results/bakeoff/run_*)")
+    p_diag.add_argument("folders", nargs="*", help="run folders, latest or latest-N (default: every results/bakeoff/run_*)")
+    p_diag.add_argument("--last", type=int, default=0, help="G4d: also the N newest run folders under runs/")
     sub.add_parser("report")
     args = parser.parse_args(argv)
     try:

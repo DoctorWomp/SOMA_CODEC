@@ -186,6 +186,34 @@ def robot_breakdown(records: list[dict[str, Any]], delivery: list[dict[str, Any]
     }
 
 
+def npc_breakdown(records: list[dict[str, Any]], deadlines_ms: dict[str, int] | None = None,
+                  agent_id: str = ROBOT) -> dict[str, Any]:
+    """G4d (B2): the NPCs' model calls by tier (everyone but ``agent_id``): calls, timeouts and their
+    share, total p50/p95 ms, against each tier's deadline (C2 6000 ms, C1 3000 ms by default). Counts only."""
+    from range_service.agents.inference import load_inference   # noqa: PLC0415
+
+    if deadlines_ms is None:
+        try:
+            deadlines_ms = {t: s["deadline_ms"] for t, s in load_inference()["tiers"].items()}
+        except Exception:   # noqa: BLE001 - a report only
+            deadlines_ms = {}
+    out: dict[str, Any] = {}
+    for r in records:
+        if r.get("agent_id") == agent_id or not r.get("model_calls"):
+            continue
+        tier = str(r.get("tier", "?"))
+        row = out.setdefault(tier, {"calls": 0, "timeouts": 0, "_t": []})
+        for c in r["model_calls"]:
+            row["calls"] += 1
+            row["timeouts"] += c.get("outcome") == "TIMEOUT"
+            row["_t"].append((c.get("timings") or {}).get("total_ms"))
+    for tier, row in out.items():
+        t = row.pop("_t")
+        row.update(timeout_share=round(row["timeouts"] / row["calls"], 3) if row["calls"] else None,
+                   total_ms_p50=_pct(t, 0.5), total_ms_p95=_pct(t, 0.95), deadline_ms=deadlines_ms.get(tier))
+    return dict(sorted(out.items()))
+
+
 def diagnose_folder(run_dir: Path, agent_id: str = ROBOT) -> list[dict[str, Any]]:
     """One breakdown per run found in a run folder (several if runs were appended to it)."""
     records = _jsonl(run_dir / "sidecar" / "decision_records.jsonl")
