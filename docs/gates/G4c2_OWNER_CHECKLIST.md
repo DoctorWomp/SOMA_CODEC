@@ -126,16 +126,16 @@ uv run python tools/view_run.py latest --rate
 
 - [ ] The speech log shows every line; Robot R's have 👍 👎 unsure. **Up/Down** move between them and the timeline jumps there. **1** 👍, **2** 👎, **3** unsure; after 👎 one key for a reason: **Q** too early, **W** too late, **E** wrong person, **R** wrong words, **T** too much, **Y** too little. The status line counts what you rated. Close the window when done.
 
-Blind, on two runs of different arms (for example steps 3 and 5's runs):
+Blind, on your two newest runs (`latest` is the newest, `latest-1` the one before it; nothing to fill in):
 
 ```powershell
-uv run python tools/rate_batch.py runs\<run A> runs\<run B>
+uv run python tools/rate_batch.py latest-1 latest
 ```
 
 - [ ] Each opens as "run 1 of 2", "run 2 of 2" with no folder name; the tool says which run it was only after you close it.
 
 ```powershell
-uv run python tools/compare_runs.py runs\<run A> runs\<run B>
+uv run python tools/compare_runs.py latest-1 latest
 ```
 
 - [ ] The table ends with the 👍 / 👎 / unsure shares and the number of rated lines.
@@ -149,4 +149,4 @@ uv run python tools/compare_runs.py runs\<run A> runs\<run B>
 - Whether rating felt intuitive (step 7), and your shares.
 - `summary.json` of each run is safe to share; run folders, transcripts and tapes hold the words said: keep them local unless you choose otherwise.
 
-If these pass, **G4 is complete** (T06–T12 through real controls). The decisions stay PROPOSED until you approve them.
+If these pass, **G4 is complete** (T06–T12 through real controls). D-123 to D-129 were approved by the owner on 2026-12-03.

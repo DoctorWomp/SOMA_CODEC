@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     safe_console()            # Windows pipes: 👍 and → never fail a tool (owner's PC, 2026-12-02)
     parser = argparse.ArgumentParser(prog="tools/rate_batch.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("runs", nargs="+", help="run folders (or latest)")
+    parser.add_argument("runs", nargs="+", help="run folders, or latest / latest-1 (the run before the newest)")
     parser.add_argument("--rater", default="owner")
     parser.add_argument("--seed", type=int, default=None, help="repeat a shuffle (default: a new one each time)")
     parser.add_argument("--rate-script", type=Path, default=None, help=argparse.SUPPRESS)   # tests
