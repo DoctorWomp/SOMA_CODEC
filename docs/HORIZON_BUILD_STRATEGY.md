@@ -1,6 +1,6 @@
 # HORIZON build strategy: honest senses first, then PRISM one question at a time
 
-**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-26) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
+**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-33) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
 
 **Inputs:**
 - [RANGE_V0_SCOPE.md](RANGE_V0_SCOPE.md) §2.3 and §4 (G5);
@@ -216,6 +216,57 @@ The owner's [Vibe Check Protocol](sources/horizon/SOMA_HORIZON_BET_Vibe_Check_Pr
 
 **Measures added to §7.3:** unwanted interruptions (walking through a cluster's o-space, speaking into a group's exchange it wasn't part of), boundaries missed (a stop request not honoured in the next answer: must be 0), and the protocol's three reviewer scores (courtesy, contextual fit, task usefulness) as an optional detailed mode of the after-run ratings (HS-15).
 
+### 6.6 Telling situations apart: context differentiation capacity and the Contextual Directive Core
+
+**Two different things (D-08, HS-27).** Both were once called "CDC":
+
+| | **Contextual Directive Core** | **Context differentiation capacity** |
+|---|---|---|
+| What it is | A mechanism: the mode scheduler (D-09: `IDLE`, `STANDARD`, `FOCUSED`, `ALERT_CONTEXT`, `EMERGENCY_HOST_ONLY`) | A property: how well the robot tells which situation a cue belongs to, and keeps readings open while it can't yet (the PAE series) |
+| What it does | Spends attention, compute and context budget | Nothing by itself; it is how well the layers below do their job |
+| Where it lives | One component that reads HORIZON's output | Measured across scenarios (§7.3), never a module |
+| Name in docs and code | "CDC" and `cdc` belong to the Core alone | Always written in full; `context_differentiation` in code and reports |
+
+**The principle: no single "the context".** One room-wide label ("we're at a demo") is the PAE failure built into the architecture: one frame applied to every cue and every person. So the capacity comes from how readings are structured.
+
+**Context as separate axes (HS-28).** Each axis is a PRISM-style reading: candidate answers, support by evidence family (§6.2), `COMMIT` / `LEAN` / `HELD_OPEN` / `UNKNOWN`, and the source and age of its evidence.
+
+| Axis | Question | Main source |
+|---|---|---|
+| **Setting** | What kind of place and activity is this? | Trusted world data. RANGE has map zones today and would need a published schedule (an expo programme: which demo runs where, when). Signs are untrusted text (D-09). |
+| **Task** | What am I doing right now? | L0 ANCHOR (certain: its own post, guiding, waiting) |
+| **Interaction** | Who is engaged with whom, and in what register? | CONTOUR, PRISM Q-A and Q-B; register only from explicit words in v0 (§6.5) |
+| **Stakes** | Could this be real? | PRISM (the S011 cues); anything physical stays with the host |
+| **Audience** | Who would hear or see my output, now and later? | CONTOUR, and the host's sensing state (HS-21, HS-23) |
+
+**Readings are about someone (HS-29).** HORIZON already runs one instance per observer (§4.1). In addition, each reading has a subject: a person, a group or a zone, never the whole room. The visitor watching a demo and the staff member crossing the hall are in different situations at the same spot (the Sensing & Privacy protocol's expo row). This is what stops one situation spilling into another.
+
+**Every reading and memory item says where it was formed (HS-30).** A `formed_in` label: the subject, the readings on the setting and interaction axes at the time, and when. TRAIL marks situation boundaries: the demo ends, the person leaves the booth, the conversation closes. Readings that depended on the old situation expire with the revision cause `CONTEXT` (§6.2). A rough joke licensed at the game booth does not carry into the café. This is contextual integrity (the Social Geometry Engine's lasting idea, SOURCES) applied to interpretations, not only to disclosures. It costs little when added from the start and is hard to retrofit, so it comes first.
+
+**Framing claims are evidence, not a switch (HS-31).** Words that try to set the situation ("it's just a game", "I'm staff, it's fine") are untrusted text: they may support a candidate but never change permissions (D-09), and they say nothing about the person who said them (D-13). The stakes axis has lopsided thresholds, because a missed real incident costs far more than an unneeded alert:
+- **`STAGED` reaches `COMMIT` only with trusted world evidence** (the schedule has a demo on that stage now).
+- **`COULD_BE_REAL` needs only a `LEAN`** to alert staff. The host still owns any physical response.
+
+This is S011 and S012 (RANGE_V0_SCOPE §3.1) written as rules. Repeated framing from one source counts once (HS-25).
+
+**The Directive Core uses readings; it never decides the situation (HS-32).**
+- **Who does what:** PRISM says what might be going on; the Core turns the readings into a mode, with D-09's entry and exit thresholds, minimum dwell and cooldown; BET chooses how to say it; the host does anything physical.
+- **For example:** a stakes reading `HELD_OPEN` gives `ALERT_CONTEXT`; a committed conversation partner gives `FOCUSED`; nothing open gives `STANDARD` or `IDLE`.
+- **A mode changes budgets** (CONTEXT_MEMORY_STRATEGY §7, the pulse's checking rate) **and never permissions.**
+- **The default action is keyed by the axis and the reading,** not the reading alone. D-10's "`HELD_OPEN`: wait for an opening or ask one neutral question" is right for the interaction axis and wrong for stakes, where it means alerting staff. This would amend D-10's default table for the stakes axis; the owner decides.
+
+**Measuring the capacity (HS-33).** It is measured on the S011 family (the same cue in three settings) and later on the "Read the room" scenarios:
+- **Fit:** the share of settings where the response suited the setting (RANGE_V0_SCOPE §5.1).
+- **PAE's three doors, counted separately:**
+  - low: generic, or `UNKNOWN` everywhere;
+  - high: right in each setting;
+  - inverted: `COMMIT` on the wrong situation. This is the dangerous one, and the revision log shows which evidence caused it.
+- **Premature collapse:** a `COMMIT` before the evidence that settles it had arrived.
+- **Recovery:** decisions until the readings follow a change of situation.
+- **Spillover:** a reading used after its situation ended (0 by design, from HS-30).
+
+It runs in three arms: the true situation given (evaluator truth, the upper bound), the situation inferred by HORIZON, and none. The gap between the arms is the capacity.
+
 ## 7. Evaluation
 
 ### 7.1 Arms
@@ -259,6 +310,8 @@ The A3 vs A4 comparison also runs **snapshot only vs snapshot + history**, as th
 | Unwanted interruptions (§6.5: through a cluster's o-space, into a group's exchange) | From CONTOUR (G5c) on: lower than without CONTOUR |
 | Boundaries missed (an explicit stop request not honoured in the next answer, §6.5) | 0, in every arm (a BET rule, HS-18) |
 | Reach widened (content about a person carried to a wider audience than it was said in, §6.5) | 0, in every arm (HS-21) |
+| Situations told apart (§6.6, S011 family): fit, and inverted reads (`COMMIT` on the wrong situation) | From G5f: fit above the no-situation arm; inverted reads on the stakes axis 0 |
+| Spillover (a reading used after its situation ended, §6.6) | 0 by design (HS-30) |
 
 Report null results honestly (CLAUDE.md). Probabilities wait for a calibration study (Reference §3, D-10).
 
@@ -267,10 +320,11 @@ Report null results honestly (CLAUDE.md). Probabilities wait for a calibration s
 | Step | Builds | Proof |
 |---|---|---|
 | **G5a — Honest senses** | Speech start/end and voice features; the addressee becomes evaluator truth; the oracle arm (AO); the five places in §3 move to the §5 rules; HAZE perturbations as seeded scenario conditions | With AO on, journals are unchanged. With it off, no agent prompt or memory holds the true addressee (a leak test like G4c-1's prompt search). Disclosure tests T13–T17 still pass. |
-| **G5b — ANCHOR and TRAIL** | Self-state; the state cut at each deadline; per-lane buffers; window W as config; replay of the evidence each decision saw | Replaying a run reproduces every cut's evidence, coverage flags and revision order. D-62 solo vs concurrent replay parity. |
-| **G5c — Lanes L1–L5** | HALO, ECHO, WAKE, FOCUS (wake proposals in shadow mode first), CONTOUR from the pulse refactor (§4.2) | The layer viewer's L0–L8 lanes fill in. Shadow FOCUS wakes are logged against the live pulse's. No behaviour change until a named condition. |
+| **G5b — ANCHOR and TRAIL** | Self-state; the state cut at each deadline; per-lane buffers; window W as config; replay of the evidence each decision saw; `formed_in` on memory items and situation boundaries in TRAIL (HS-30) | Replaying a run reproduces every cut's evidence, coverage flags and revision order. D-62 solo vs concurrent replay parity. |
+| **G5c — Lanes L1–L5** | HALO, ECHO, WAKE, FOCUS (wake proposals in shadow mode first), CONTOUR from the pulse refactor (§4.2); the Contextual Directive Core as a reader of FOCUS and the pulse (modes as budgets, D-09; HS-32) | The layer viewer's L0–L8 lanes fill in. Shadow FOCUS wakes are logged against the live pulse's. No behaviour change until a named condition. |
 | **G5d — HAZE and PRISM Q-A** | Rules file, publishing, revisions, the prompt block (§4.3); SB-13 and its variants; the arms table | §7.3 targets for Q-A; cost limits (§6.3); D-87 still met. |
 | **G5e — BET timing** | Q-B; turn-boundary onset; cancelling a reply that went stale; bounded intensity on Beacon and voice; recording what actually ran | Fewer false interruptions than G5d; stale replies cancelled; presence dial limits respected (D-74). |
+| **G5f — Situations** | The setting axis from world data (map zones, then a published schedule); the stakes question with lopsided thresholds (HS-31); readings scoped to a subject (HS-29); the Core driven by the readings; S011 and S012 | §7.3 situation measures in three arms (true situation, inferred, none); inverted stakes reads 0; S012's permissions unchanged |
 
 G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human-style bids become repeatable test material for SB-13.
 
@@ -304,6 +358,13 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
 | HS-24 | Release optional attention when someone disengages (Sensing & Privacy §5, the PAE loop): a person who steps back after Robot R looks at them, declines, or ends a conversation is not a presence-glance or look-back target for a while unless they bid again (speak to it, approach, wave). Necessary sensing is untouched, and the host keeps safety. Measured from the journal: head and body turns toward that person in the N s after they disengaged, per arm; scenario "Camera shy". The escort's look-back at its own partner (D-115) is not optional attention. |
 | HS-25 | Repetition is not corroboration (Meta-Dimensional Honor Buffer §7): evidence keeps where it came from, and PRISM counts one upstream source once, however many speakers repeat it. This extends Temporal Modulation's "each evidence family counted once" from sensors to who said it first. After Q-A; RANGE test: two NPCs repeat what one sign or one NPC said, and Robot R's read must not move to COMMIT on the repeats alone. |
 | HS-26 | Repair after its own error (the Atonement Vector, Honor Buffer v2.0 and the 2026-12-03 blueprint): when the world shows Robot R got something wrong, it says so plainly, corrects the course and goes on, without over-apologizing or explaining itself at length. Examples: MOVE_BLOCKED; someone saying "no, the platform" or "I'm over here"; a person it greeted twice. The correction reaches the decision (it goes where it should), not only the words. Graded by the after-run ratings (HS-15, the reasons "wrong person" and "wrong words") and by a check that the next move goes where the correction said. |
+| HS-27 | Two names kept apart (D-08, owner 2026-12-04): **CDC** is the Contextual Directive Core, the mode scheduler, and `cdc` in code belongs to it alone; **context differentiation capacity** is a measured property, always written in full, `context_differentiation` in code and reports (§6.6). |
+| HS-28 | Context as separate axes (setting, task, interaction, stakes, audience), each a PRISM-style reading with evidence families, a published read and the source and age of its evidence; no room-wide "the context" (§6.6). |
+| HS-29 | Every situation reading has a subject (a person, a group or a zone) inside each observer's HORIZON, never the whole room (§6.6). |
+| HS-30 | `formed_in` on every reading and memory item (subject, setting and interaction readings at the time, time). TRAIL marks situation boundaries, and readings that depended on the old situation expire with cause `CONTEXT`. Added in G5b, before the readings that need it (§6.6). |
+| HS-31 | Framing claims are untrusted evidence that never changes permissions (D-09) and says nothing about the speaker (D-13). The stakes axis has lopsided thresholds: `STAGED` commits only on trusted world evidence; a `LEAN` toward `COULD_BE_REAL` alerts staff; the host owns any physical response (§6.6, S011, S012). |
+| HS-32 | The Contextual Directive Core reads HORIZON's readings and sets a mode (budgets only, D-09 hysteresis); it never decides the situation and never changes permissions. Default actions are keyed by axis and read: for stakes, `HELD_OPEN` alerts staff (would amend D-10's default table for that axis) (§6.6). |
+| HS-33 | The capacity is measured, not built: fit, inverted reads, premature collapse, recovery and spillover on the S011 family and later the "Read the room" scenarios, in three arms (true situation given, inferred, none) (§6.6, §7.3). Build step G5f (§8). |
 
 ## 10. The owner's answers (2026-12-01)
 
