@@ -79,6 +79,14 @@ D-137 onward, all PROPOSED; each step's decision is named in the results.
 
 **Decisions:** D-137 to D-149, all PROPOSED. **Owner checklist:** [G5a_OWNER_CHECKLIST.md](G5a_OWNER_CHECKLIST.md).
 
+### The checks
+
+`uv run python tools/check.py --require-godot` (cloud, Godot 4.7.2 installed): **all checks passed**, in about 20 minutes:
+- 29 contracts (96 valid and 188 invalid examples); 53 configs; 40 Godot data files up to date;
+- Python: 1155 passed, 2 skipped;
+- Godot: 59 scripts compiled with no errors or warnings, **101 tests passed** (the nine `_g5a` tests among them), and 13,296 journal lines, packets, action results and link messages match the contracts;
+- 49 scenario runs, 4 at a time, in 887 s. Every earlier line passes with main's hashes, plus the new `PASS  G5a:` line (A6, A5, A8 and B below).
+
 ### Journals
 
 **With the defaults (AO, tracks `drop`, no HAZE) every journal is main's, byte for byte.** These are the 14 setups G4d used, run on this branch with every G5a change in and compared with main at 6a7cbb3:
@@ -178,7 +186,7 @@ Each was reproduced first. Every test named here fails on main (6a7cbb3, with on
   - Known limit: an NPC that re-sends its MOVE_TO every second restarts D-134's stuck count each time, so it is reported blocked later than a body with one goal.
 - **C3** (D-146): `test_goal_at_a_link_end_resolves_onto_the_landing_g5a`. Main: MOVE_TO (22, 0, 7) next to the ramp's top end resolves `ON_LINK` at y 0.6, not onto the landing.
 - **C4** (D-147): the `tail` arm, with `tests/test_lean_answers.py`. The dry check on the simulated GPU is below.
-- **C5** (D-148): `tests/test_live_feed_settled.py`. Main: the feed shows a pulse event that was later dropped, so the live view differs from the replay.
+- **C5** (D-148): `tests/test_live_feed_settled.py`. Main: the live feed copies a presence pulse event while it still waits to be sent, so the copy lacks the request id that the feed rebuilt from `pulse.jsonl` has ("live feed DIFFERS").
 
 **C4 dry check** (`uv run python tools/ab_runs.py --model fake-gpu --headless --runs 1`; the simulated shared GPU, a model, D-83):
 
