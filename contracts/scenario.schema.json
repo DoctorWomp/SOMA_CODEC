@@ -113,6 +113,17 @@
     "pulse": {
       "description": "G3c-2 (D-61): run the pulse protocol (presence loop, intent monitor, pulse triage, survey) for the agents that decide for themselves, even with the Demo policy. Absent or false: only when a model drives Robot R (tools/run_scenario.py --pulse auto).",
       "type": "boolean"
+    },
+    "haze_conditions": {
+      "description": "G5a (D-142): named, seeded HAZE perturbations this scenario offers; a run turns them on by name (run_scenario.py --haze NAME[,NAME]). None is on by default.",
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,31}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/haze_condition"
+      }
     }
   },
   "$defs": {
@@ -296,6 +307,151 @@
           }
         }
       }
+    },
+    "haze_condition": {
+      "description": "One HAZE perturbation (D-142). observers: whom it applies to (default: the focal agents). dropout: a share of heard lines never arrives. late_arrival: lines arrive delay_ms late. source_swap: a share of placed lines are placed on another person in view. occluded_speaker: lines of these speakers are heard but never placed. self_echo: the observer's own line comes back unplaced after delay_ms, drop_db quieter. head_turn_blur: while the observer's look direction turns faster than rate_rad_s, people in view are DEGRADED and placed blur_m off.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "name": {
+          "description": "Set by the runner when it is applied.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,31}$"
+        },
+        "kind": {
+          "enum": [
+            "dropout",
+            "late_arrival",
+            "source_swap",
+            "occluded_speaker",
+            "self_echo",
+            "head_turn_blur"
+          ]
+        },
+        "observers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          }
+        },
+        "share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "delay_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "drop_db": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "speakers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          }
+        },
+        "rate_rad_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "blur_m": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "dropout",
+                  "source_swap"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "share"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "late_arrival"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "delay_ms"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "occluded_speaker"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "speakers"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "self_echo"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "delay_ms",
+              "drop_db"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "head_turn_blur"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "rate_rad_s",
+              "blur_m"
+            ]
+          }
+        }
+      ]
     }
   }
 }

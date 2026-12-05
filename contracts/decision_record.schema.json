@@ -64,6 +64,7 @@
       "items": {
         "enum": [
           "ADDRESSED_SPEECH",
+          "SPEECH_NEARBY",
           "DIRECTED_GESTURE",
           "DIRECTED_EXPRESSION",
           "PERSON_NEAR",
@@ -491,6 +492,12 @@
           "description": "G3c-2 (D-60): in Option C, how long the other model server had a call in flight during this call (both share one GPU).",
           "type": "integer",
           "minimum": 0
+        },
+        "cut_at_cap": {
+          "description": "G5a C4 (D-147): the engine stopped this answer at its output cap (finish_reason length); the cap in tokens. Absent when it was not cut. With salvaged, what was kept; without, the answer was invalid.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
         },
         "salvaged": {
           "description": "G3g (D-86): the answer was cut off at the output cap but its actions list was complete and valid, so those actions were used (outcome VALID). dropped: the top-level field that was cut off (empty if it stopped between fields); actions: how many actions were used.",

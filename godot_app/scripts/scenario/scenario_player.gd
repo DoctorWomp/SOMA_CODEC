@@ -113,6 +113,7 @@ func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 		if String(avatar_id) == tape_avatar:
 			spawned.controller = "REPLAY_TAPE"
 		spawned.presence_baseline = float(scen["cast"][avatar_id].get("presence_amplitude", spawned.presence_baseline))
+		spawned.voice = scen["cast"][avatar_id].get("voice", {})   # G5a (D-138)
 	for operator_id in scen.get("pa_operators", []):
 		world.comms.pa_operators[String(operator_id)] = true
 	for i in scen["events"].size():
@@ -268,7 +269,14 @@ static func event_request(w: RangeWorld, e: Dictionary) -> Dictionary:
 				gargs["target_id"] = String(args["target"])
 			return {"action": "GESTURE", "args": gargs}
 		"say":
-			return {"action": "SPEAK", "args": {"channel": "LOCAL", "text": String(args.get("text", "")), "addressee_id": args.get("to")}}
+			var line := {"action": "SPEAK", "args": {"channel": "LOCAL", "text": String(args.get("text", "")), "addressee_id": args.get("to")}}
+			var voice := {}
+			for key in args:
+				if String(key).begins_with("voice_"):      # G5a (D-138): voice_level_db, voice_rate_sps, ...
+					voice[String(key).trim_prefix("voice_")] = float(args[key])
+			if not voice.is_empty():
+				line["voice"] = voice
+			return line
 		"pa_announcement":
 			return {"action": "SPEAK", "args": {"channel": "PA", "text": String(args.get("text", ""))}}
 	return {}
@@ -285,10 +293,13 @@ func _play(index: int, e: Dictionary) -> void:
 	if action != "" and world.avatars.has(actor) and (world.avatars[actor] as Avatar).controller == "HUMAN_INPUT":
 		reason = "DRIVEN_BY_A_PERSON"     # G4c-2 (D-127): a possessed body; the tape does not act for it
 	elif action != "" and world.avatars.has(actor):
+		if conv.has("voice"):
+			world.line_voice[actor] = conv["voice"]   # host only: the line's voice (G5a, D-138)
 		var result := world.dispatcher.host_request({"schema_version": "1.0", "action_request_id": "tape_%04d" % (index + 1),
 			"agent_id": actor, "based_on_tick_id": world.clock.tick, "action": action, "args": action_args}, actor)
 		reason = String(result["reason_code"])
 		event_ids = result["resulting_event_ids"]
+		world.line_voice.erase(actor)
 	var entry := {"index": index, "event_type": String(e["event_type"]), "actor_id": null,
 		"reason_code": reason, "resulting_event_ids": event_ids}
 	if actor != "":

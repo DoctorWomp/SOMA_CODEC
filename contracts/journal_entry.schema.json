@@ -393,6 +393,39 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 240
+        },
+        "conditions": {
+          "description": "G5a (D-137): the run's named conditions, present only when not main's default (every observer on AO, tracks DROP, no HAZE).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "senses": {
+              "description": "Observers on the honest arm A0; everyone else is on AO.",
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "additionalProperties": {
+                "enum": [
+                  "A0",
+                  "AO"
+                ]
+              }
+            },
+            "tracks": {
+              "enum": [
+                "DROP",
+                "REASSOCIATE"
+              ]
+            },
+            "haze": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/haze_condition"
+              }
+            }
+          }
         }
       }
     },
@@ -590,6 +623,10 @@
             "ASR_TRANSCRIPT",
             "REPLAY_TAPE"
           ]
+        },
+        "voice": {
+          "description": "G5a (D-138): present only for a line whose voice the scenario set (a say event's voice_* arguments): the voice it was spoken with. Evaluator truth.",
+          "$ref": "common.schema.json#/$defs/voice"
         }
       }
     },
@@ -977,6 +1014,10 @@
           "maximum": 10
         }
       }
+    },
+    "haze_condition": {
+      "description": "G5a (D-142): one HAZE perturbation as applied (resolved by the runner from the scenario's haze_conditions).",
+      "$ref": "scenario.schema.json#/$defs/haze_condition"
     }
   }
 }

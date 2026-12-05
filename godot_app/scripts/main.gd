@@ -14,7 +14,8 @@ extends Node3D
 ## G4a (D-90 to D-93): -- --seat=spectator|director|evaluator (default spectator) is this client's
 ## seat; every camera, view and request goes through the world dispatcher. --operator-log=PATH
 ## writes the seat's requests and refusals (never the journal). --truth-tracks=PATH writes, at the
-## end of a scenario, which avatar each observer's tracks were (evaluator only). --viewer-dir=DIR
+## end of a scenario, which avatar each observer's tracks were (evaluator only), and beside it
+## reassociations.json when tracks re-associate (G5a, D-143). --viewer-dir=DIR
 ## reads the run's live viewer feed; --viewer=open|closed opens the layer viewer at start (F3
 ## toggles it, F4 the EVALUATOR TRUTH panel for the Evaluator seat); --observer=ID selects the avatar.
 ## Replay: -- --replay=RUN/viewer opens the layer viewer on a finished run without a world
@@ -24,6 +25,8 @@ extends Node3D
 ## G4c-1 (D-120, D-121): -- --seat=participant --as=AVATAR drives that avatar (HUMAN_INPUT) through
 ## the action gate; --spawn=AVATAR:SPAWN starts an avatar at another spawn point (a P2 entrance);
 ## --participant-script=PATH plays a participant's moves and lines (tests only).
+## G5a (D-137): --world-conditions=PATH reads the run's named conditions (world_conditions.json, written by
+## the runner): which observers are on the honest senses arm A0, track re-association, HAZE.
 ## G4c-2 (D-125): --join-at=SECONDS: a P2 participant's avatar is not in the world until then, and
 ## enters at its entrance (out of Robot R's view). Replay: --rate [--rater=NAME] [--blind=LABEL] opens the
 ## speech log in rating mode (D-129; --rate-script=PATH for tests). --tape=ID --tape-as=AVATAR (D-128) replays a
@@ -80,6 +83,7 @@ var evaluator_panel: EvaluatorPanel
 var director_panel: DirectorPanel       # G4b: the Director console (Director seat only, F6)
 var participant_as := ""                # G4c-1: the avatar a participant drives (HUMAN_INPUT)
 var participant_script := ""
+var world_conditions_path := ""      # G5a (D-137): the run's named conditions (senses arm, tracks, HAZE)
 var spawn_overrides := {}
 var participant: ParticipantController
 var lines_store: LinesStore             # G4c-1 (D-117, D-118): the speech log and inner cues lines
@@ -214,6 +218,8 @@ func _read_args() -> void:
 			director_script_path = arg.trim_prefix("--director-script=")
 		elif arg.begins_with("--join-at="):
 			join_at_s = float(arg.trim_prefix("--join-at="))
+		elif arg.begins_with("--world-conditions="):
+			world_conditions_path = arg.trim_prefix("--world-conditions=")
 		elif arg.begins_with("--participant-script="):
 			participant_script = arg.trim_prefix("--participant-script=")
 		elif arg.begins_with("--spawn="):
@@ -246,6 +252,12 @@ func _run_scenario() -> void:
 	if not world.build(String(scen["map"]), ScenarioPlayer.body_ids(scen, body_overrides)):
 		_fail("main: could not build the world for %s" % scenario_id)
 		return
+	if world_conditions_path != "":
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(world_conditions_path))
+		if not parsed is Dictionary:
+			_fail("main: could not read the world conditions %s" % world_conditions_path)
+			return
+		world.conditions = parsed
 	scenario_player = ScenarioPlayer.new()
 	scenario_player.run_seed = run_seed if _seed_given else int(scen["default_seed"])
 	scenario_player.recipe_id = recipe_id
@@ -299,6 +311,10 @@ func _on_scenario_finished() -> void:
 	var digest := world.end_run()
 	if truth_tracks_path != "":
 		_write_json(truth_tracks_path, world.senses.truth_tracks())   # evaluator only, never the journal (D-93)
+		var returns := world.senses.reassociations()
+		if not returns.is_empty():
+			# G5a (D-143), evaluator only: each re-association and held-open return, and whether it was the same person.
+			_write_json(truth_tracks_path.get_base_dir().path_join("reassociations.json"), returns)
 	if frame_stats != null:
 		frame_stats.extra = {"viewer_mode": viewer_mode, "viewer_open_s": snappedf(viewer_open_s, 0.1),
 			"viewer_draws": layer_viewer.draws if layer_viewer != null else 0}

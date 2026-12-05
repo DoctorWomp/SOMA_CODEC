@@ -16,6 +16,10 @@ const NAV_MAX_CLIMB_M := 0.2
 const NAV_MAX_SLOPE_DEG := 30.0
 const NAV_OBSTRUCTION_HEIGHT_M := 3.0
 
+## G5a (D-138): the voice every line has unless the persona, body or line says otherwise: a
+## conversational level at 1 m, a medium onset, flat pitch, about four syllables a second.
+const VOICE_DEFAULT := {"level_db": SenseModel.SPEECH_LEVEL_DB, "onset_sharpness": 0.5, "pitch_movement": 0.0, "rate_sps": 4.0}
+
 var map_data: Dictionary = {}
 var bodies: Dictionary = {}       # body_id -> body config
 var registry: Dictionary = {}     # what MapBuilder built, by map id
@@ -64,6 +68,12 @@ var director: Director
 var _nav_ready := false
 var _event_counter := 0
 var _spoken: Array = []           # speech events not yet delivered to listeners
+## G5a (D-137): the run's named conditions, from the runner's world_conditions.json. Empty is main's
+## default: every observer on the oracle arm AO, the 3 s drop-and-rename, no HAZE. Keys:
+## "senses" {avatar id: "A0"} (absent = AO), "tracks" "DROP" | "REASSOCIATE", "haze" [condition].
+var conditions: Dictionary = {}
+## HOST ONLY (G5a, D-138): a scenario line's voice override, {avatar id: voice}, used by its next line.
+var line_voice: Dictionary = {}
 var _zones_by_size: Array = []    # zone dictionaries, smallest area first
 
 
@@ -194,8 +204,11 @@ func start_run(run_seed: int, journal_path := "", run_sample_hz := 10) -> bool:
 	for a in avatar_list():
 		poses.append({"avatar_id": a.avatar_id, "x": snappedf(a.global_position.x, 0.0001),
 			"z": snappedf(a.global_position.z, 0.0001), "yaw_rad": snappedf(wrapf(a.rotation.y, -PI, PI), 0.0001)})
-	journal_write("RUN_STARTED", null, {"seed": run_seed, "map_id": String(map_data["map_id"]),
-		"tick_hz": SimClock.TICK_HZ, "sample_hz": sample_hz, "avatars": poses})
+	var started := {"seed": run_seed, "map_id": String(map_data["map_id"]),
+		"tick_hz": SimClock.TICK_HZ, "sample_hz": sample_hz, "avatars": poses}
+	if not conditions.is_empty():
+		started["conditions"] = conditions.duplicate(true)   # G5a (D-137): only when not main's default
+	journal_write("RUN_STARTED", null, started)
 	run_active = true
 	return true
 
@@ -275,10 +288,22 @@ func visual_range_factor(a: Vector3, b: Vector3) -> float:
 func emit_speech(speaker: Avatar, text: String, addressee_id, level_db: float) -> String:
 	var event_id := next_event_id()
 	var duration_ms := maxi(1000, text.length() * 70)
+	var override: Dictionary = line_voice.get(speaker.avatar_id, {})
+	line_voice.erase(speaker.avatar_id)
+	var voice := voice_of(speaker, override)
+	if override.has("level_db"):
+		level_db = float(override["level_db"])
+	elif not is_equal_approx(float(voice["level_db"]), SenseModel.SPEECH_LEVEL_DB):
+		level_db = float(voice["level_db"])
+	voice["level_db"] = level_db
 	_spoken.append({"event_id": event_id, "speaker_id": speaker.avatar_id, "text": text,
-		"addressee_id": addressee_id, "level_db": level_db, "tick": clock.tick})
+		"addressee_id": addressee_id, "level_db": level_db, "tick": clock.tick,
+		"onset_ms": SimClock.ms_at(clock.tick), "duration_ms": duration_ms, "voice": voice,
+		"typed": speaker.controller in ["HUMAN_INPUT", "REPLAY_TAPE"]})
 	var payload := {"avatar_id": speaker.avatar_id, "event_id": event_id,
 		"channel": "LOCAL", "text": text, "addressee_id": addressee_id, "level_db": level_db, "duration_ms": duration_ms}
+	if not override.is_empty():
+		payload["voice"] = voice      # G5a (D-138): evaluator truth of a line whose voice the scenario set
 	if speaker.controller == "HUMAN_INPUT":
 		# G4c-1 (INTERACTION_MODES §6.2, D-120): an honest label for typed text, in the journal only:
 		# listeners hear speech, never how it was produced (no operator metadata reaches an agent, T12).
@@ -287,6 +312,22 @@ func emit_speech(speaker: Avatar, text: String, addressee_id, level_db: float) -
 		payload["modality"] = "REPLAY_TAPE"     # G4c-2 (D-128): a replayed line, journal only (never perceived)
 	journal_write("SPEECH_EMITTED", speaker.avatar_id, payload)
 	return event_id
+
+
+## G5a (D-138): the voice a line is spoken with: the line's override, else the avatar's own (its
+## persona's, resolved at export), else its body's, else VOICE_DEFAULT. Every key is filled.
+func voice_of(speaker: Avatar, override := {}) -> Dictionary:
+	var voice := VOICE_DEFAULT.duplicate()
+	for layer in [speaker.body.get("voice", {}), speaker.voice, override]:
+		for key in layer:
+			if voice.has(key):
+				voice[key] = float(layer[key])
+	return voice
+
+
+## G5a (D-137): which senses arm an avatar observes with: "A0" (honest) or "AO" (oracle, the default).
+func senses_arm(avatar_id: String) -> String:
+	return String((conditions.get("senses", {}) as Dictionary).get(avatar_id, "AO"))
 
 
 func spoken_since(_tick: int) -> Array:

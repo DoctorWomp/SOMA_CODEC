@@ -105,6 +105,11 @@ const TESTS := [
 	"test_goal_at_a_link_end_resolves_onto_the_landing_g5a",
 	"test_turn_on_a_link_finishes_it_first_g5a",
 	"test_follower_reaches_a_person_on_the_ramp_by_its_foot_g5a",
+	"test_honest_speech_items_g5a",
+	"test_haze_conditions_g5a",
+	"test_reassociation_by_where_and_when_g5a",
+	"test_reassociation_ambiguous_is_held_open_g5a",
+	"test_fn12_turning_away_and_back_keeps_the_track_g5a",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -4805,4 +4810,274 @@ func test_follower_reaches_a_person_on_the_ramp_by_its_foot_g5a() -> String:
 		r.global_position = Vector3(2.0 + n, 0, 18.5)
 		p.global_position = Vector3(2.0 + n, 0, 15.5)
 		await _ticks(3)
+	return ""
+
+
+## G5a (D-137, D-138): on the honest arm A0 a line has no addressee, a start (onset_ms) and an end
+## (AUDIO_SPEECH_END, at the journal's estimate), and a voice heard through distance and noise; a typed
+## line has no voice. The oracle arm AO, beside it in the same world, is unchanged.
+func test_honest_speech_items_g5a() -> String:
+	var w := await _world(["legged_humanoid", "human_walker"])
+	var av := await _place(w, [
+		["listener", "legged_humanoid", 15.0, 15.5, 0.0],
+		["oracle", "legged_humanoid", 16.0, 15.5, 0.0],
+		["front", "human_walker", 15.0, 13.5, PI],
+		["typist", "human_walker", 14.0, 13.5, PI],
+	])
+	w.start_run(11)
+	w.sensing_enabled = false
+	w.conditions = {"senses": {"listener": "A0"}}
+	av["typist"].controller = "HUMAN_INPUT"
+	w.line_voice["front"] = {"pitch_movement": 0.8}
+	av["front"].say("Is this the demo?", "listener")
+	av["typist"].say("typed words")
+	var onset_ms := SimClock.ms_at(w.clock.tick)
+	var packets := w.senses.sample()
+	var dumped: Array = [packets["listener"], packets["oracle"]]
+	var heard := _speech(packets["listener"], "Is this the demo?")
+	if heard.is_empty() or heard["value"].has("addressed_to_observer"):
+		return "A0: the line should be heard without addressed_to_observer, got %s" % [heard]
+	if int(heard["value"].get("onset_ms", -1)) != onset_ms:
+		return "A0: onset_ms should be when the line began (%d), got %s" % [onset_ms, heard["value"]]
+	var voice = heard["value"].get("voice")
+	if not voice is Dictionary or voice["pitch_movement"] == null or float(voice["pitch_movement"]) < 0.4 \
+			or float(voice["level_db"]) >= SenseModel.SPEECH_LEVEL_DB:
+		return "A0: the voice should carry the line's rising pitch, blurred, at the level heard, got %s" % [voice]
+	var typed := _speech(packets["listener"], "typed words")
+	if typed.is_empty() or typed["value"].get("voice", "x") != null or typed["value"].get("voice_reason") != "TEXT_TYPED":
+		return "A0: a typed line has no voice (TEXT_TYPED), got %s" % [typed]
+	var oracle := _speech(packets["oracle"], "Is this the demo?")
+	if oracle.is_empty() or oracle["value"].get("addressed_to_observer") != false or oracle["value"].has("onset_ms"):
+		return "AO beside it should be unchanged (addressed_to_observer false, no onset), got %s" % [oracle]
+	# The end: "Is this the demo?" is 17 characters, 1190 ms (70 ms a character).
+	for i in 30:
+		await get_tree().physics_frame
+	packets = w.senses.sample()
+	if _ends(packets["listener"]).size() != 0:
+		return "the end should not arrive before the line's estimated end"
+	for i in 50:
+		await get_tree().physics_frame
+	packets = w.senses.sample()
+	dumped.append(packets["listener"])
+	var ends := _ends(packets["listener"])
+	if ends.size() != 2 or ends[0]["event_id"] != heard["event_id"] or ends[0]["track_id"] != heard["track_id"] \
+			or int(ends[0]["value"]["onset_ms"]) != onset_ms:
+		return "A0: each heard line should end once, same event and track, got %s" % [ends]
+	if not _ends(packets["oracle"]).is_empty():
+		return "AO has no speech ends"
+	var f := FileAccess.open(artifacts_dir.path_join("honest_senses.observations.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(dumped, "", true))
+	f.close()
+	return ""
+
+
+func _ends(packet: Dictionary) -> Array:
+	return packet["observations"].filter(func(i: Dictionary) -> bool: return i["kind"] == "AUDIO_SPEECH_END")
+
+
+## G5a (D-142): each HAZE condition does what it says, to the observers it names only, from seeded draws.
+func test_haze_conditions_g5a() -> String:
+	var w := await _world(["legged_humanoid", "human_walker"])
+	var av := await _place(w, [
+		["listener", "legged_humanoid", 15.0, 15.5, 0.0],
+		["other", "legged_humanoid", 16.0, 15.5, 0.0],
+		["front", "human_walker", 15.0, 13.5, PI],
+		["beside", "human_walker", 14.0, 13.5, PI],
+	])
+	w.start_run(5)
+	w.sensing_enabled = false
+	var dumped: Array = []
+	var only := ["listener"]
+	# dropout (share 1): the listener never gets the line; the other observer does.
+	w.conditions = {"haze": [{"kind": "dropout", "share": 1.0, "observers": only}]}
+	av["front"].say("Dropped line")
+	var packets := w.senses.sample()
+	if not _speech(packets["listener"], "Dropped line").is_empty() or _speech(packets["other"], "Dropped line").is_empty():
+		return "dropout: the listener should miss the line, the other observer hear it"
+	# late_arrival (500 ms): not at the first sample; later, with its true onset.
+	w.conditions = {"senses": {"listener": "A0"}, "haze": [{"kind": "late_arrival", "delay_ms": 500, "observers": only}]}
+	av["front"].say("Late line")
+	var onset := SimClock.ms_at(w.clock.tick)
+	packets = w.senses.sample()
+	if not _speech(packets["listener"], "Late line").is_empty():
+		return "late_arrival: the line should not arrive at once"
+	for i in 36:
+		await get_tree().physics_frame
+	packets = w.senses.sample()
+	var late := _speech(packets["listener"], "Late line")
+	if late.is_empty() or int(late["value"]["onset_ms"]) != onset or int(late["observed_at_ms"]) < onset + 500:
+		return "late_arrival: the line should arrive 500 ms late with its true onset, got %s" % [late]
+	dumped.append(packets["listener"])
+	# occluded_speaker: heard, never placed, even though the speaker is in view.
+	w.conditions = {"haze": [{"kind": "occluded_speaker", "speakers": ["front"], "observers": only}]}
+	av["front"].say("Who said that?")
+	packets = w.senses.sample()
+	var hidden := _speech(packets["listener"], "Who said that?")
+	if hidden.is_empty() or hidden["track_id"] != null or hidden["validity"] != "UNKNOWN_SOURCE" \
+			or hidden.get("validity_reason") != "NOT_ASSOCIATED" or hidden["position_estimate"] != null:
+		return "occluded_speaker: heard but never placed, got %s" % [hidden]
+	if _speech(packets["other"], "Who said that?")["track_id"] == null:
+		return "occluded_speaker: only for the observers it names"
+	dumped.append(packets["listener"])
+	# source_swap (share 1): placed on the other person in view.
+	w.conditions = {"haze": [{"kind": "source_swap", "share": 1.0, "observers": only}]}
+	av["front"].say("Swapped line")
+	packets = w.senses.sample()
+	var swapped := _speech(packets["listener"], "Swapped line")
+	if swapped.is_empty() or swapped["track_id"] != w.senses.track_id_for("listener", "beside"):
+		return "source_swap: the line should be placed on the other person in view, got %s" % [swapped]
+	# self_echo (300 ms, 12 dB): its own line comes back, unplaced, quieter.
+	w.conditions = {"senses": {"listener": "A0"}, "haze": [{"kind": "self_echo", "delay_ms": 300, "drop_db": 12.0, "observers": only}]}
+	av["listener"].say("Hello, I am the robot.")
+	packets = w.senses.sample()
+	if not _speech(packets["listener"], "Hello, I am the robot.").is_empty():
+		return "self_echo: its own line should not come back at once"
+	for i in 24:
+		await get_tree().physics_frame
+	packets = w.senses.sample()
+	var echo := _speech(packets["listener"], "Hello, I am the robot.")
+	if echo.is_empty() or echo["track_id"] != null or echo["bearing_rad"] != null \
+			or echo.get("validity_reason") != "SOURCE_NOT_LOCALISED" or float(echo["value"]["voice"]["level_db"]) > 52.0:
+		return "self_echo: its own line back, unplaced, 12 dB down, got %s" % [echo]
+	if not _speech(packets["other"], "Hello, I am the robot.").is_empty():
+		return "self_echo: no echo (or repeat) for anyone else"
+	dumped.append(packets["listener"])
+	# head_turn_blur: turning faster than 1 rad/s blurs people in view.
+	w.conditions = {"haze": [{"kind": "head_turn_blur", "rate_rad_s": 1.0, "blur_m": 0.5, "observers": only}]}
+	w.senses.sample()
+	av["listener"].rotation.y += 0.3
+	for i in 6:
+		await get_tree().physics_frame
+	packets = w.senses.sample()
+	var blurred := _about(w, packets["listener"], av["listener"], av["front"])
+	if blurred.is_empty() or blurred["validity"] != "DEGRADED" or blurred.get("validity_reason") != "SELF_MOTION_BLUR":
+		return "head_turn_blur: people in view should be DEGRADED while it turns fast, got %s" % [blurred]
+	var p: Dictionary = blurred["position_estimate"]
+	if absf(Vector2(float(p["x"]) - 15.0, float(p["z"]) - 13.5).length() - 0.5) > 0.05:
+		return "head_turn_blur: the position should be 0.5 m off, got %s" % [p]
+	if _about(w, packets["other"], av["other"], av["front"])["validity"] != "OBSERVED":
+		return "head_turn_blur: only the observer that turned"
+	for i in 6:
+		await get_tree().physics_frame
+	packets = w.senses.sample()
+	if _about(w, packets["listener"], av["listener"], av["front"])["validity"] != "OBSERVED":
+		return "head_turn_blur: still again, it sees clearly"
+	dumped.append(packets["listener"])
+	var f := FileAccess.open(artifacts_dir.path_join("haze.observations.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(dumped, "", true))
+	f.close()
+	return ""
+
+
+## G5a Part B (D-143, FN-12): someone who steps out of view for 4 s and comes back 1 m from where they
+## were keeps their track id; with main's tracks (DROP) they come back as someone new. Where and when
+## only: the rule never asks who it is (evaluator truth records whether it was the same person).
+func test_reassociation_by_where_and_when_g5a() -> String:
+	for mode in ["DROP", "REASSOCIATE"]:
+		var w := await _world(["legged_humanoid", "human_walker"])
+		var av := await _place(w, [
+			["observer", "legged_humanoid", 15.0, 15.5, 0.0],
+			["person", "human_walker", 15.0, 13.5, PI],
+		])
+		w.start_run(3)
+		w.sensing_enabled = false
+		w.conditions = {} if mode == "DROP" else {"tracks": "REASSOCIATE"}
+		w.senses.sample()
+		var first := w.senses.track_id_for("observer", "person")
+		av["person"].global_position = Vector3(15.0, 0.0, 19.0)        # behind the observer: out of view
+		for i in 240:                                                  # 4 s
+			await get_tree().physics_frame
+		w.senses.sample()                                              # the track is dropped (3 s)
+		if w.senses.track_id_for("observer", "person") != "":
+			return "%s: the track should be dropped after 3 s out of view" % mode
+		av["person"].global_position = Vector3(15.8, 0.0, 13.0)        # back, about 1 m from where it was
+		for i in 3:
+			await get_tree().physics_frame
+		var packet: Dictionary = w.senses.sample()["observer"]
+		var again := w.senses.track_id_for("observer", "person")
+		var presence := _about(w, packet, av["observer"], av["person"])
+		if mode == "DROP" and (again == first or again == ""):
+			return "DROP (main's): a new id on return, got %s then %s" % [first, again]
+		if mode == "REASSOCIATE":
+			if again != first or presence.has("possibly_same_as"):
+				return "REASSOCIATE: the same id back (%s), got %s %s" % [first, again, presence]
+			var record: Array = w.senses.reassociations().get("observer", [])
+			if record.size() != 1 or not bool(record[0]["same_person"]) or record[0]["track_id"] != first:
+				return "REASSOCIATE: evaluator truth should record one correct re-association, got %s" % [record]
+		_node.queue_free()
+		_node = null
+		for i in 3:
+			await get_tree().physics_frame
+	return ""
+
+
+## G5a Part B (D-143): two people come into view where one dropped track could be: neither takes it;
+## both are held open as possibly that person.
+func test_reassociation_ambiguous_is_held_open_g5a() -> String:
+	var w := await _world(["legged_humanoid", "human_walker"])
+	var av := await _place(w, [
+		["observer", "legged_humanoid", 15.0, 15.5, 0.0],
+		["person", "human_walker", 15.0, 13.5, PI],
+		["stranger", "human_walker", 15.0, 20.0, PI],
+	])
+	w.start_run(3)
+	w.sensing_enabled = false
+	w.conditions = {"tracks": "REASSOCIATE"}
+	w.senses.sample()
+	var first := w.senses.track_id_for("observer", "person")
+	av["person"].global_position = Vector3(14.0, 0.0, 19.5)
+	for i in 240:
+		await get_tree().physics_frame
+	w.senses.sample()
+	av["person"].global_position = Vector3(14.6, 0.0, 13.2)
+	av["stranger"].global_position = Vector3(15.6, 0.0, 13.2)
+	for i in 3:
+		await get_tree().physics_frame
+	var packet: Dictionary = w.senses.sample()["observer"]
+	for who in ["person", "stranger"]:
+		var item := _about(w, packet, av["observer"], av[who])
+		if item.is_empty() or w.senses.track_id_for("observer", who) == first or item.get("possibly_same_as") != [first]:
+			return "%s: a new id, possibly %s, got %s" % [who, first, item]
+	var dumped := [packet]
+	var f := FileAccess.open(artifacts_dir.path_join("reassociation.observations.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(dumped, "", true))
+	f.close()
+	return ""
+
+
+## FN-12 (G5a Part B, D-143): Visitor X, 1 m from Robot R, turns away for 4 s and back. Main's tracks
+## (DROP) meet Robot R again as someone new; with REASSOCIATE X keeps Robot R's track id.
+func test_fn12_turning_away_and_back_keeps_the_track_g5a() -> String:
+	for mode in ["DROP", "REASSOCIATE"]:
+		var w := await _world(["wheeled_humanoid", "human_walker"])
+		var av := await _place(w, [
+			["robot", "wheeled_humanoid", 15.0, 10.0, 0.0],
+			["visitor", "human_walker", 15.0, 9.0, PI],
+		])
+		w.start_run(5)
+		w.sensing_enabled = false
+		w.conditions = {} if mode == "DROP" else {"tracks": "REASSOCIATE"}
+		w.senses.sample()
+		var first := w.senses.track_id_for("visitor", "robot")
+		if first == "":
+			return "%s: the visitor should see the robot in front of it" % mode
+		av["visitor"].rotation.y += PI                                 # turns away
+		for i in 240:
+			await get_tree().physics_frame
+		w.senses.sample()
+		if w.senses.track_id_for("visitor", "robot") != "":
+			return "%s: out of view for 4 s, the track should be dropped" % mode
+		av["visitor"].rotation.y -= PI                                 # and back
+		for i in 3:
+			await get_tree().physics_frame
+		w.senses.sample()
+		var again := w.senses.track_id_for("visitor", "robot")
+		if mode == "DROP" and (again == first or again == ""):
+			return "DROP: main's tracks meet the robot as someone new, got %s then %s" % [first, again]
+		if mode == "REASSOCIATE" and again != first:
+			return "REASSOCIATE: the visitor keeps its track of the robot (%s), got %s" % [first, again]
+		_node.queue_free()
+		_node = null
+		for i in 3:
+			await get_tree().physics_frame
 	return ""

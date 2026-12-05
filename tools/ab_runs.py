@@ -2,7 +2,7 @@
 
     uv run python tools/ab_runs.py                       # the owner's PC: SB-04 rendered, F3 + N3, 3 runs per arm
     uv run python tools/ab_runs.py --runs 5
-    uv run python tools/ab_runs.py --arms default guard   # the arms (default: all of ARMS)
+    uv run python tools/ab_runs.py --arms default guard tail   # the arms (default: default and tail, G5a C4)
     uv run python tools/ab_runs.py --model fake-gpu --headless --runs 2   # the cloud: the simulated GPU (D-83, a model)
 
 Each arm is a set of run conditions (``ARMS``); no default changes here: a default changes only if the
@@ -12,6 +12,8 @@ slow drift of the PC (other programs, heat) falls on both arms. Each run is an o
 prints, per arm, from the runs' own records:
 
 - Robot R's calls, timeouts (and their share against D-87's 10%) and total p95;
+- its generated tokens, the answers cut at the output cap, how many salvage kept, and what each lost
+  (the field salvage dropped, or the whole answer), and its fallbacks (G5a C4, D-147);
 - the NPCs' calls by tier: timeouts and p95 against their deadlines (C2 6000 ms, C1 3000 ms);
 - the VRAM hygiene: GPU memory other programs held before the servers started, free after, and how
   many runs warned (below the reserve).
@@ -37,12 +39,17 @@ from range_service.eval.runner import RunError, RunOptions, run_scenario  # noqa
 from tools.godot_check import find_godot  # noqa: E402
 
 # The arms (G4d, B2). "guard": the focal-first GPU guard (D-78), holding the NPC server only while Robot R
-# makes a real decision (D-89), no NPC call let through meanwhile. Later conditions (a shorter tail of
-# Robot R's answers, NPC pacing) are added here once built.
+# makes a real decision (D-89), no NPC call let through meanwhile. "tail" (G5a C4, D-147): Robot R's answers
+# capped at 120 tokens instead of 200, salvage on (D-86), the guard off: the owner's G4d runs generated
+# p50 65-111 tokens, up to 175, so the cap cuts only the long tail; the table counts what it cut. The
+# default arms run default and tail (the guard was slower in the owner's A/B; --arms default guard tail
+# runs all three).
 ARMS: dict[str, Conditions] = {
     "default": Conditions(),
     "guard": Conditions(gpu_guard=True, npc_cap=0, guard_hold="DECISIONS"),
+    "tail": Conditions(focal_cap=120, salvage=True, gpu_guard=False),
 }
+DEFAULT_ARMS = ["default", "tail"]
 
 
 def plan(arms: list[str], runs: int) -> list[str]:
@@ -79,13 +86,17 @@ def lines(rows: list[dict]) -> list[str]:
     def pct(v):
         return "–" if v is None else f"{round(100 * v)}%"
     out = ["| Arm | Runs | Robot R calls | Robot R timeouts (share; target <= 10%) | Robot R total p95 ms | "
+           "Gen tokens p50 / max | Cut at the cap (salvaged) | What the cut answers lost | Fallbacks | "
            "NPC: timeouts (share), p95 ms vs deadline | Other programs MiB (max) | Free after start MiB (min) | "
-           "Runs with a VRAM warning |", "|---|---|---|---|---|---|---|---|---|"]
+           "Runs with a VRAM warning |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         npc = "; ".join(f"{t}: {v['timeouts']} of {v['calls']} ({pct(v['timeout_share'])}), p95 {f(v['total_ms_p95'])} vs "
                         f"{f(v['deadline_ms'])}" for t, v in r["npc"].items()) or "–"
+        lost = ", ".join(f"{k} {v}" for k, v in (r.get("cut_lost") or {}).items()) or "–"
         out.append(f"| {r['arm']} | {r['runs']} | {r['calls']} | {r['timeouts']} ({pct(r['timeout_share'])}) | "
-                   f"{f(r['total_ms_p95'])} | {npc} | {f(r['vram']['other_programs_mib_max'])} | "
+                   f"{f(r['total_ms_p95'])} | {f(r['generated_tokens_p50'])} / {f(r['generated_tokens_max'])} | "
+                   f"{f(r.get('cut_at_cap'))} ({f(r.get('cut_salvaged'))}) | {lost} | {f(r.get('fallbacks'))} | "
+                   f"{npc} | {f(r['vram']['other_programs_mib_max'])} | "
                    f"{f(r['vram']['free_after_start_mib_min'])} | {r['vram_warnings']} |")
     return out
 
@@ -96,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scenario", default="SB04_POLITE_BID")
     parser.add_argument("--model", default="llama", help="llama (F3 + N3, Option C) on the PC; fake-gpu in the cloud")
     parser.add_argument("--runs", type=int, default=3, help="runs per arm")
-    parser.add_argument("--arms", nargs="+", default=list(ARMS), choices=list(ARMS))
+    parser.add_argument("--arms", nargs="+", default=DEFAULT_ARMS, choices=list(ARMS))
     parser.add_argument("--headless", action="store_true", help="no window (default: rendered, as the owner's runs)")
     parser.add_argument("--resolution", default="1920x1080")
     parser.add_argument("--render-preset", default="v0")

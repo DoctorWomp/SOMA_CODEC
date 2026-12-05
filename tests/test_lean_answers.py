@@ -317,3 +317,40 @@ def test_npc_table_rows_name_the_condition_of_their_run(tmp_path):
     assert "| F3 Gemma 4 12B [run with Robot R SYSTEM_PREFIX, SHORT; NPC prompts unchanged] |" in npc
     robot = text[text.index("Robot R prompts"):text.index("NPC prompts")]
     assert "| F3 Gemma 4 12B [SYSTEM_PREFIX, SHORT] |" in robot
+
+
+# ---------- G5a C4: the tail arm (D-147) ----------
+
+def test_an_answer_cut_at_the_cap_records_the_cap_and_the_breakdown_counts_what_it_lost():
+    from range_service.eval.live_diag import robot_breakdown
+
+    keep = FULL_ANSWER.index('"reason_summary"') + 30
+    kept = decide(ModelGateway(Cut(FULL_ANSWER, keep)), max_tokens=120)
+    assert kept.model_calls[0]["cut_at_cap"] == 120 and kept.fallback is None
+    lost = decide(ModelGateway(Cut(FULL_ANSWER, 40)), max_tokens=120)              # cut inside the action
+    assert lost.fallback is not None and lost.model_calls[0]["cut_at_cap"] == 120
+    whole = decide(ModelGateway(Cut(FULL_ANSWER, len(FULL_ANSWER), truncated=False)))
+    assert "cut_at_cap" not in whole.model_calls[0]
+
+    def record(result, n):
+        return {"agent_id": "robot_r", "decision_id": f"dec_robot_r_{n:06d}", "triggers": ["ADDRESSED_SPEECH"],
+                "model_calls": result.model_calls, "fallback": result.fallback}
+    b = robot_breakdown([record(kept, 1), record(lost, 2), record(whole, 3)])
+    # Counted per answer: the unsalvageable one was repaired once, and the repair was cut too.
+    assert len(lost.model_calls) == 2
+    assert b["cut_at_cap"] == 3 and b["cut_salvaged"] == 1
+    assert b["cut_lost"] == {"WHOLE_ANSWER": 2, "reason_summary": 1}
+
+
+def test_the_tail_arm_caps_robot_r_only():
+    fake = FakeModel()
+    gw = ModelGateway(fake)
+    gw.focal_cap = 120
+    npc = FakeModel()
+    rts = build_runtimes(SB04, CONFIGS, gateway=gw, npc_gateway=ModelGateway(npc), pulse=PULSE)
+    assert rts["robot_r"]._max_tokens("FOCAL") == 120
+    assert rts["visitor_y"].gateway is not gw                         # the NPCs keep their own gateway and caps
+    from tools.ab_runs import ARMS
+
+    assert ARMS["tail"].focal_cap == 120 and ARMS["tail"].salvage and not ARMS["tail"].gpu_guard
+    assert ARMS["default"].focal_cap is None                          # the default arm: main's cap (200)

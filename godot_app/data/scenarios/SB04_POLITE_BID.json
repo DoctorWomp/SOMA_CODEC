@@ -99,13 +99,23 @@
         "body": "human_walker",
         "controller": "SCRIPTED",
         "spawn": "spawn_talker",
-        "presence_amplitude": 0.5
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.65,
+          "pitch_movement": 0.3,
+          "rate_sps": 4.6
+        }
       },
       "visitor_y": {
         "body": "human_walker",
         "controller": "SCRIPTED",
         "spawn": "spawn_entrance",
-        "presence_amplitude": 0.5
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.3,
+          "pitch_movement": -0.2,
+          "rate_sps": 3.4
+        }
       }
     }
   }

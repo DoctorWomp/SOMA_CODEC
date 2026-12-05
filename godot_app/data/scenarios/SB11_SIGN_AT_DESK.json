@@ -50,7 +50,12 @@
         "body": "human_walker",
         "controller": "SCRIPTED",
         "spawn": "spawn_talker",
-        "presence_amplitude": 0.5
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.65,
+          "pitch_movement": 0.3,
+          "rate_sps": 4.6
+        }
       }
     }
   }

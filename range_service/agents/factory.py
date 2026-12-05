@@ -91,11 +91,12 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
                    body_overrides: dict[str, str] | None = None, tokenizer: Tokenizer | None = None,
                    npc_gateway: ModelGateway | None = None, npc_tokenizer: Tokenizer | None = None,
                    prewarm: bool = True, pulse: dict[str, Any] | None = None, seed: int = 0,
-                   declared_line: str | None = None) -> dict[str, AgentRuntime]:
+                   declared_line: str | None = None, senses: dict[str, str] | None = None) -> dict[str, AgentRuntime]:
     """``pulse`` (G3c-2, D-61): the pulse settings for agents that decide for themselves (LLM_AGENT
     cast members and model-driven NPCs), or None for the G3a-G3c-1 behavior. G4c-1 (D-120, D-121): a
     HUMAN_INPUT avatar gets no runtime (a person drives it); ``declared_line`` (P1 by directive) is
-    added to the robots' directive, the only way such a run tells an agent a tester is present."""
+    added to the robots' directive, the only way such a run tells an agent a tester is present. ``senses``
+    (G5a, D-137): each agent's senses arm, AO (main's) unless it says A0."""
     overrides = body_overrides or {}
     game_map = cs.items["maps"][scenario["map"]]
     catalog = cs.items["expressions"]
@@ -129,5 +130,5 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
             own_private_goal=own_goal, prewarm=prewarm, pa_operator=avatar_id in scenario.get("pa_operators", []),
             pulse=pulse if (entry["controller"] == "LLM_AGENT" or agent_gateway is not None) else None, seed=seed,
             post=spawn_point(entry, game_map), post_duty=bool(entry.get("post_duty")), survey_area=floor_area(game_map),
-            places=places(game_map))
+            places=places(game_map), senses=(senses or {}).get(avatar_id, "AO"))
     return out

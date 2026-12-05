@@ -42,9 +42,13 @@ def test_scenario_exports_are_world_only():
         data = json.loads(text)["data"]
         assert "evaluator_only" not in data and "measure" not in data
         for entry in data["cast"].values():
-            # G3e (D-74): plus the presence dial's resolved number, never the persona or directive.
-            assert set(entry) == {"body", "controller", "spawn", "presence_amplitude"}
+            # G3e (D-74): plus the presence dial's resolved number, never the persona or directive;
+            # G5a (D-138): plus the persona's voice features (how it sounds), if it has any, and nothing else.
+            assert set(entry) - {"voice"} == {"body", "controller", "spawn", "presence_amplitude"}
             assert isinstance(entry["presence_amplitude"], float) and 0.0 <= entry["presence_amplitude"] <= 1.0
+            if "voice" in entry:
+                assert set(entry["voice"]) <= {"level_db", "onset_sharpness", "pitch_movement", "rate_sps"}
+                assert all(isinstance(v, (int, float)) for v in entry["voice"].values())
         for value in scenario["evaluator_only"].values():
             if isinstance(value, str):
                 assert value not in text

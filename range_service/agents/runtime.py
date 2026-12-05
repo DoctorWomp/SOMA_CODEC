@@ -75,6 +75,12 @@ ESCORT_CLOSING_M = 0.2
 ESCORT_LOOK_BACK_MS = 2000
 ESCORT_AT_GOAL_M = 2.5              # a partner this close to the destination is already there
 ESCORT_UNSEEN_MS = 1500             # out of sight this long while guiding: stop and turn to check (the track lasts 3 s)
+# G5a A0 (D-139, D-141): a line from the partner counts as an exchange only while it faces them; a line
+# wakes it from someone in view this close, or from an unseen voice this clear (a conversational voice
+# heard from 3.5 m in a 45 dB hall: SNR about 6 dB, quality about 0.3).
+FACING_RAD = math.radians(60)
+SPEECH_NEARBY_M = 3.5
+UNSEEN_VOICE_QUALITY = 0.3
 # G4c-2 (D-124): an accepted invitation with no move in the same answer is a promise to lead that person,
 # open until it walks with them (an escort's walk is accepted) or tells them it won't.
 LEAD_PROMISE = "Lead them where you invited them, or tell them you won't."
@@ -134,8 +140,14 @@ class AgentRuntime:
                  pulse: dict[str, Any] | None = None, seed: int = 0, post: dict[str, float] | None = None,
                  post_duty: bool = False, survey_area: dict[str, float] | None = None,
                  ambient: dict[str, str] | None = None, expression_holds: dict[str, int] | None = None,
-                 style: dict[str, int] | None = None, places: dict[str, dict[str, float]] | None = None) -> None:
+                 style: dict[str, int] | None = None, places: dict[str, dict[str, float]] | None = None,
+                 senses: str = "AO") -> None:
         self.agent_id = agent_id
+        # G5a (D-137): the senses arm. A0 (honest): no packet says whom a line was for, so the interim
+        # rules below decide what counts as an exchange, what wakes it and where the words go (D-139 to D-141).
+        if senses not in ("AO", "A0"):
+            raise ValueError(f"senses must be AO or A0, not {senses!r}")
+        self.honest = senses == "A0"
         self.body = body
         self.focal = focal
         self.controller = controller
@@ -164,7 +176,7 @@ class AgentRuntime:
         self.edits: list[dict[str, Any]] = []          # Director edits applied, in order (evaluator)
         self.cognition = CognitionLevel(persona["cognition_level"], pinned=pin or focal)
         self.memory = AgentMemory(agent_id)
-        self.ws = WorkingSet(agent_id)
+        self.ws = WorkingSet(agent_id, honest=self.honest)
         self.conversation = Conversation()
         self.perceived = Perceived()
         self.tokenizer = tokenizer or ApproxTokenizer()
@@ -183,6 +195,9 @@ class AgentRuntime:
         self._replanned_decisions: set[str] = set()
         self._last_express_tick = -10_000
         self.waved_back: set[str] = set()     # NPC templates wave back once per person
+        self.asked_me: dict[str, int] = {}   # G5a A0 (D-141): the Demo's "were you talking to me?", per track
+        self.greeted: set[str] = set()        # G5a (D-143): the Demo greets a track once
+        self._me_hint = False                 # G5a A0: a line woke it that was not its partner's while facing them
         # Persona prefixes (T5/T6) and promotion latency (G3c-1). Wall-clock values live only in
         # these evaluator records, never in anything sent to the world (stepped runs stay exact).
         self._prefixes: dict[str, tuple[str, str]] = {}      # tier -> (key, prefix)
@@ -330,6 +345,9 @@ class AgentRuntime:
                 if is_farewell(item["value"]["text"]):
                     conv.closing = True
             triggers.append("ADDRESSED_SPEECH")
+        if self.honest:
+            triggers += self._honest_lines(p, now)
+            conv = self.conversation
         if p.greetings:
             triggers.append("DIRECTED_GESTURE")
             self._sources_now |= {i["track_id"] for i in p.greetings if i.get("track_id")}
@@ -392,6 +410,60 @@ class AgentRuntime:
         job = self._job(triggers, packet, speakers)
         job.sources = sorted(sources)
         return job
+
+    # ---------- G5a: the honest senses arm A0 (D-139 to D-141) ----------
+
+    def faces(self, line: dict[str, Any]) -> bool:
+        """Its look direction (body and head, D-72) is within 60 degrees of where a line came from.
+        Unknown (no bearing) is not facing."""
+        bearing = line.get("bearing_rad")
+        if bearing is None:
+            return False
+        head = (self.ws.pose or {}).get("head_yaw_rad") or 0.0
+        return abs(math.remainder(bearing - head, math.tau)) <= FACING_RAD
+
+    def speech_nearby(self, line: dict[str, Any]) -> bool:
+        """D-141: a line that wakes it: from someone in view within SPEECH_NEARBY_M, or from an unseen
+        voice at least as clear as a conversational voice at that distance (quality >= UNSEEN_VOICE_QUALITY)."""
+        track = line.get("track_id")
+        if track is not None:
+            return self.ws.visible(track) and (line.get("range_m") or 99.0) <= SPEECH_NEARBY_M
+        return (line.get("quality") or 0.0) >= UNSEEN_VOICE_QUALITY
+
+    def _honest_lines(self, p: Perceived, now: int) -> list[str]:
+        """A0 (D-139, D-141): no line says whom it was for. A line from the partner while it faces them
+        counts as an exchange; a line that wakes it (speech_nearby) is SPEECH_NEARBY, naming who spoke.
+        The words reach the next decision only (WorkingSet.unresolved, D-140): never memory or topics."""
+        conv = self.conversation
+        out: list[str] = []
+        for line in p.lines:
+            speaker = line["track_id"]
+            line["partner_facing"] = speaker is not None and speaker == conv.partner and self.faces(line)
+            if line["partner_facing"]:
+                conv.last_exchange_ms = now
+                conv.turns += 1
+                if is_farewell(line["text"]):
+                    conv.closing = True
+            line["woke"] = line["partner_facing"] or self.speech_nearby(line)
+            if not line["woke"]:
+                continue
+            self._me_hint |= not line["partner_facing"]
+            who = speaker if speaker is not None else voice_words(line.get("bearing_rad"))
+            self._sources_now.add(speaker if speaker is not None else voice_key(line.get("bearing_rad") or 0.0))
+            if who not in self._speakers_now:
+                self._speakers_now.append(who)
+            out.append("SPEECH_NEARBY")
+        return out[:1]
+
+    def heard_words(self) -> list[str]:
+        """A0 (D-140): the lines heard since the last decision, for this decision's DECISION line only."""
+        out = []
+        for line in self.ws.take_unresolved():
+            track = line["track_id"]
+            where = f"{track}, {line['range_m']:.1f} m" if track is not None and line.get("range_m") is not None \
+                else (track or voice_words(line.get("bearing_rad")))
+            out.append(f'{where}: "{line["text"]}"')
+        return out
 
     def _update_cognition(self, p: Perceived, addressed: bool, packet: dict[str, Any]) -> None:
         # Distance to focal agents is not knowable from anonymous tracks; the closest seen person
@@ -499,7 +571,8 @@ class AgentRuntime:
         # Loop 3: the intent monitor. Speech that could be to it (unknown addressee, within
         # conversation range) may wake it; speech to someone else only gets a glance (FN-2).
         possibly_to_me = [h["track_id"] for h in p.heard if h["addressed"] is None and h["track_id"]
-                          and (h.get("range_m") or 99) <= cfg["conversation"]["range_m"]]
+                          and (h.get("range_m") or 99) <= cfg["conversation"]["range_m"]] \
+            if not self.honest else []          # A0: SPEECH_NEARBY is the wake (D-141)
         wakes = self.monitor.check(self.activity, now_ms=now, perceived=p, ws=self.ws, addressed=bool(p.addressed),
                                    heard_tracks=possibly_to_me, new_tracks=p.new_tracks, due_commitment=due)
         if wakes:
@@ -807,7 +880,8 @@ class AgentRuntime:
                 self._presence_queue("TURN_TO", {"target_id": partner}, "ESCORT_FACE", partner=partner)
                 self.travel_to = None
         elif e["state"] == "WAITING":
-            if any(i.get("track_id") == partner for i in self.perceived.addressed):
+            if any(i.get("track_id") == partner for i in self.perceived.addressed) or \
+                    any(line.get("partner_facing") for line in self.perceived.lines):
                 e["wait_since"] = now                     # they talk to it: still engaged, the wait starts again
             if following:
                 e["state"], e["lag_since"] = "FOLLOWING", None
@@ -1025,6 +1099,11 @@ class AgentRuntime:
             self.handles = HandleMap()
         return self.handles
 
+    def _max_tokens(self, tier: str) -> int:
+        """The answer cap for a call: OUTPUT_CAPS, or Robot R's cap when a run condition sets one (C4, D-147)."""
+        cap = getattr(self.gateway, "focal_cap", None) if tier == "FOCAL" else None
+        return int(cap) if cap else OUTPUT_CAPS.get(tier, 120)
+
     def answer_condition(self) -> str:
         """Robot R's answer condition on its gateway (FULL, SHORT, LEAN; G3f D-77, G3g D-85)."""
         return getattr(self.gateway, "answer", "FULL") if self.gateway is not None else "FULL"
@@ -1189,6 +1268,16 @@ class AgentRuntime:
                 if partner is not None and any(sp != partner for sp in speakers):
                     words += f"; you are talking with {partner}"
                 out.append(words)
+            elif t == "SPEECH_NEARBY" and speakers:
+                # G5a A0 (D-141): who spoke, never whom to; the words are on the DECISION line, labelled.
+                names = [sp if sp is not None else "someone you cannot see" for sp in speakers]
+                words = " and ".join(names) + " spoke nearby; your senses do not say whom to"
+                partner = self.conversation.partner
+                if partner is not None and any(sp != partner for sp in speakers):
+                    words += f"; you are talking with {partner}"
+                if self._me_hint:      # not only the partner it faces: it may not have been for it
+                    words += '; if you are not sure it was for you, look at them and ask briefly ("Me?")'
+                out.append(words)
             else:
                 out.append(t.lower().replace("_", " "))
         return out
@@ -1216,7 +1305,11 @@ class AgentRuntime:
                                                          handles=self._uses_handles(tier)),
                 identity=self.identity, memory=self.memory, ws=self.ws, setting=self.setting, goal=goal,
                 triggers=self.trigger_words(triggers, speakers or []), participants=participants, topics=topics,
-                audience=disclosure.audience_from_packet(packet), rename=handles.rename if handles else None)
+                audience=disclosure.audience_from_packet(packet), rename=handles.rename if handles else None,
+                heard=self.heard_words() if self.honest else None)
+        if self.honest and tier == "C0":
+            self.ws.take_unresolved()        # D-140: a decision without a prompt still uses them up
+        self._me_hint = False
         rule = self._rule_policy(policy)
         proposals = rule.decide(self, triggers)
         demo_hint = None
@@ -1264,7 +1357,7 @@ class AgentRuntime:
                         rec["to_first_model_call_ms"] = round((call_started - rec["_t0"]) * 1000)
                 result = await self.gateway.decide(
                     agent_id=self.agent_id, tier=job.tier, prompt=job.assembled.prompt,
-                    prompt_sha256=job.assembled.record["prompt_sha256"], max_tokens=OUTPUT_CAPS.get(job.tier, 120),
+                    prompt_sha256=job.assembled.record["prompt_sha256"], max_tokens=self._max_tokens(job.tier),
                     allowed_actions=self.allowed_actions, tick=job.tick, demo_hint=job.demo_hint,
                     prefix_key=job.prefix_key,
                     # NPCs: the persona prefix may go as its own (system) message. Robot R's prompt
@@ -1609,7 +1702,7 @@ class AgentRuntime:
                       reason=reason)
 
 
-_TRIGGER_ORDER = ["START", "ADDRESSED_SPEECH", "DIRECTED_GESTURE", "DIRECTED_EXPRESSION", "PERSON_NEAR",
+_TRIGGER_ORDER = ["START", "ADDRESSED_SPEECH", "SPEECH_NEARBY", "DIRECTED_GESTURE", "DIRECTED_EXPRESSION", "PERSON_NEAR",
                   "PARTNER_LEFT", "GROUP_INVITE", "ACTION_REJECTED", "MOVE_BLOCKED", "COMMITMENT_DUE", "TASK_STEP",
                   "WAKE_CONDITION", "PULSE_REVIEW"]
 
@@ -1618,6 +1711,19 @@ def _turn(at_ms: int, text: str, to: str | None):
     from .working_set import Turn   # noqa: PLC0415
 
     return Turn(at_ms, "me", text, False, to)
+
+
+def voice_words(bearing: float | None) -> str:
+    """An unseen voice in words, by its direction from the body (D-29: positive is to the left)."""
+    if bearing is None:
+        return "a voice, direction unknown"
+    deg = math.degrees(bearing)
+    side = "left" if deg > 0 else "right"
+    if abs(deg) <= 30:
+        return "a voice in front of you"
+    if abs(deg) >= 150:
+        return "a voice behind you"
+    return f"a voice {'behind you, ' if abs(deg) > 90 else ''}{side}"
 
 
 def _source_of(item: dict[str, Any]) -> str:

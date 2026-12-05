@@ -411,6 +411,10 @@
           "maximum": 720
         }
       }
+    },
+    "voice": {
+      "description": "G5a (D-138): this body's voice features; heard only by observers on the honest senses arm A0.",
+      "$ref": "common.schema.json#/$defs/voice"
     }
   }
 }

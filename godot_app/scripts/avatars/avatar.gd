@@ -44,6 +44,7 @@ var avatar_id := ""
 ## only who may send this body's actions (the world dispatcher checks it); the body, its senses,
 ## COMMS and the action gate stay the same. Not in the journal: it changes nothing the world does.
 var controller := "SCRIPTED"
+var voice: Dictionary = {}           # G5a (D-138): its persona's voice features, resolved by Python at export
 var body: Dictionary = {}
 var kind := ""
 var radius := 0.25                   # turning radius: the circle the body sweeps turning on the spot

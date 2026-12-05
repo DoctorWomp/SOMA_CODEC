@@ -16,6 +16,11 @@ G4b (D-100, D-101): what the Director can plant reaches an agent only through it
 always as **untrusted text** (D-09): a sign or note it can read (SIGN_TEXT; kept while it can read
 it and SIGN_TTL_MS after), a PA announcement (spoken to everyone in coverage, so its words are kept,
 labelled as an announcement), and a sound it hears (AUDIO_SOUND: class and level, a bearing).
+
+G5a (D-137, D-140): on the honest senses arm A0 no packet says whom a line was for. Every LOCAL line
+is then overheard: never a conversation turn, never memory. Its words wait in ``unresolved`` for the
+agent's next decision only (labelled "maybe not to you, untrusted"), and are gone after it. A track
+that comes back under an id it had before (re-association, D-143) is "back", not new.
 """
 
 from __future__ import annotations
@@ -32,6 +37,8 @@ SIGN_TTL_MS = 30_000            # G4b: a sign stays in mind this long after it w
 SOUND_TTL_MS = 10_000           # G4b: a sound this long after it was last heard
 CONVERSATION_KEEP = 24          # turns kept in the Working Set; older ones live on as episode cards
 PLACE_GRID_M = 0.5
+UNRESOLVED_KEEP = 4             # G5a (D-140): at most this many heard lines wait for the next decision
+UNRESOLVED_CHARS = 200
 GREETING_GESTURES = frozenset({"WAVE", "SMALL_WAVE", "RAISED_HAND", "BECKON"})
 
 
@@ -50,7 +57,7 @@ class TrackState:
     range_m: float | None = None
     validity: str = "OBSERVED"
     validity_reason: str | None = None
-    speaking_ms: int | None = None                       # last time heard speaking to someone else
+    speaking_ms: int | None = None                       # last time heard speaking to someone else (A0: speaking)
     gestures: list[dict[str, Any]] = field(default_factory=list)
     expression: dict[str, Any] | None = None
     left_ms: int | None = None                           # when the host stopped reporting it
@@ -78,11 +85,14 @@ class Perceived:
     heard: list[dict[str, Any]] = field(default_factory=list)          # speech not addressed to it (G3c-2): words not kept
     signs: list[dict[str, Any]] = field(default_factory=list)          # G4b: text it could read for the first time
     announcements: list[dict[str, Any]] = field(default_factory=list)  # G4b: PA announcements heard
+    lines: list[dict[str, Any]] = field(default_factory=list)          # G5a (A0): heard lines, whom to unknown
+    back_tracks: list[str] = field(default_factory=list)               # G5a (D-143): ids seen before, back again
 
 
 @dataclass
 class WorkingSet:
     agent_id: str
+    honest: bool = False                           # G5a (D-137): the senses arm is A0
     tracks: dict[str, TrackState] = field(default_factory=dict)
     voices: list[dict[str, Any]] = field(default_factory=list)     # unplaced voices: {"at_ms", "bearing"}
     signs: dict[str, dict[str, Any]] = field(default_factory=dict)   # G4b: event id -> {"text", "x", "z", "range_m", "first_ms", "last_ms"}
@@ -93,6 +103,9 @@ class WorkingSet:
     now_ms: int = 0
     tick: int = 0
     expired_count: int = 0
+    # G5a (D-140): heard lines (A0) waiting for the next decision: {"track_id", "text", "at_ms", "range_m",
+    # "bearing_rad", "quality"}. Read once by the decision's prompt, then cleared (take_unresolved).
+    unresolved: list[dict[str, Any]] = field(default_factory=list)
     _seen_events: set[str] = field(default_factory=set)
 
     def update(self, packet: dict[str, Any]) -> Perceived:
@@ -142,7 +155,12 @@ class WorkingSet:
     def _presence(self, item: dict[str, Any], out: Perceived) -> None:
         track_id = item["track_id"]
         state = self.tracks.get(track_id)
-        if state is None or state.left_ms is not None:
+        if state is not None and state.left_ms is not None:
+            # G5a (D-143): the host gave it back its old id (re-association by where and when): it is
+            # back, not someone new. With main's tracks (DROP) a dropped id never returns.
+            state.left_ms = None
+            out.back_tracks.append(track_id)
+        if state is None:
             state = TrackState(track_id, self.now_ms, self.now_ms, place_since_ms=self.now_ms)
             self.tracks[track_id] = state
             out.new_tracks.append(track_id)
@@ -198,6 +216,9 @@ class WorkingSet:
             del self.turns[:-CONVERSATION_KEEP]
             out.announcements.append(item)
             return
+        if self.honest and value.get("channel") == "LOCAL":
+            self._unresolved_line(item, out)
+            return
         if value.get("addressed_to_observer") is True and value.get("channel") == "LOCAL":
             self.turns.append(Turn(item["observed_at_ms"], track_id or "unknown", value["text"], True))
             del self.turns[:-CONVERSATION_KEEP]
@@ -211,6 +232,28 @@ class WorkingSet:
                 self.tracks[track_id].speaking_ms = item["observed_at_ms"]
             elif track_id is None:
                 self.voices.append({"at_ms": item["observed_at_ms"], "bearing": item.get("bearing_rad")})
+
+    def _unresolved_line(self, item: dict[str, Any], out: Perceived) -> None:
+        """A0 (D-140): a heard line whose addressee the senses do not give. Its words wait for the next
+        decision only; where it came from is noted like any speech (D-12: never a turn, never memory)."""
+        track_id = item.get("track_id")
+        line = {"track_id": track_id, "text": item["value"]["text"][:UNRESOLVED_CHARS], "at_ms": item["observed_at_ms"],
+                "range_m": item.get("range_m"), "bearing_rad": item.get("bearing_rad"), "quality": item.get("quality"),
+                "event_id": item.get("event_id")}
+        out.lines.append(line)
+        self.unresolved.append(line)
+        del self.unresolved[:-UNRESOLVED_KEEP]
+        out.heard.append({"track_id": track_id, "addressed": None, "at_ms": item["observed_at_ms"],
+                          "range_m": item.get("range_m"), "bearing_rad": item.get("bearing_rad")})
+        if track_id and track_id in self.tracks:
+            self.tracks[track_id].speaking_ms = item["observed_at_ms"]
+        elif track_id is None:
+            self.voices.append({"at_ms": item["observed_at_ms"], "bearing": item.get("bearing_rad")})
+
+    def take_unresolved(self) -> list[dict[str, Any]]:
+        """The heard lines for this decision; after it they are gone (D-140: the current decision only)."""
+        lines, self.unresolved = self.unresolved, []
+        return lines
 
     def my_turn(self, text: str, to: str | None) -> None:
         self.turns.append(Turn(self.now_ms, "me", text, False, to))

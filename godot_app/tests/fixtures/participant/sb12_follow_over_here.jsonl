@@ -1,0 +1,15 @@
+# The owner's case (G5a, A8; D-139 to D-141): Visitor X asks Robot R to show them the chairs, follows it
+# as it leads, and from behind it says "Sorry, wait, I'm over here" to anyone nearby. On the honest arm
+# A0 the words reach Robot R's next decision, labelled, and are never stored; on the oracle arm AO
+# Robot R hears that someone spoke, without the words. Checked in tools/godot_check.py.
+{"at_s": 1.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 2.0, "op": "say", "text": "Hi! Could you please show me where the chairs are?", "to_front": true}
+{"at_s": 5.0, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4}
+{"at_s": 6.5, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4}
+{"at_s": 8.0, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4}
+{"at_s": 9.5, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4}
+{"at_s": 10.0, "op": "say", "text": "Sorry, wait, I'm over here", "to_front": false}
+{"at_s": 11.5, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4}
+{"at_s": 13.0, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4}
+{"at_s": 20.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 21.0, "op": "say", "text": "Thanks, bye!", "to_front": true}

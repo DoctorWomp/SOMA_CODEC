@@ -115,6 +115,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--jitter-ms", type=int, default=0, help="test: random delay before each agent answer")
     parser.add_argument("--no-pose", action="store_true",
                         help="keep robots in their rest pose (posing is presentation; the journal is the same)")
+    parser.add_argument("--senses", default="AO", choices=["AO", "A0", "ao", "a0"],
+                        help="G5a (D-137): the focal agents' senses: AO (oracle, today's packets, the default) or A0 (honest)")
+    parser.add_argument("--npc-senses", default="AO", choices=["AO", "A0", "ao", "a0"],
+                        help="G5a (D-137): the NPCs' senses (AO unless this named condition says A0)")
+    parser.add_argument("--haze", default=None, metavar="NAME[,NAME]",
+                        help="G5a (D-142): turn on the scenario's named HAZE conditions (its haze_conditions block)")
+    parser.add_argument("--tracks", default="drop", choices=["drop", "reassociate"],
+                        help="G5a (D-143): drop (main's 3 s drop-and-rename) or reassociate (by where and when)")
+    parser.add_argument("--focal-cap", type=int, default=None, metavar="TOKENS",
+                        help="G5a C4 (D-147): Robot R's answer cap in tokens (default 200; the tail arm uses 120)")
     parser.add_argument("--godot-arg", action="append", default=[], metavar="ARG",
                         help="extra Godot option, e.g. --godot-arg=--rendering-method --godot-arg=gl_compatibility")
     args = parser.parse_args(argv)
@@ -139,9 +149,12 @@ def main(argv: list[str] | None = None) -> int:
                       declare_by={"directive": "DIRECTIVE_LINE", "introduction": "INTRODUCTION"}[args.declare_by],
                       participant_script=args.participant_script, panels=args.panels, join_at_s=args.join_at,
                       director_script=args.director_script, tape=args.tape,
+                      senses=args.senses.upper(), npc_senses=args.npc_senses.upper(),
+                      haze=[h for h in (args.haze or "").split(",") if h], tracks=args.tracks.upper(),
                       conditions=Conditions(args.focal_layout, args.focal_answer,
                                             None if args.gpu_guard is None else args.gpu_guard == "on", args.npc_cap,
-                                            args.guard_hold, False if args.no_salvage else None),
+                                            args.guard_hold, False if args.no_salvage else None,
+                                            focal_cap=args.focal_cap),
                       npc_load_streams=args.npc_load,
                       npc_load_prompts=[i for i in load_set(PROMPT_SET)[0] if i.get("role") == "NPC"] if args.npc_load else [])
     try:
