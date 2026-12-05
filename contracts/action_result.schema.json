@@ -57,7 +57,7 @@
       "$ref": "common.schema.json#/$defs/tick"
     },
     "resolved": {
-      "description": "G4d (D-130): a MOVE_TO goal inside a ramp's or stair's footprint, as the point the body will go to: on the link's line at its surface (ON_LINK, the body may use the link) or the nearest point of its walkable floor (NEAREST_REACHABLE). Present only then.",
+      "description": "G4d (D-130): a MOVE_TO goal inside a ramp's or stair's footprint, as the point the body will go to: on the link's line at its surface (ON_LINK, the body may use the link) or the nearest point of its walkable floor (NEAREST_REACHABLE); G5a (C3): within 1 m of an end, the landing past that end (LINK_LANDING). Present only then.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -79,7 +79,8 @@
         "how": {
           "enum": [
             "ON_LINK",
-            "NEAREST_REACHABLE"
+            "NEAREST_REACHABLE",
+            "LINK_LANDING"
           ]
         }
       }
