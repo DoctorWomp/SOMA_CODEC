@@ -262,7 +262,10 @@ func _execute(agent: Avatar, action: String, args: Dictionary) -> Dictionary:
 			return ok
 		"TURN_TO", "LOOK_AT":
 			if args.has("yaw_rad"):
-				agent.turn_to(float(args["yaw_rad"]))
+				if action == "TURN_TO":
+					agent.turn_or_stop_off_link(float(args["yaw_rad"]))   # G5a C2: finish a link first
+				else:
+					agent.turn_to(float(args["yaw_rad"]))
 				return ok
 			var who: Avatar = null
 			var at: Vector3
@@ -276,7 +279,12 @@ func _execute(agent: Avatar, action: String, args: Dictionary) -> Dictionary:
 				at = Vector3(float(p["x"]), float(p.get("y", agent.sensor_mount_height)), float(p["z"]))
 			var face_yaw := atan2(-(at.x - agent.global_position.x), -(at.z - agent.global_position.z))
 			if action == "TURN_TO":
-				agent.turn_to(face_yaw)   # TURN_TO turns the body
+				# TURN_TO turns the body; on a link it first finishes the link (G5a C2), then faces the person
+				# where they are then, or the point.
+				if who != null:
+					agent.turn_or_stop_off_link(who)
+				else:
+					agent.turn_or_stop_off_link(face_yaw)
 				return ok
 			# LOOK_AT (G3e, D-72): a body with a neck turns its head first, and its body only when the
 			# target is beyond the neck's range and the body is not moving: MOVE_TO keeps its own
@@ -304,7 +312,7 @@ func _execute(agent: Avatar, action: String, args: Dictionary) -> Dictionary:
 		"WAIT", "NO_OP":
 			return ok
 		"YIELD":
-			agent.stop()
+			agent.turn_or_stop_off_link(null)     # G5a C2: on a link, finish it first, then stop
 			return ok
 		"INTERACT", "JOIN_QUEUE":
 			return {"reason_code": "TARGET_UNKNOWN"}   # no interactable objects or queues exist yet

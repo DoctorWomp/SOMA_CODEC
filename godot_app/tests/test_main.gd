@@ -101,6 +101,10 @@ const TESTS := [
 	"test_squeezed_body_replans_then_stops_d134",
 	"test_move_to_a_person_arrives_beside_them_d134",
 	"test_up_arrow_recalls_sent_lines",
+	"test_links_used_records_a_driven_link_g5a",
+	"test_goal_at_a_link_end_resolves_onto_the_landing_g5a",
+	"test_turn_on_a_link_finishes_it_first_g5a",
+	"test_follower_reaches_a_person_on_the_ramp_by_its_foot_g5a",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -4325,7 +4329,7 @@ func test_goal_in_a_link_footprint_resolves_d130() -> String:
 	var cases := [
 		["robot_r", Vector3(18.0, 0, 7.5), "", "ON_LINK"],          # the ramp: the wheeled body may use it
 		["robot_r", Vector3(21.2, 0, 2.0), "", "NEAREST_REACHABLE"],   # the stairs: it may not
-		["visitor_x", Vector3(21.2, 0, 2.0), "", "ON_LINK"],        # a walker may
+		["visitor_x", Vector3(21.2, 0, 2.0), "", "LINK_LANDING"],   # a walker may; the 1.5 m stairs are all near an end (G5a C3)
 		["robot_r", Vector3.ZERO, "visitor_y", "ON_LINK"],          # a person standing on the ramp
 		["robot_r", Vector3(12.0, 0, 12.0), "", ""],                # the floor: nothing to resolve
 	]
@@ -4346,6 +4350,8 @@ func test_goal_in_a_link_footprint_resolves_d130() -> String:
 			return "an ON_LINK goal should be on the surface: %s" % _v(p)
 		if String(c[3]) == "NEAREST_REACHABLE" and (_in_poly(p, stairs) or p.y > 0.05):
 			return "a NEAREST_REACHABLE goal should be on the floor outside the stairs: %s" % _v(p)
+		if String(c[3]) == "LINK_LANDING" and (_in_poly(p, stairs) or (p.y > 0.05 and p.y < 0.55)):
+			return "a LINK_LANDING goal should be off the stairs, on the floor or the platform: %s" % _v(p)
 		(w.avatars[String(c[0])] as Avatar).stop()
 	return ""
 
@@ -4643,3 +4649,160 @@ func _up_arrow_checks() -> String:
 		return "the history file does not hold each line's own list"
 	return ""
 
+
+
+# ---------- G5a carry-overs from the owner's G4d checks (C1 to C3) ----------
+
+func _host_turn(w: RangeWorld, who: String, target: String) -> Dictionary:
+	_move_n += 1
+	return w.actions.submit_host({"schema_version": "1.0", "action_request_id": "tape_%04d" % _move_n,
+		"agent_id": who, "based_on_tick_id": w.clock.tick, "action": "TURN_TO", "args": {"target_id": target}}, who)
+
+
+## C1 (owner, G4d checks): a body that drives a link itself (a D-131 leg: a goal on the ramp, or leaving
+## it) never fired the NavigationLink3D's link_reached, so links_used said "none" for a robot standing on the
+## platform. The link is recorded when a leg on it starts, once per traversal.
+func test_links_used_records_a_driven_link_g5a() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var a := w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(13.0, 0, 7.0), -PI / 2)
+	await _ticks(3)
+	_host_move(w, "robot_r", Vector3(19.0, 0, 7.0))           # a goal on the ramp: nav to its foot, then a leg
+	await _run([a], 60 * 20, _all_idle([a]))
+	if Array(a.links_used) != ["platform_ramp"]:
+		return "after driving up to a goal on the ramp, links_used is %s" % [a.links_used]
+	_host_move(w, "robot_r", Vector3(25.0, 0, 4.0))           # on with the same traversal: no second entry
+	await _run([a], 60 * 20, _all_idle([a]))
+	if not _on_platform(w, a.global_position):
+		return "the robot did not reach the platform: %s" % _v(a.global_position)
+	if Array(a.links_used) != ["platform_ramp"]:
+		return "continuing up the same ramp, links_used is %s" % [a.links_used]
+	_host_move(w, "robot_r", Vector3(13.0, 0, 9.0))           # back down: a second traversal
+	await _run([a], 60 * 25, _all_idle([a]))
+	if Array(a.links_used) != ["platform_ramp", "platform_ramp"]:
+		return "after going back down, links_used is %s" % [a.links_used]
+	return ""
+
+
+## C3 (owner, G4d checks): Robot R led to (22.0, 7.0), the ramp's top end; D-130 resolved that to the end
+## itself, so it stopped in the ramp's mouth. A goal on a link within 1 m of an end resolves past that end,
+## onto the landing (LINK_LANDING), and the body ends clear of the ramp. The same at the foot.
+func test_goal_at_a_link_end_resolves_onto_the_landing_g5a() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var a := w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(13.0, 0, 7.0), -PI / 2)
+	await _ticks(3)
+	var ramp: PackedVector2Array = w.registry["links"]["platform_ramp"]["footprint"]
+	for c in [[Vector3(22.0, 0, 7.0), true], [Vector3(21.3, 0, 7.1), true], [Vector3(15.0, 0, 7.0), false]]:
+		var res := _host_move(w, "robot_r", c[0])
+		var got = res.get("resolved")
+		if not got is Dictionary or String(got["how"]) != "LINK_LANDING":
+			return "MOVE_TO %s next to the ramp's %s end: resolved %s, not LINK_LANDING" % [_v(c[0]), "top" if c[1] else "foot", got]
+		await _run([a], 60 * 25, _all_idle([a]))
+		if _in_poly(a.global_position, _grow(ramp, a.radius - 0.05)):
+			return "the robot stopped at %s, in the ramp's mouth (goal %s)" % [_v(a.global_position), _v(c[0])]
+		if bool(c[1]) != _on_platform(w, a.global_position):
+			return "the robot ended at %s, not on the %s" % [_v(a.global_position), "platform" if c[1] else "floor"]
+	return ""
+
+
+## C2 (owner's SB-04 LIVE run): leading up the ramp, the escort turned to wait for its follower halfway up
+## (TURN_TO ends the walk, D-115) and stood in the ramp; the follower, Visitor X (an NPC following it by
+## MOVE_TO), then pushed into the ramp's side and never reached its foot. A body on a link told to turn (or
+## to stop: YIELD) first finishes the link to the end in its direction of travel, then turns; the follower
+## gets up the ramp.
+func test_turn_on_a_link_finishes_it_first_g5a() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var r := w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(13.0, 0, 7.0), -PI / 2)
+	var p := w.spawn_avatar("visitor_x", "human_walker", Vector3(11.8, 0, 7.2), -PI / 2)
+	await _ticks(3)
+	_host_move(w, "robot_r", Vector3(25.0, 0, 4.0))
+	var pos := [r.global_position]
+	var ppos := [p.global_position]
+	var turned_at := -1
+	var faced := NAN                                   # at the end of its turn: how far from facing the follower
+	var was_turning := false
+	var turn_from := Vector3.ZERO                      # where the follower stood when the robot's turn began
+	var turn_at := Vector3.ZERO                        # ... and the robot
+	var ramp: PackedVector2Array = w.registry["links"]["platform_ramp"]["footprint"]
+	for i in 60 * 30:
+		await get_tree().physics_frame
+		pos.append(r.global_position)
+		ppos.append(p.global_position)
+		if turned_at >= 0 and not was_turning and r.mode == Avatar.Mode.TURN:
+			turn_from = p.global_position                  # it faces the follower where they are when it turns
+			turn_at = r.global_position
+		if turned_at >= 0 and was_turning and r.mode == Avatar.Mode.IDLE and is_nan(faced):
+			var toward := atan2(-(turn_from.x - turn_at.x), -(turn_from.z - turn_at.z))
+			faced = absf(wrapf(toward - r.rotation.y, -PI, PI))
+		was_turning = r.mode == Avatar.Mode.TURN
+		if i % 60 == 0:
+			_host_move(w, "visitor_x", Vector3.ZERO, "robot_r")      # an NPC follows it, as SB-04's Visitor X did
+		if turned_at < 0 and r.global_position.y >= 0.3:
+			turned_at = i
+			var res := _host_turn(w, "robot_r", "visitor_x")      # ESCORT_FACE: wait for the follower, facing them
+			if String(res["reason_code"]) != "OK":
+				return "TURN_TO on the ramp was refused: %s" % res
+		if turned_at >= 0 and i > turned_at + 60 * 12:
+			break
+	if turned_at < 0:
+		return "the robot never got 0.3 m up the ramp"
+	var beside := 0                                  # ticks the follower spent beside the ramp, pushing at its side
+	for i in range(1, ppos.size()):
+		if not _in_poly(ppos[i], _grow(ramp, 0.05)) and _in_poly(ppos[i], _grow(ramp, 0.6)) \
+				and ppos[i].x > 15.3 and ppos[i].x < 21.7 and ppos[i].distance_to(ppos[i - 1]) < 0.004:
+			beside += 1
+	print("C2: robot ends at %s; follower at %s, %d ticks pressed against the ramp's side, stuck %s" % [
+		_v(r.global_position), _v(p.global_position), beside, p.ever_stuck])
+	var edge := _edge_problems(w, r, pos)
+	if edge != "":
+		return edge
+	if _in_poly(r.global_position, _grow(ramp, r.radius - 0.05)):
+		return "told to turn on the ramp, the robot stopped in it at %s" % _v(r.global_position)
+	if not _on_platform(w, r.global_position):
+		return "the robot should have finished the ramp upward; it is at %s" % _v(r.global_position)
+	if is_nan(faced) or faced > 0.1:
+		return "after finishing the ramp the robot did not turn to its follower (off by %s rad when its turn ended)" % faced
+	if p.global_position.y < 0.3:
+		return "the follower never got up the ramp: it is at %s (stuck %s)" % [_v(p.global_position), p.ever_stuck]
+	return ""
+
+
+## C2, the follower's side (owner's SB-04 LIVE run): Visitor X, beside the ramp, follows Robot R standing on
+## it (MOVE_TO robot_r every second, as an NPC does). X reaches it by the ramp's foot (or, from the platform's
+## side, by its top) and stands behind it on the ramp; it never presses against the ramp's side or its curb.
+## Reproduced on main from (14.0, 9.0): the walk to the ramp's foot ended a person's arrival distance (1 m)
+## short of it, and the leg up the ramp started from beside the foot, into the curb's end; and from (19.5, 5.4)
+## a walker went up the stairs and back down them, never reaching the ramp's top.
+func test_follower_reaches_a_person_on_the_ramp_by_its_foot_g5a() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var ramp: PackedVector2Array = w.registry["links"]["platform_ramp"]["footprint"]
+	var n := 0
+	for start in [Vector3(14.0, 0, 9.0), Vector3(13.6, 0, 8.2), Vector3(17.0, 0, 9.0), Vector3(16.0, 0, 8.4),
+			Vector3(15.6, 0, 5.9), Vector3(19.5, 0, 5.4)]:
+		n += 1
+		var r := w.spawn_avatar("r%d" % n, "wheeled_humanoid", Vector3(18.5, 0, 6.9), PI / 2)
+		var p := w.spawn_avatar("x%d" % n, "human_walker", start, PI)
+		await _ticks(3)
+		var ppos := [p.global_position]
+		for i in 60 * 20:
+			await get_tree().physics_frame
+			ppos.append(p.global_position)
+			if i % 60 == 0:
+				_host_move(w, p.avatar_id, Vector3.ZERO, r.avatar_id)
+		var beside := 0
+		for i in range(1, ppos.size()):
+			if not _in_poly(ppos[i], _grow(ramp, 0.05)) and _in_poly(ppos[i], _grow(ramp, 0.6)) \
+					and ppos[i].distance_to(ppos[i - 1]) < 0.004 and p.mode != Avatar.Mode.IDLE:
+				beside += 1
+		print("C2 follower from %s: ends at %s, %d ticks pressed against the ramp's side, blocked %s" % [
+			_v(start), _v(p.global_position), beside, p.blocked])
+		if beside > 30:
+			return "the follower from %s pressed against the ramp's side for %d ticks; it ended at %s" % [_v(start), beside, _v(p.global_position)]
+		if p.horizontal_distance_to(r.global_position) > 1.6 or p.global_position.y < 0.15:
+			return "the follower from %s did not reach the robot on the ramp: it is at %s (blocked %s)" % [
+				_v(start), _v(p.global_position), p.blocked]
+		r.stop()
+		p.stop()
+		r.global_position = Vector3(2.0 + n, 0, 18.5)
+		p.global_position = Vector3(2.0 + n, 0, 15.5)
+		await _ticks(3)
+	return ""

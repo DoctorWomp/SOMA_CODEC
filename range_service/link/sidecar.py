@@ -122,7 +122,7 @@ class Sidecar:
         self.write_records()
         self.write_delivery()
         if self.viewer is not None:
-            self.viewer.poll_logs(self.runtimes)
+            self.viewer.poll_logs(self.runtimes, final=True)
             self.viewer.close()
 
     def write_delivery(self) -> None:

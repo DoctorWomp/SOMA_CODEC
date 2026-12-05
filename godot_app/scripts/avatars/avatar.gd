@@ -61,6 +61,7 @@ var max_step_down := DEFAULT_STEP_DOWN_M   # D-133: the deepest edge it may go d
 ## G4d (D-131): a straight drive along a link's centre line ({"to": Vector3, "then": Vector3 or null}), and
 ## a link leg to take after the navigation in progress ({} when none).
 var _leg := {}
+var _then := {}                      # G5a C2: {"face": yaw | Avatar | null} after finishing a link first
 var _leg_after_nav := {}
 var blocked := false                 # D-134: it stopped because it could not reach its goal
 var _arrive_m := ARRIVE_DISTANCE_M     # D-134: how near the goal counts as there (farther for a person)
@@ -257,6 +258,7 @@ func navigate_to(target: Vector3, face_yaw := NAN, arrive_m := ARRIVE_DISTANCE_M
 	_replans = 0
 	_leg = {}
 	_leg_after_nav = {}
+	_then = {}
 	mode = Mode.NAVIGATE
 	_plan_with_links(target)
 	_reset_progress()                     # after planning: progress counts toward this goal
@@ -269,17 +271,35 @@ func _plan_with_links(target: Vector3) -> void:
 	var here := world.link_at(global_position) if world != null else ""
 	var there := world.link_at(target) if world != null else ""
 	if here != "" and there == here:
-		_leg = {"to": world.on_link_line(here, target), "then": null}
+		_leg = {"to": world.on_link_line(here, target), "then": null, "link": here}
+		_record_link(here)
 		return
 	if here != "":
-		_leg = {"to": world.link_exit(here, global_position, target), "then": target}
+		# G5a C2: a goal on another link is reached by that link's entry: leave this one by the end that leads there.
+		var next := world.link_entry(there, global_position) if there != "" else target
+		_leg = {"to": world.link_exit(here, global_position, next), "then": target, "link": here}
+		_record_link(here)
 		return
 	if there != "":
 		var entry := world.link_entry(there, global_position)
 		nav_agent.target_position = entry
-		_leg_after_nav = {"to": world.on_link_line(there, target), "then": null}
+		# G5a C2: the walk to the entry ends at the entry (a person's arrival distance is for the leg's end): ended
+		# a metre short, the leg started beside the link and drove into its side or its curb (owner's SB-04 run).
+		nav_agent.target_desired_distance = ARRIVE_DISTANCE_M
+		_leg_after_nav = {"to": world.on_link_line(there, target), "then": null, "link": there}
 		return
 	nav_agent.target_position = target
+
+
+## G5a C1: a link the body drives itself (a leg, D-131) never fires the NavigationLink3D's link_reached, so
+## it is recorded when the leg starts: once per traversal, not again while the body is still on the link it
+## recorded last (a new goal mid-ramp continues the same traversal).
+func _record_link(link_id: String) -> void:
+	if link_id == "":
+		return
+	if not links_used.is_empty() and links_used[-1] == link_id and world != null and world.link_at(global_position) == link_id:
+		return
+	links_used.append(link_id)
 
 
 ## Push the body in a direction without navigation. For tests: shows that the host's
@@ -315,6 +335,7 @@ func directional_speed_limit(dir: Vector3, yaw: float) -> float:
 func stop() -> void:
 	mode = Mode.IDLE
 	hold_yaw = NAN
+	_then = {}
 	_direct_velocity = Vector3.ZERO
 	_leg = {}
 	_leg_after_nav = {}
@@ -323,8 +344,48 @@ func stop() -> void:
 ## Turn on the spot to face `yaw` (D-29), at the body's turn rate.
 func turn_to(yaw: float) -> void:
 	hold_yaw = NAN
+	_then = {}
 	_turn_yaw = wrapf(yaw, -PI, PI)
 	mode = Mode.TURN
+
+
+## G5a C2 (extends D-131): a body told to turn (TURN_TO) or to stop (YIELD) while on a link first finishes the
+## link to the end in its direction of travel, then turns toward `face` (a yaw, or an Avatar it faces as it is
+## then) or stops. Standing in a ramp blocks it: a follower behind then pushes into its side (the owner's SB-04
+## run). Off a link, at once, as before. Returns true when it is finishing a link first.
+func turn_or_stop_off_link(face) -> bool:
+	var here := world.link_at(global_position) if world != null else ""
+	if here == "":
+		if face is Avatar:
+			turn_to(_yaw_toward((face as Avatar).global_position))
+		elif face == null:
+			stop()
+		else:
+			turn_to(float(face))
+		return false
+	var info: Dictionary = world.registry["links"][here]
+	var axis := Vector3(info["to"].x - info["from"].x, 0, info["to"].z - info["from"].z).normalized()
+	var heading := Vector3(velocity.x, 0, velocity.z)
+	if heading.length() < 0.05:
+		heading = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
+	var high := heading.dot(axis) >= 0.0
+	navigate_to(world.link_landing(here, high))     # toward the landing, clear of its mouth, as G5a C3
+	_then = {"face": face, "link": here, "high": high}
+	return true
+
+
+## G5a C2: the whole body is past the link's end (`high`) or before its foot, by its radius and a margin.
+func _clear_of_link(link_id: String, high: bool) -> bool:
+	var info: Dictionary = world.registry["links"][link_id]
+	var a: Vector3 = info["from"]
+	var b: Vector3 = info["to"]
+	var d := Vector2(b.x - a.x, b.z - a.z)
+	var along := Vector2(global_position.x - a.x, global_position.z - a.z).dot(d.normalized())
+	return along >= d.length() + radius + 0.1 if high else along <= -(radius + 0.1)
+
+
+func _yaw_toward(p: Vector3) -> float:
+	return atan2(-(p.x - global_position.x), -(p.z - global_position.z))
 
 
 ## Host-side gesture check (D-36): a body only performs gestures its config lists. Returns
@@ -556,7 +617,9 @@ func _physics_process(delta: float) -> void:
 	var wanted_speed := 0.0
 	match mode:
 		Mode.NAVIGATE:
-			if not _leg.is_empty():
+			if not _then.is_empty() and _clear_of_link(String(_then["link"]), bool(_then["high"])):
+				_arrive()                                   # G5a C2: off the link, its whole body past the end
+			elif not _leg.is_empty():
 				var to_end := Vector3(_leg["to"].x - global_position.x, 0, _leg["to"].z - global_position.z)
 				if to_end.length() <= (ARRIVE_DISTANCE_M if _leg["then"] != null else _arrive_m):
 					var then = _leg["then"]
@@ -574,6 +637,7 @@ func _physics_process(delta: float) -> void:
 				if not _leg_after_nav.is_empty():
 					_leg = _leg_after_nav                       # at the link's entry end: drive the line
 					_leg_after_nav = {}
+					_record_link(String(_leg.get("link", "")))
 					_progress_left = minf(_progress_left, _left_to_go() + NO_PROGRESS_M)
 				else:
 					_arrive()
@@ -713,6 +777,14 @@ func _arrive() -> void:
 	hold_yaw = NAN
 	last_goal_reached = horizontal_distance_to(goal) <= _arrive_m + 0.15 and absf(global_position.y - goal.y) < 0.3
 	goal_reached.emit(self)
+	if not _then.is_empty():
+		# G5a C2: off the link now; the turn (or the stop) it was told to make on it.
+		var face = _then["face"]
+		_then = {}
+		if face is Avatar and is_instance_valid(face):
+			turn_to(_yaw_toward((face as Avatar).global_position))
+		elif face is float:
+			turn_to(face)
 
 
 func _on_link_reached(details: Dictionary) -> void:

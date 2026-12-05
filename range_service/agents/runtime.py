@@ -608,6 +608,16 @@ class AgentRuntime:
             lines.append("Changed since the last review: " + "; ".join(self._sitrep_changes[:4]) + ".")
         return "\n".join(lines)
 
+    def settled_log_len(self) -> int:
+        """G5a C5: how many pulse-log events are final. A presence event still waiting to be sent gets its
+        request id (or ``not_sent``) when ``take_presence`` runs; a live viewer reading the log reads only up
+        to the first such event, so it never copies one before it is complete (the owner's run 2026-12-05)."""
+        pending = {id(event) for _a, _args, event in self._presence_out}
+        for i, event in enumerate(self.pulse_log):
+            if id(event) in pending:
+                return i
+        return len(self.pulse_log)
+
     def take_presence(self) -> list[dict[str, Any]]:
         """Presence-loop and survey actions to send now (LOOK_AT, EXPRESS, MOVE_TO): through the
         normal action path, journaled and gated like any other request."""
