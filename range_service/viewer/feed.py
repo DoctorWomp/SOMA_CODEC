@@ -468,14 +468,17 @@ class LiveFeed:
             tick = self._decision_ticks.get(entry["decision_id"])
             self.builder.prompt(entry, _ms(tick) if tick is not None else 0)
 
-    def poll_logs(self, runtimes: dict[str, Any]) -> None:
-        """New pulse and delivery events of every runtime, in agent-id order."""
+    def poll_logs(self, runtimes: dict[str, Any], final: bool = False) -> None:
+        """New pulse and delivery events of every runtime, in agent-id order. ``final`` (the run's end):
+        every event, as ``pulse.jsonl`` will hold them, settled or not."""
         for agent_id in sorted(runtimes):
             rt = runtimes[agent_id]
             log = getattr(rt, "pulse_log", [])
-            for event in log[self._pulse_done.get(agent_id, 0):]:
+            # G5a C5: only settled events (an event waiting to be sent is completed when it is sent).
+            settled = rt.settled_log_len() if hasattr(rt, "settled_log_len") and not final else len(log)
+            for event in log[self._pulse_done.get(agent_id, 0):settled]:
                 self.builder.pulse(agent_id, event)
-            self._pulse_done[agent_id] = len(log)
+            self._pulse_done[agent_id] = max(self._pulse_done.get(agent_id, 0), settled)
             log = getattr(rt, "delivery_log", [])
             for event in log[self._delivery_done.get(agent_id, 0):]:
                 self.builder.delivery(agent_id, event)

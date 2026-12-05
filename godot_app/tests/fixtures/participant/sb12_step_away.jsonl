@@ -1,0 +1,18 @@
+# FN-12 re-greetings (G5a Part B, D-143): Visitor X waves at Robot R, then three times walks round
+# behind it, out of its view for about 6 s, comes back to where it stood and waves again. With main's
+# tracks (drop) Robot R's track of X is dropped each time and X comes back as someone new; with
+# --tracks reassociate X keeps its id. The re-greeting count (summary addressing) tells them apart.
+{"at_s": 1.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 2.0, "op": "gesture", "gesture": "WAVE", "at_front": true}
+{"at_s": 5.0, "op": "walk_to", "x": 17.5, "z": 12.5}
+{"at_s": 12.0, "op": "walk_to", "x": 15.3, "z": 8.5}
+{"at_s": 16.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 16.5, "op": "gesture", "gesture": "WAVE", "at_front": true}
+{"at_s": 19.0, "op": "walk_to", "x": 17.5, "z": 12.5}
+{"at_s": 26.0, "op": "walk_to", "x": 15.3, "z": 8.5}
+{"at_s": 30.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 30.5, "op": "gesture", "gesture": "WAVE", "at_front": true}
+{"at_s": 33.0, "op": "walk_to", "x": 17.5, "z": 12.5}
+{"at_s": 40.0, "op": "walk_to", "x": 15.3, "z": 8.5}
+{"at_s": 44.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 44.5, "op": "gesture", "gesture": "WAVE", "at_front": true}

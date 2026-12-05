@@ -711,7 +711,10 @@ def scenario_summary(rows: list[dict]) -> list[dict]:
                     "total_ms_p95": robot["total_ms_p95"], "generation_ms_p95": robot["generation_ms_p95"],
                     "generated_tokens_p50": robot["generated_tokens_p50"], "generated_tokens_max": robot["generated_tokens_max"],
                     "other_busy": robot["other_server_busy_share"], "other_busy_timeouts": robot["other_server_busy_share_timeouts"],
-                    "npc": live_diag.npc_breakdown(records), "vram_warnings": sum(1 for r in rs if r.get("vram_warning"))})
+                    "npc": live_diag.npc_breakdown(records), "vram_warnings": sum(1 for r in rs if r.get("vram_warning")),
+                    # G5a C4 (D-147): answers cut at the cap, how many salvage kept, and what each lost.
+                    "cut_at_cap": robot["cut_at_cap"], "cut_salvaged": robot["cut_salvaged"], "cut_lost": robot["cut_lost"],
+                    "fallbacks": robot["fallbacks"]})
     return out
 
 

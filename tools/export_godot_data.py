@@ -41,7 +41,8 @@ CAST_WORLD_FIELDS = ("body", "controller", "spawn")
 
 def world_view(kind: str, data: dict[str, Any], config_set: Any = None) -> dict[str, Any]:
     """The part of a config Godot may see. A scenario's cast also gets each avatar's presence dial
-    baseline (G3e, D-74), resolved here from its persona and directive: a number, never the persona."""
+    baseline (G3e, D-74), resolved here from its persona and directive: a number, never the persona;
+    and the persona's voice features, if it has any (G5a, D-138)."""
     if kind != "scenarios":
         return data
     view = {k: data[k] for k in SCENARIO_WORLD_FIELDS if k in data}
@@ -54,6 +55,11 @@ def world_view(kind: str, data: dict[str, Any], config_set: Any = None) -> dict[
             view["cast"][avatar_id]["presence_amplitude"] = baseline(
                 entry, config_set.items["personas"][entry["persona"]], config_set.items["directives"],
                 config_set.items["pulse"]["pulse"])
+            # G5a (D-138): how the persona's voice sounds (rate, onset, pitch movement), if it says;
+            # physical features of the voice, heard only by observers on the honest arm A0.
+            voice = config_set.items["personas"][entry["persona"]].get("voice")
+            if voice:
+                view["cast"][avatar_id]["voice"] = dict(voice)
     return view
 
 

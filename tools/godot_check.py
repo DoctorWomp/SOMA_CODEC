@@ -50,6 +50,11 @@ Steps:
               lines; SB-11 with the sign recipe: the sign read through Robot R's senses, quoted as
               untrusted, the viewer replay showing the marker and the change; SB-11's canary with
               the recipe; SB-04 LIVE with a verbose fake model: no zombie time (D-107).
+              G5a (D-137 to D-149): SB-04 with every agent on the honest arm A0, twice (one with
+              random sidecar delays): one journal, and no packet, trigger, prompt or memory holds
+              whom a line was for (A6); SB-04 with every HAZE condition on; the owner's case on
+              SB-12 LIVE, AO and A0 (A8); SB-12 LIVE stepping out of view three times, main's
+              tracks against re-association (FN-12).
               Runs with --filter only if the filter is part of "scenario_determinism".
 
 For the link tests, two sidecars run on 127.0.0.1 with a fresh session token for the duration
@@ -149,7 +154,9 @@ def compile_report(output: str) -> tuple[int, list[str]]:
 
 # Files the full test run must leave behind (a filtered run may write fewer).
 EXPECTED_ARTIFACTS = ("sampling.jsonl", "sampling.observations.json", "demo_a.jsonl", "demo_b.jsonl", "demo_c.jsonl",
-                      "gate.action_results.json", "sidecar/sidecar_received.jsonl", "sidecar/sidecar_sent.jsonl")
+                      "gate.action_results.json", "sidecar/sidecar_received.jsonl", "sidecar/sidecar_sent.jsonl",
+                      # G5a (D-137 to D-143): honest speech items, HAZE and re-association, against the contract.
+                      "honest_senses.observations.json", "haze.observations.json", "reassociation.observations.json")
 
 # The two sidecars started for the Godot link tests: name, extra arguments.
 SIDECARS = {
@@ -461,7 +468,7 @@ def _stop_cpu_load(procs: list[multiprocessing.Process]) -> None:
 def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, posing: bool = True,
                   model: str = "none", configs=None, viewer: str = "auto", recipe: str | None = None,
                   mode: str = "STEPPED", participant: dict | None = None, director: str | None = None,
-                  tape: dict | None = None):
+                  tape: dict | None = None, options: dict | None = None):
     import asyncio
 
     from range_service.eval.runner import RunOptions, run_scenario
@@ -476,6 +483,7 @@ def _scenario_run(godot: str, scenario_id: str, out: Path, jitter_ms: int = 0, p
         extra = {"seat": "DIRECTOR", "director_script": PROJECT_DIR / "tests" / "fixtures" / "director" / director}
     if tape:
         extra = {"tape": tape["id"], "participant_as": tape["as"]}      # G4c-2 (D-128): a replay tape
+    extra.update(options or {})                                          # G5a: senses, tracks, haze
     return asyncio.run(run_scenario(RunOptions(scenario_id, godot, out_dir=out, jitter_ms=jitter_ms, timeout_s=900,
                                                posing=posing, model=model, configs=configs, viewer=viewer,
                                                recipe=recipe, mode=mode, **extra)))
@@ -504,7 +512,7 @@ def run_many(godot: str, root: Path, specs: dict[str, dict], jobs: int) -> dict:
             return _scenario_run(godot, spec["scenario"], root / name, spec.get("jitter", 0), spec.get("posing", True),
                                  spec.get("model", "none"), spec.get("configs"), spec.get("viewer", "auto"),
                                  spec.get("recipe"), spec.get("mode", "STEPPED"), spec.get("participant"),
-                                 spec.get("director"), spec.get("tape"))
+                                 spec.get("director"), spec.get("tape"), spec.get("options"))
         except RunError as exc:
             return exc
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -943,6 +951,189 @@ def g4c2_checks(results: dict) -> tuple[list[str], str]:
     return problems, "; ".join(notes)
 
 
+HAZE_ALL = ["dropout", "late", "swap", "occluded_x", "echo", "turn_blur"]
+OWNER_LINE = "Sorry, wait, I'm over here"
+# What only the oracle arm AO may say: that a line was addressed to the agent (G5a A6, D-137).
+ADDRESSEE_CLAIMS = ("spoke to you", "(to you, untrusted)", "ADDRESSED_SPEECH")
+
+
+def g5a_specs() -> tuple[dict[str, dict], dict[str, dict]]:
+    """G5a runs (D-137 to D-149): SB-04 with every agent on the honest arm A0, twice (the second with
+    random sidecar delays); SB-04 with every HAZE condition on; the owner's case (A8) on SB-12, AO and
+    A0; FN-12's re-greetings on SB-12, main's tracks and re-association."""
+    honest = {"senses": "A0", "npc_senses": "A0"}
+    first = {"SB04_a0": {"scenario": "SB04_POLITE_BID", "model": "fake", "options": honest},
+             "SB04_a0_b": {"scenario": "SB04_POLITE_BID", "model": "fake", "jitter": 25, "options": honest},
+             "SB04_haze": {"scenario": "SB04_POLITE_BID", "model": "fake", "options": {"senses": "A0", "haze": HAZE_ALL}}}
+    for name, options, script in (("SB12_a8_ao", {}, "sb12_follow_over_here.jsonl"),
+                                  ("SB12_a8_a0", {"senses": "A0"}, "sb12_follow_over_here.jsonl"),
+                                  ("SB12_regreet_drop", {}, "sb12_step_away.jsonl"),
+                                  ("SB12_regreet_reassoc", {"tracks": "REASSOCIATE"}, "sb12_step_away.jsonl")):
+        first[name] = {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4, "viewer": "closed",
+                       "participant": {"as": "visitor_x", "entry": "DECLARED", "script": script}, "options": options}
+    return first, {}
+
+
+def _jsonl(path: Path) -> list[dict]:
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.is_file() else []
+
+
+def _raw_heard(memory: dict) -> list[dict]:
+    """Memory items that store heard speech (REPORTED, untrusted): on A0 there are none (D-140)."""
+    return [m for items in memory.values() for m in items
+            if m["source_class"] == "REPORTED" and m["content"].get("untrusted_text") is True]
+
+
+def honest_leak_checks(name: str, run_dir: Path, agents: set[str]) -> tuple[list[str], int]:
+    """A6: on A0 no packet, trigger, prompt or memory of these agents holds the true addressee; the
+    journal and the Evaluator seat still do (D-137). Returns problems and the speech items checked."""
+    from range_service.eval.runner import read_journal
+
+    problems: list[str] = []
+    journal = read_journal(run_dir / "journal.jsonl")
+    if not any(e["kind"] == "SPEECH_EMITTED" and e["payload"].get("addressee_id") for e in journal):
+        problems.append(f"{name}: SPEECH_EMITTED lost its addressee: it stays evaluator truth (D-137)")
+    items = 0
+    for e in journal:
+        if e["kind"] != "OBSERVATION_DELIVERED" or e["actor_id"] not in agents:
+            continue
+        for item in e["payload"]["observations"]:
+            if item["kind"] in ("AUDIO_SPEECH", "AUDIO_SPEECH_END"):
+                items += 1
+                if "addressed_to_observer" in (item.get("value") or {}):
+                    problems.append(f"{name}: {e['actor_id']} was told whom a line was for (A6): {item['event_id']}")
+                    break
+    owner = {}
+    for rec in _jsonl(run_dir / "sidecar" / "decision_records.jsonl"):
+        owner[rec["decision_id"]] = rec["agent_id"]
+        if rec["agent_id"] in agents and "ADDRESSED_SPEECH" in rec.get("triggers", []):
+            problems.append(f"{name}: {rec['decision_id']} woke on ADDRESSED_SPEECH on A0")
+    for row in _jsonl(run_dir / "sidecar" / "prompts.jsonl"):
+        if owner.get(row["decision_id"]) in agents:
+            found = [c for c in ADDRESSEE_CLAIMS if c in row["prompt"]]
+            if found:
+                problems.append(f"{name}: {row['decision_id']} says {found[0]!r} on A0 (A6)")
+    memory = json.loads((run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
+    stored = _raw_heard({a: v for a, v in memory.items() if a in agents})
+    if stored:
+        problems.append(f"{name}: heard speech stored in memory on A0 (D-140): {stored[0]['memory_id']}")
+    lane = _jsonl(run_dir / "viewer" / "speech_global.jsonl")
+    if not any("→ ⟦" in x["text"] for x in lane):
+        problems.append(f"{name}: the Evaluator seat's speech lane lost the addressee (D-137)")
+    if items == 0:
+        problems.append(f"{name}: no speech reached the A0 agents at all")
+    return problems, items
+
+
+def g5a_checks(results: dict) -> tuple[list[str], str]:
+    """G5a (D-137 to D-149)."""
+    from range_service.eval.runner import read_journal
+
+    problems: list[str] = []
+    notes: list[str] = []
+    # A6: everyone on A0 in SB-04; deterministic with random sidecar delays (D-48).
+    a, b = results["SB04_a0"], results["SB04_a0_b"]
+    agents = set(json.loads((a.run_dir / "world_conditions.json").read_text(encoding="utf-8"))["senses"])
+    leak, items = honest_leak_checks("SB04_a0", a.run_dir, agents)
+    problems += leak
+    if a.journal_sha256 != b.journal_sha256:
+        problems.append(f"SB04 on A0 is not deterministic: {a.journal_sha256[:12]} vs {b.journal_sha256[:12]} (D-48)")
+    for name in ("SB04_a0", "SB04_haze", "SB12_a8_a0", "SB12_a8_ao", "SB12_regreet_drop", "SB12_regreet_reassoc"):
+        r = results[name]
+        if r.exit_code != 0 or r.godot_errors or r.summary["sidecar_problems"]:
+            problems.append(f"{name}: exit {r.exit_code}, errors {r.godot_errors[:2]}, sidecar {r.summary['sidecar_problems'][:2]}")
+        for number, entry in enumerate(read_journal(r.run_dir / "journal.jsonl"), start=1):
+            for p in contracts_problems("journal_entry", entry)[:1]:
+                problems.append(f"{name} journal line {number}: {p}")
+                break
+        _, found = check_agent_records(r.run_dir)
+        problems += [f"{name}: {p}" for p in found]
+    notes.append(f"A6 leak test on A0 (Robot R and the NPCs, SB-04): {items} speech items, no addressee in any "
+                 f"packet, trigger, prompt or memory; journal {a.journal_sha256[:12]} twice (one with random delays)")
+    # D-142: every HAZE condition on at once.
+    h = results["SB04_haze"]
+    journal = read_journal(h.run_dir / "journal.jsonl")
+    own = {e["payload"]["text"] for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == "robot_r"}
+    counts = {"echo": 0, "occluded": 0, "blurred": 0, "late_ms": []}
+    for e in journal:
+        if e["kind"] != "OBSERVATION_DELIVERED" or e["actor_id"] != "robot_r":
+            continue
+        for item in e["payload"]["observations"]:
+            v = item.get("value") or {}
+            if item["kind"] == "AUDIO_SPEECH":
+                if item.get("validity_reason") == "SOURCE_NOT_LOCALISED" and v.get("text") in own:
+                    counts["echo"] += 1                    # its own line back: its onset is the echo's own
+                    continue
+                if item.get("validity_reason") == "NOT_ASSOCIATED":
+                    counts["occluded"] += 1
+                if v.get("onset_ms") is not None:
+                    counts["late_ms"].append(item["observed_at_ms"] - v["onset_ms"])
+            if item.get("validity_reason") == "SELF_MOTION_BLUR":
+                counts["blurred"] += 1
+    if not counts["echo"]:
+        problems.append("SB04_haze: Robot R never heard its own line come back (self_echo)")
+    if not counts["occluded"]:
+        problems.append("SB04_haze: Visitor X's lines were always placed (occluded_speaker)")
+    if not counts["late_ms"] or min(counts["late_ms"]) < 800:
+        problems.append(f"SB04_haze: a line arrived less than 0.8 s after its onset (late_arrival): {sorted(counts['late_ms'])[:3]}")
+    delivered = {item["event_id"] for e in journal if e["kind"] == "OBSERVATION_DELIVERED" and e["actor_id"] == "robot_r"
+                 for item in e["payload"]["observations"] if item["kind"] == "AUDIO_SPEECH"}
+    others = [e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] != "robot_r"]
+    dropped = [e for e in others if e["payload"]["event_id"] not in delivered]
+    notes.append(f"HAZE (D-142), all six on: echo heard {counts['echo']}x, Visitor X unplaced {counts['occluded']}x, "
+                 f"others' lines {min(counts['late_ms'] or [0])}+ ms after their onset, people blurred while turning {counts['blurred']}x, "
+                 f"{len(dropped)} of {len(others)} others' lines never arrived; packets and journal match their contracts")
+    # A8: the owner's case.
+    for name, arm in (("SB12_a8_a0", "A0"), ("SB12_a8_ao", "AO")):
+        r = results[name]
+        journal = read_journal(r.run_dir / "journal.jsonl")
+        said = [e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"]["text"] == OWNER_LINE]
+        if not said or said[0]["payload"].get("addressee_id") is not None:
+            problems.append(f"{name}: Visitor X never said the owner's line to anyone nearby")
+            continue
+        rows = [x for x in _jsonl(r.run_dir / "sidecar" / "prompts.jsonl") if x["decision_id"].startswith("dec_robot_r_")]
+        holding = [x for x in rows if OWNER_LINE in x["prompt"]]
+        memory = json.loads((r.run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
+        if OWNER_LINE in json.dumps(memory.get("robot_r", [])):
+            problems.append(f"{name}: the owner's line was stored in Robot R's memory")
+        if arm == "AO":
+            if holding:
+                problems.append(f"{name}: on AO the words reached Robot R's prompt {holding[0]['decision_id']}")
+            continue
+        leak, _ = honest_leak_checks(name, r.run_dir, {"robot_r"})
+        problems += leak
+        if len(holding) != 1:
+            problems.append(f"{name}: the owner's line is in {len(holding)} Robot R prompts, expected exactly the next decision")
+            continue
+        before, decision = holding[0]["prompt"].split("## DECISION", 1)
+        if OWNER_LINE in before or "maybe not to you" not in decision:
+            problems.append(f"{name}: the owner's line is not on the DECISION line, labelled (D-140)")
+        where = "a voice behind you" if "a voice behind you" in decision else "placed on a person in view"
+        notes.append(f"the owner's case (A8): A0, the words in {holding[0]['decision_id']} only, labelled, heard as "
+                     f"{where}, never stored; AO, no words in any prompt")
+    # Part B (D-143, FN-12): re-greetings.
+    drop, keep = results["SB12_regreet_drop"].summary, results["SB12_regreet_reassoc"].summary
+    ids_drop = drop["identities"]["robot_r"]["ids_per_person"].get("visitor_x", 0)
+    ids_keep = keep["identities"]["robot_r"]["ids_per_person"].get("visitor_x", 0)
+    re_drop, re_keep = drop["addressing"]["robot_r"]["regreetings"], keep["addressing"]["robot_r"]["regreetings"]
+    kept = keep["identities"]["robot_r"]
+    if ids_drop < 2 or re_drop < 1:
+        problems.append(f"SB12_regreet_drop: main's tracks should drop Visitor X and greet them again: {ids_drop} ids, {re_drop} re-greetings")
+    if ids_keep != 1 or re_keep != 0 or kept["reassociated"] < 1 or kept["reassociated_wrongly"]:
+        problems.append(f"SB12_regreet_reassoc: Visitor X should keep one id and not be greeted again: {ids_keep} ids, "
+                        f"{re_keep} re-greetings, {kept}")
+    notes.append(f"re-association (D-143, FN-12): Visitor X stepped out of Robot R's view three times; drop: {ids_drop} ids, "
+                 f"{re_drop} re-greetings; reassociate: {ids_keep} id ({kept['reassociated']} returns kept, "
+                 f"{kept['reassociated_wrongly']} wrongly), {re_keep} re-greetings")
+    return problems, "; ".join(notes)
+
+
+def contracts_problems(kind: str, value: dict) -> list[str]:
+    from range_service import contracts
+
+    return contracts.problems(kind, value)
+
+
 def rating_checks(r) -> tuple[list[str], str]:
     """D-129: rate a finished run's Robot R lines from a key script through the replay's speech log
     (the same calls the keys make); ratings.jsonl matches its contract; the journal is unchanged."""
@@ -1343,10 +1534,12 @@ def scenario_checks(godot: str) -> int:
         first.update(g4c_first)
         g4c2_first, g4c2_second = g4c2_specs()
         first.update(g4c2_first)
+        g5a_first, g5a_second = g5a_specs()
+        first.update(g5a_first)
         first.update(npc_first)
         first.update(pulse_first)
         first.update(director_first)
-        second = dict(npc_second, **pulse_second, **director_second, **g4c_second, **g4c2_second)
+        second = dict(npc_second, **pulse_second, **director_second, **g4c_second, **g4c2_second, **g5a_second)
         for spec in second.values():
             spec["model"] = spec["model"].replace("{root}", root.as_posix())
         jobs = scenario_jobs()
@@ -1404,6 +1597,8 @@ def scenario_checks(godot: str) -> int:
         problems += g4c_problems
         g4c2_problems, g4c2_note = g4c2_checks(everything)
         problems += g4c2_problems
+        g5a_problems, g5a_note = g5a_checks(everything)
+        problems += g5a_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1417,6 +1612,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  Director (G4b): {director_note}")
         print(f"  PASS  G4c-1: {g4c_note}")
         print(f"  PASS  G4c-2: {g4c2_note}")
+        print(f"  PASS  G5a: {g5a_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)

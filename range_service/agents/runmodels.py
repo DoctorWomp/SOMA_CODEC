@@ -28,10 +28,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .context import OUTPUT_CAPS
 from .gateway import ModelGateway, ServerActivity, gateway_from_spec
 
 FAKE_KINDS = ("fake", "fake-slow:", "fake-malformed", "fake-talkative", "fake-noguide")
 ANSWERS = ("FULL", "SHORT", "LEAN")
+FOCAL_CAP_DEFAULT = OUTPUT_CAPS["FOCAL"]     # 200 tokens; the C4 tail arm runs 120 (D-147)
 
 
 def _is_fake(spec: str) -> bool:
@@ -51,6 +53,7 @@ class Conditions:
     npc_cap: int | None = None
     guard_hold: str | None = None         # G3g (D-89): ALL or DECISIONS
     salvage: bool | None = None           # G3g (D-86): use a cut-off answer's complete actions
+    focal_cap: int | None = None          # G5a C4 (D-147): Robot R's answer cap in tokens (None: OUTPUT_CAPS)
 
     def resolve(self, inf: dict[str, Any]) -> dict[str, Any]:
         focal = inf.get("focal", {}) or {}
@@ -60,9 +63,11 @@ class Conditions:
                "gpu_guard": guard.get("enabled", False) if self.gpu_guard is None else self.gpu_guard,
                "npc_cap": guard.get("npc_cap", 0) if self.npc_cap is None else self.npc_cap,
                "guard_hold": self.guard_hold or guard.get("hold", "ALL"),
-               "salvage": inf.get("salvage", True) if self.salvage is None else self.salvage}
+               "salvage": inf.get("salvage", True) if self.salvage is None else self.salvage,
+               "focal_cap": int(self.focal_cap or focal.get("cap") or FOCAL_CAP_DEFAULT)}
         if out["prompt_layout"] not in ("ONE_MESSAGE", "SYSTEM_PREFIX") or out["answer"] not in ANSWERS \
-                or not 0 <= int(out["npc_cap"]) <= 16 or out["guard_hold"] not in ("ALL", "DECISIONS"):
+                or not 0 <= int(out["npc_cap"]) <= 16 or out["guard_hold"] not in ("ALL", "DECISIONS") \
+                or not 40 <= out["focal_cap"] <= 400:
             raise ValueError(f"unknown focal condition {out}")
         return out
 
@@ -107,6 +112,7 @@ class RunModels:
             return
         self.focal.prompt_layout = c["prompt_layout"]
         self.focal.answer = c["answer"]
+        self.focal.focal_cap = int(c.get("focal_cap", FOCAL_CAP_DEFAULT))   # G5a C4 (D-147)
         npc = self.npc
         for gw in {id(g): g for g in (self.focal, npc) if g is not None}.values():
             gw.salvage = bool(c.get("salvage", True))
@@ -166,7 +172,8 @@ class RunModels:
                         "gpu_guard.enabled": self.guard is not None,
                         "gpu_guard.npc_cap": int(self.conditions["npc_cap"]) if self.guard is not None else None,
                         "gpu_guard.hold": self.guard.hold if self.guard is not None else None,
-                        "salvage": bool(self.conditions.get("salvage", True))})
+                        "salvage": bool(self.conditions.get("salvage", True)),
+                        "focal.cap": int(self.conditions.get("focal_cap", FOCAL_CAP_DEFAULT))})
         if self.inference is not None:
             out.update(self.inference.manifest_settings())
         else:

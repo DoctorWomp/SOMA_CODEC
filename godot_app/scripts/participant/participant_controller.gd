@@ -339,6 +339,15 @@ func play_step(step: Dictionary) -> void:
 				look(atan2(-gap.x, -gap.z))
 				_moving = true
 				request("MOVE_TO", {"destination": {"x": snappedf(to.x, 0.01), "z": snappedf(to.z, 0.01)}})
+		"walk_to":
+			# Tests (G5a, FN-12): walk to a point (one MOVE_TO), looking where it goes, as a person would.
+			var me2 := own()
+			if me2 != null:
+				var dest := Vector3(float(step.get("x", 0.0)), 0.0, float(step.get("z", 0.0)))
+				var way := dest - me2.global_position
+				look(atan2(-way.x, -way.z))
+				_moving = true
+				request("MOVE_TO", {"destination": {"x": snappedf(dest.x, 0.01), "z": snappedf(dest.z, 0.01)}})
 		"say":
 			say(String(step.get("text", "")), bool(step.get("to_front", false)))
 		"gesture":

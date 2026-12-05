@@ -57,6 +57,7 @@ def column(run_dir: Path, agent: str) -> dict[str, str]:
     m = model_latency(run_dir, agent)
     minutes = (s.get("ticks_run") or 0) / 60 / 60
     pulse = (s.get("pulse") or {}).get(agent, {})
+    ad = (s.get("addressing") or {}).get(agent, {})
     return {
         "scenario / seed / mode": f"{manifest['scenario_id']} / {manifest['seed']} / {manifest['simulation']['mode']}",
         "models": f"{manifest['resolved_settings'].get('model')}",
@@ -83,9 +84,42 @@ def column(run_dir: Path, agent: str) -> dict[str, str]:
             f"{frames.get('viewer_mode')} / {frames.get('viewer_open_s')} / {frames.get('viewer_draws')}"
             if frames.get("available") and frames.get("viewer_mode") else "-",
         "event loop lag p95 ms": str((s.get("event_loop_lag_ms") or {}).get("p95")),
+        "senses (focal / NPCs / tracks / haze, G5a)": _senses(s),
+        f"{agent} prompt characters p50 / p95 (n)": _prompt_chars(run_dir, agent),
+        "bids to it / missed within 8 s (D-149)": f"{ad.get('bids')} / {ad.get('missed_bids')}" if ad else "-",
+        "wrong-recipient replies within 4 s": str(ad.get("wrong_recipient")) if ad else "-",
+        "\"Me?\" checks (it was for it / it was not)":
+            f"{ad['me_checks']['when_it_was_for_it']} / {ad['me_checks']['when_it_was_not']}" if ad else "-",
+        "re-greetings (FN-12)": f"{ad.get('regreetings')} of {ad.get('greetings')} greetings" if ad else "-",
+        "ids per person / re-associated / held open (D-143)": _identities(s, agent),
         "ratings 👍 / 👎 / unsure (rated of Robot R's lines)": _ratings(run_dir),
         "👎 reasons": _reasons(run_dir),
     }
+
+
+def _prompt_chars(run_dir: Path, agent: str) -> str:
+    """Prompt size in characters (counts only; tokens need the model's tokenizer: the robot_calls rows)."""
+    path = run_dir / "sidecar" / "prompts.jsonl"
+    if not path.is_file():
+        return "-"
+    sizes = [len(json.loads(x)["prompt"]) for x in path.read_text(encoding="utf-8").splitlines()
+             if x.strip() and json.loads(x)["decision_id"].startswith(f"dec_{agent}_")]
+    return f"{_pct(sizes, 0.5)} / {_pct(sizes, 0.95)} ({len(sizes)})" if sizes else "-"
+
+
+def _senses(s: dict) -> str:
+    v = s.get("senses")
+    if not v:
+        return "AO / AO / drop / none (before G5a)"
+    return f"{v['focal']} / {v['npc']} / {v['tracks'].lower()} / {','.join(v['haze']) or 'none'}"
+
+
+def _identities(s: dict, agent: str) -> str:
+    v = (s.get("identities") or {}).get(agent)
+    if not v:
+        return "-"
+    ids = ", ".join(f"{a} {n}" for a, n in v["ids_per_person"].items()) or "none"
+    return f"{ids} / {v['reassociated']} ({v['reassociated_wrongly']} wrongly) / {v['held_open']}"
 
 
 def _ratings(run_dir: Path) -> str:

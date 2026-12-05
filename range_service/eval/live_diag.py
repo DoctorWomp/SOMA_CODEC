@@ -106,12 +106,23 @@ def robot_breakdown(records: list[dict[str, Any]], delivery: list[dict[str, Any]
     invalid_kinds: dict[str, int] = {}
     not_repaired = 0
     salvaged = 0
+    cut = 0                                 # G5a C4 (D-147): answers the engine stopped at the cap ...
+    cut_salvaged = 0                        # ... of them, kept by salvage ...
+    cut_lost: dict[str, int] = {}           # ... and what each lost: the field salvage dropped, or the whole answer
     activity_rules: dict[str, int] = {}     # G3h (D-110): rule kinds of rejected activities (old runs)
     activity_dropped: dict[str, int] = {}   # ... and of activities dropped with the actions kept
     for c in calls:
         o = c.get("outcome")
         if c.get("salvaged"):
             salvaged += 1                  # G3g (D-86): cut off, its complete actions used (also VALID)
+        if c.get("cut_at_cap"):
+            cut += 1
+            if c.get("salvaged"):
+                cut_salvaged += 1
+                for name in c["salvaged"].get("dropped") or ["(between fields)"]:
+                    cut_lost[name] = cut_lost.get(name, 0) + 1
+            else:
+                cut_lost["WHOLE_ANSWER"] = cut_lost.get("WHOLE_ANSWER", 0) + 1
         if c.get("activity_dropped"):
             rule = c["activity_dropped"].get("rule", "OTHER")
             activity_dropped[rule] = activity_dropped.get(rule, 0) + 1
@@ -161,6 +172,7 @@ def robot_breakdown(records: list[dict[str, Any]], delivery: list[dict[str, Any]
         "calls": len(calls), "decisions": len(recs), "decisions_pulse_review": len(pulse_recs),
         "outcomes": outcomes, "invalid_kinds": dict(sorted(invalid_kinds.items())), "invalid_not_repaired": not_repaired,
         "salvaged": salvaged,
+        "cut_at_cap": cut, "cut_salvaged": cut_salvaged, "cut_lost": dict(sorted(cut_lost.items())),
         # G3h (D-110): held by FN-1 (stayed with the partner) is the right outcome, counted apart.
         "fallbacks": sum(v for k, v in fallbacks.items() if k != "FN1_HELD"),
         "held_by_fn1": fallbacks.get("FN1_HELD", 0),

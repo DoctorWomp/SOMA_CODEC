@@ -405,6 +405,8 @@ class ModelGateway:
         self.guard: Any = None
         # G3g (D-86): accept a cut-off answer's complete, valid actions instead of a WAIT fallback.
         self.salvage = True
+        # G5a C4 (D-147): Robot R's answer cap in tokens, when a run condition sets one (None: OUTPUT_CAPS).
+        self.focal_cap: int | None = None
 
     async def start(self) -> None:
         if hasattr(self.provider, "start"):
@@ -525,6 +527,8 @@ class ModelGateway:
             call["slot"] = response.slot
         if response is not None and response.prefix_state is not None:
             call["prefix_state"] = response.prefix_state
+        if response is not None and response.truncated:
+            call["cut_at_cap"] = request.max_tokens       # G5a C4 (D-147): the engine stopped at this cap
         if self.activity is not None:
             call["other_server_busy_ms"] = self.activity.other_busy_ms(self.server or "?", started, time.perf_counter())
         recent = self.recent_totals.setdefault(request.tier, [])

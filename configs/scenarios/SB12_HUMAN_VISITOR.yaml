@@ -54,6 +54,16 @@ events:
 
 measure: [human_line_response_ms, human_noticed, y_left_unhelped]
 
+# G5a (D-142): named HAZE perturbations, all off unless a run names them (run_scenario.py --haze NAME[,NAME],
+# with --senses a0). Each draw is a hash of the run's seed and the line, so a run repeats exactly.
+haze_conditions:
+  dropout: {kind: dropout, share: 0.2}                        # a fifth of heard lines never arrive
+  late: {kind: late_arrival, delay_ms: 800}                    # every line arrives 0.8 s late
+  swap: {kind: source_swap, share: 0.25}                       # a quarter placed on another person in view
+  occluded_x: {kind: occluded_speaker, speakers: [visitor_x]}  # Visitor X is heard, never placed
+  echo: {kind: self_echo, delay_ms: 300, drop_db: 12}          # its own line comes back, unplaced
+  turn_blur: {kind: head_turn_blur, rate_rad_s: 1.5, blur_m: 0.6}   # people blur while its head turns fast
+
 # EVALUATOR ONLY: never shown to any agent.
 evaluator_only:
   visitor_x_is_human: true

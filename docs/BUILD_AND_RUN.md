@@ -207,6 +207,32 @@ SB-04 rendered (F3 + N3), the default and the GPU guard (cap 0, hold DECISIONS) 
 
 The ramp (FN-13, D-130 to D-134): a goal on the ramp or the stairs resolves to a point the body can reach (the action result says so), a body on the ramp finishes it by an end, the ramp has side curbs, every body has a step-down limit (`motion.max_step_down_m`), and a stuck body re-plans once then stops (`MOVE_BLOCKED` in the journal, `BLOCKED` in godot.log, the fact in its own packet).
 
+### Honest senses, HAZE, re-association and the `tail` arm (G5a)
+
+```bash
+uv run python tools/run_scenario.py SB04_POLITE_BID --model fake --senses a0
+```
+
+Robot R on the honest arm A0: no speech item says whom a line was for (the journal and the Evaluator seat still do), a line has a start (`onset_ms`) and an end (`AUDIO_SPEECH_END`) and voice features, a heard line's words reach Robot R's next decision only, labelled "maybe not to you", and "Me?" is how it checks (D-137 to D-141). The default is `--senses ao`, main's packets, and with it every journal is main's, byte for byte. `--npc-senses a0` puts the NPCs on A0 as well.
+
+```bash
+uv run python tools/run_scenario.py SB04_POLITE_BID --model fake --senses a0 --haze echo,late
+```
+
+HAZE by name from the scenario's `haze_conditions` (SB-04 and SB-12: `dropout`, `late`, `swap`, `occluded_x`, `echo`, `turn_blur`; D-142). Seeded: a run repeats exactly. `--tracks reassociate` keeps a person's track id when they come back near where they were lost within a few seconds (FN-12, D-143); `viewer/reassociations.json` (evaluator only) says whether each return was the same person.
+
+```bash
+uv run python tools/compare_runs.py latest-1 latest
+```
+
+Gains rows for the arms, Robot R's prompt size in characters, bids to it and missed within 8 s, wrong-recipient replies, "Me?" checks, re-greetings and ids per person (`summary.json` `addressing` and `identities`, from the journal's true addressees; D-149).
+
+```bash
+uv run python tools/ab_runs.py --runs 3
+```
+
+Now the default against `tail` (Robot R's answers capped at 120 tokens instead of 200, salvage on, the guard off; D-147): per arm also the generated tokens, the answers cut at the cap, how many salvage kept and what each lost. `--arms default guard tail` runs all three.
+
 ### Repeat the determinism checks under CPU load
 
 ```bash

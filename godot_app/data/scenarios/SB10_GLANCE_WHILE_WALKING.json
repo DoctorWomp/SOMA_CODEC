@@ -50,13 +50,23 @@
         "body": "human_walker",
         "controller": "SCRIPTED",
         "spawn": "spawn_walk_side",
-        "presence_amplitude": 0.5
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.65,
+          "pitch_movement": 0.3,
+          "rate_sps": 4.6
+        }
       },
       "visitor_b": {
         "body": "human_walker",
         "controller": "SCRIPTED",
         "spawn": "spawn_walk_behind",
-        "presence_amplitude": 0.5
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.3,
+          "pitch_movement": -0.2,
+          "rate_sps": 3.4
+        }
       }
     }
   }

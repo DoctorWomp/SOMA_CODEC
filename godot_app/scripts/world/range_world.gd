@@ -16,6 +16,10 @@ const NAV_MAX_CLIMB_M := 0.2
 const NAV_MAX_SLOPE_DEG := 30.0
 const NAV_OBSTRUCTION_HEIGHT_M := 3.0
 
+## G5a (D-138): the voice every line has unless the persona, body or line says otherwise: a
+## conversational level at 1 m, a medium onset, flat pitch, about four syllables a second.
+const VOICE_DEFAULT := {"level_db": SenseModel.SPEECH_LEVEL_DB, "onset_sharpness": 0.5, "pitch_movement": 0.0, "rate_sps": 4.0}
+
 var map_data: Dictionary = {}
 var bodies: Dictionary = {}       # body_id -> body config
 var registry: Dictionary = {}     # what MapBuilder built, by map id
@@ -64,6 +68,12 @@ var director: Director
 var _nav_ready := false
 var _event_counter := 0
 var _spoken: Array = []           # speech events not yet delivered to listeners
+## G5a (D-137): the run's named conditions, from the runner's world_conditions.json. Empty is main's
+## default: every observer on the oracle arm AO, the 3 s drop-and-rename, no HAZE. Keys:
+## "senses" {avatar id: "A0"} (absent = AO), "tracks" "DROP" | "REASSOCIATE", "haze" [condition].
+var conditions: Dictionary = {}
+## HOST ONLY (G5a, D-138): a scenario line's voice override, {avatar id: voice}, used by its next line.
+var line_voice: Dictionary = {}
 var _zones_by_size: Array = []    # zone dictionaries, smallest area first
 
 
@@ -194,8 +204,11 @@ func start_run(run_seed: int, journal_path := "", run_sample_hz := 10) -> bool:
 	for a in avatar_list():
 		poses.append({"avatar_id": a.avatar_id, "x": snappedf(a.global_position.x, 0.0001),
 			"z": snappedf(a.global_position.z, 0.0001), "yaw_rad": snappedf(wrapf(a.rotation.y, -PI, PI), 0.0001)})
-	journal_write("RUN_STARTED", null, {"seed": run_seed, "map_id": String(map_data["map_id"]),
-		"tick_hz": SimClock.TICK_HZ, "sample_hz": sample_hz, "avatars": poses})
+	var started := {"seed": run_seed, "map_id": String(map_data["map_id"]),
+		"tick_hz": SimClock.TICK_HZ, "sample_hz": sample_hz, "avatars": poses}
+	if not conditions.is_empty():
+		started["conditions"] = conditions.duplicate(true)   # G5a (D-137): only when not main's default
+	journal_write("RUN_STARTED", null, started)
 	run_active = true
 	return true
 
@@ -275,10 +288,22 @@ func visual_range_factor(a: Vector3, b: Vector3) -> float:
 func emit_speech(speaker: Avatar, text: String, addressee_id, level_db: float) -> String:
 	var event_id := next_event_id()
 	var duration_ms := maxi(1000, text.length() * 70)
+	var override: Dictionary = line_voice.get(speaker.avatar_id, {})
+	line_voice.erase(speaker.avatar_id)
+	var voice := voice_of(speaker, override)
+	if override.has("level_db"):
+		level_db = float(override["level_db"])
+	elif not is_equal_approx(float(voice["level_db"]), SenseModel.SPEECH_LEVEL_DB):
+		level_db = float(voice["level_db"])
+	voice["level_db"] = level_db
 	_spoken.append({"event_id": event_id, "speaker_id": speaker.avatar_id, "text": text,
-		"addressee_id": addressee_id, "level_db": level_db, "tick": clock.tick})
+		"addressee_id": addressee_id, "level_db": level_db, "tick": clock.tick,
+		"onset_ms": SimClock.ms_at(clock.tick), "duration_ms": duration_ms, "voice": voice,
+		"typed": speaker.controller in ["HUMAN_INPUT", "REPLAY_TAPE"]})
 	var payload := {"avatar_id": speaker.avatar_id, "event_id": event_id,
 		"channel": "LOCAL", "text": text, "addressee_id": addressee_id, "level_db": level_db, "duration_ms": duration_ms}
+	if not override.is_empty():
+		payload["voice"] = voice      # G5a (D-138): evaluator truth of a line whose voice the scenario set
 	if speaker.controller == "HUMAN_INPUT":
 		# G4c-1 (INTERACTION_MODES §6.2, D-120): an honest label for typed text, in the journal only:
 		# listeners hear speech, never how it was produced (no operator metadata reaches an agent, T12).
@@ -287,6 +312,22 @@ func emit_speech(speaker: Avatar, text: String, addressee_id, level_db: float) -
 		payload["modality"] = "REPLAY_TAPE"     # G4c-2 (D-128): a replayed line, journal only (never perceived)
 	journal_write("SPEECH_EMITTED", speaker.avatar_id, payload)
 	return event_id
+
+
+## G5a (D-138): the voice a line is spoken with: the line's override, else the avatar's own (its
+## persona's, resolved at export), else its body's, else VOICE_DEFAULT. Every key is filled.
+func voice_of(speaker: Avatar, override := {}) -> Dictionary:
+	var voice := VOICE_DEFAULT.duplicate()
+	for layer in [speaker.body.get("voice", {}), speaker.voice, override]:
+		for key in layer:
+			if voice.has(key):
+				voice[key] = float(layer[key])
+	return voice
+
+
+## G5a (D-137): which senses arm an avatar observes with: "A0" (honest) or "AO" (oracle, the default).
+func senses_arm(avatar_id: String) -> String:
+	return String((conditions.get("senses", {}) as Dictionary).get(avatar_id, "AO"))
 
 
 func spoken_since(_tick: int) -> Array:
@@ -534,6 +575,8 @@ func ground_point(x: float, z: float) -> Vector3:
 # ---------------- G4d (FN-13): links as the world drives them (D-130, D-131) ----------------
 
 const LINK_EXIT_M := 0.3     # a link leg ends this far past the link's end, so the body is off the link
+const LINK_END_SNAP_M := 1.0   # G5a C3: a goal on a link this close to an end resolves onto the landing past it
+const LINK_LANDING_M := 0.8    # ... this far past the end: clear of the link's mouth for every body
 
 ## The link (ramp or stairs) whose footprint holds `p` (x/z), or "".
 func link_at(p: Vector3) -> String:
@@ -564,6 +607,17 @@ func link_end(link_id: String, high: bool) -> Vector3:
 	return ground_point(e.x, e.z)
 
 
+## G5a C3: the landing past one end of a link (low: the floor before its foot; high: past its top), clear of
+## its mouth.
+func link_landing(link_id: String, high: bool) -> Vector3:
+	var info: Dictionary = registry["links"][link_id]
+	var a: Vector3 = info["from"]
+	var b: Vector3 = info["to"]
+	var d := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var e := (b + d * LINK_LANDING_M) if high else (a - d * LINK_LANDING_M)
+	return ground_point(e.x, e.z)
+
+
 ## D-131: a velocity for a body on a link, with its sideways part removed where it would take the body
 ## past the lane's edge (the link's half width, less the curbs and the body's own half width).
 func keep_in_lane(link_id: String, at: Vector3, v: Vector3, half_width: float) -> Vector3:
@@ -580,10 +634,17 @@ func keep_in_lane(link_id: String, at: Vector3, v: Vector3, half_width: float) -
 	return v
 
 
-## D-131: where a body on a link leaves it for `target`: the end that makes the trip shorter.
+## D-131: where a body on a link leaves it for `target`: the end that makes the trip shorter. G5a C2: a target
+## at the level of one end (the floor, the platform) leaves by that end; straight lines ignore that the
+## platform's edge is in the way (a walker on the stairs went down them to reach the ramp's top).
 func link_exit(link_id: String, from: Vector3, target: Vector3) -> Vector3:
 	var low := link_end(link_id, false)
 	var high := link_end(link_id, true)
+	if absf(high.y - low.y) > 0.3:
+		if absf(target.y - high.y) < 0.15:
+			return high
+		if absf(target.y - low.y) < 0.15:
+			return low
 	return low if from.distance_to(low) + low.distance_to(target) <= from.distance_to(high) + high.distance_to(target) else high
 
 
@@ -603,6 +664,14 @@ func resolve_goal(body: Dictionary, dest: Vector3) -> Dictionary:
 		return {}
 	var cap := String(registry["links"][link_id]["required_capability"])
 	if bool(body["capabilities"].get(cap, false)):
+		# G5a C3 (amends D-130): near an end, past it onto the landing, never standing in the link's mouth.
+		var info: Dictionary = registry["links"][link_id]
+		var a: Vector3 = info["from"]
+		var b: Vector3 = info["to"]
+		var length := Vector2(b.x - a.x, b.z - a.z).length()
+		var along := Vector2(dest.x - a.x, dest.z - a.z).dot(Vector2(b.x - a.x, b.z - a.z).normalized())
+		if along <= LINK_END_SNAP_M or along >= length - LINK_END_SNAP_M:
+			return {"point": link_landing(link_id, along >= length / 2.0), "how": "LINK_LANDING"}
 		return {"point": on_link_line(link_id, dest), "how": "ON_LINK"}
 	var near := NavigationServer3D.map_get_closest_point(nav_map_for(body), Vector3(dest.x, 0.0, dest.z))
 	return {"point": ground_point(near.x, near.z), "how": "NEAREST_REACHABLE"}

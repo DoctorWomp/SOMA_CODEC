@@ -61,6 +61,10 @@
     "presence_amplitude": {
       "description": "G3e (D-74): the presence dial for this persona's ambient display and presence motion, from 0 (subtle) to 1 (performative). Presentation only; a directive's value wins.",
       "type": "number", "minimum": 0, "maximum": 1
+    },
+    "voice": {
+      "description": "G5a (D-138): this persona's voice features; heard only by observers on the honest senses arm A0. Missing keys come from the body, then the default.",
+      "$ref": "common.schema.json#/$defs/voice"
     }
   },
   "$defs": {

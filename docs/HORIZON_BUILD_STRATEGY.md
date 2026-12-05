@@ -328,6 +328,8 @@ Report null results honestly (CLAUDE.md). Probabilities wait for a calibration s
 
 G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human-style bids become repeatable test material for SB-13.
 
+**G5a as built (2026-12-05, draft PR; [G5_PLAN.md](gates/G5_PLAN.md) "G5a results"):** HS-1 to HS-5 as D-137 to D-142, HS-16 as D-143 (pulled forward from G5b/G5c, as a named condition). Two deviations from the table above, both interim until CONTOUR and PRISM exist: HS-4's "only a COMMIT 'to me' read makes a line REPORTED" has no reader yet, so on A0 **every** line is overheard (D-140); and HS-5's etiquette is a trigger hint and a Demo rule ("Me?", D-141), not a read. A0, re-association and HAZE are conditions, never defaults: with the defaults every journal is main's.
+
 ## 9. Proposed decisions
 
 | # | Proposal |

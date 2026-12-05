@@ -146,6 +146,10 @@ class RunOptions:
     director_script: Path | None = None  # tests (D-127): the Director seat's console lines and driving, from a file
     tape: str | None = None            # G4c-2 (D-128): replay configs/tapes/<tape>.yaml as the avatar --as names
     panels: str | None = None          # G4c-1 (D-117, D-118): open or collapsed at start (else the viewer preference)
+    senses: str = "AO"                 # G5a (D-137): the focal agents' senses arm: AO (oracle, main's) or A0 (honest)
+    npc_senses: str = "AO"             # G5a (D-137): the NPCs' arm (a named condition; AO unless asked)
+    haze: list[str] = field(default_factory=list)   # G5a (D-142): the scenario's haze_conditions turned on, by name
+    tracks: str = "DROP"               # G5a (D-143): DROP (main's 3 s drop-and-rename) or REASSOCIATE
 
 
 @dataclass
@@ -200,7 +204,58 @@ def condition_tag(opts: RunOptions) -> str:
         bits.append(got["prompt_layout"].lower().replace("_", "-"))
     if got["salvage"] != base["salvage"]:
         bits.append("nosalvage" if not got["salvage"] else "salvage")
+    if got.get("focal_cap") != base.get("focal_cap"):
+        bits.append(f"tail{got['focal_cap']}")
+    bits += senses_tag_bits(opts)
     return ("_" + "_".join(bits)) if bits else ""
+
+
+def senses_tag_bits(opts: RunOptions) -> list[str]:
+    """G5a: the senses conditions in a run folder's name (``_a0``, ``_npca0``, ``_reassoc``, ``_haze-NAME``
+    or ``_hazeN`` for several)."""
+    bits = []
+    if opts.senses == "A0":
+        bits.append("a0")
+    if opts.npc_senses == "A0":
+        bits.append("npca0")
+    if opts.tracks == "REASSOCIATE":
+        bits.append("reassoc")
+    # One HAZE condition by name; several by count (a run id has at most 64 characters; the manifest
+    # and summary.json name them all).
+    bits += [f"haze-{opts.haze[0]}"] if len(opts.haze) == 1 else [f"haze{len(opts.haze)}"] if opts.haze else []
+    return bits
+
+
+def focal_ids(scenario: dict[str, Any]) -> list[str]:
+    """The focal agents (the HORIZON-equipped observers: Robot R and any LLM agent), as factory.py decides."""
+    return sorted(a for a, e in scenario["cast"].items()
+                  if (e.get("persona") == "robot_r" or e.get("controller") == "LLM_AGENT")
+                  and e.get("controller") not in ("HUMAN_INPUT", "REPLAY_TAPE"))
+
+
+def senses_by_avatar(opts: RunOptions, scenario: dict[str, Any]) -> dict[str, str]:
+    """G5a (D-137): each agent's senses arm. A person or a replay tape has no agent and no arm."""
+    focal = set(focal_ids(scenario))
+    return {a: (opts.senses if a in focal else opts.npc_senses) for a, e in sorted(scenario["cast"].items())
+            if e.get("controller") not in ("HUMAN_INPUT", "REPLAY_TAPE")}
+
+
+def world_conditions(opts: RunOptions, scenario: dict[str, Any]) -> dict[str, Any]:
+    """G5a (D-137, D-142, D-143): what Godot needs to apply this run's named conditions. Empty with
+    main's defaults, so a default run passes nothing and its journal is main's, byte for byte."""
+    out: dict[str, Any] = {}
+    if opts.senses == "AO" and opts.npc_senses == "AO" and opts.tracks == "DROP" and not opts.haze:
+        return out
+    honest = {a: arm for a, arm in senses_by_avatar(opts, scenario).items() if arm == "A0"}
+    if honest:
+        out["senses"] = honest
+    if opts.tracks != "DROP":
+        out["tracks"] = opts.tracks
+    if opts.haze:
+        offered = scenario.get("haze_conditions") or {}
+        out["haze"] = [dict(offered[name], name=name, observers=list(offered[name].get("observers") or focal_ids(scenario)))
+                       for name in opts.haze]
+    return out
 
 
 def participant_scenario(scenario: dict[str, Any], opts: RunOptions) -> dict[str, Any]:
@@ -291,6 +346,17 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
         raise RunError(f"unknown render preset {opts.render_preset!r}; use one of {', '.join(RENDER_PRESETS)}")
     if opts.resolution is not None and not re.fullmatch(r"\d{3,5}x\d{3,5}", opts.resolution):
         raise RunError("--resolution must be WIDTHxHEIGHT, e.g. 1920x1080")
+    if opts.senses not in ("AO", "A0") or opts.npc_senses not in ("AO", "A0"):
+        raise RunError("--senses and --npc-senses must be AO (oracle, the default) or A0 (honest)")
+    if opts.tracks not in ("DROP", "REASSOCIATE"):
+        raise RunError("--tracks must be drop (the default) or reassociate")
+    offered = scenario.get("haze_conditions") or {}
+    for name in opts.haze:
+        if name not in offered:
+            raise RunError(f"--haze: {opts.scenario_id} has no haze condition {name!r}"
+                           f"{'; it offers ' + ', '.join(sorted(offered)) if offered else '; it offers none'}")
+    if len(set(opts.haze)) != len(opts.haze):
+        raise RunError("--haze: each condition once")
     for avatar_id, body_id in opts.body_overrides.items():
         if avatar_id not in scenario["cast"]:
             raise RunError(f"--body: {avatar_id!r} is not in the cast of {opts.scenario_id}")
@@ -344,6 +410,8 @@ def godot_command(opts: RunOptions, scenario: dict[str, Any], run_dir: Path, por
             cmd.append(f"--participant-script={Path(opts.participant_script).resolve().as_posix()}")
         if opts.join_at_s is not None:
             cmd.append(f"--join-at={opts.join_at_s:g}")
+    if world_conditions(opts, scenario):
+        cmd.append(f"--world-conditions={(run_dir / 'world_conditions.json').as_posix()}")   # G5a (D-137)
     cmd += [f"--truth-tracks={(run_dir / 'viewer' / 'truth_tracks.json').as_posix()}",
             f"--operator-log={(run_dir / 'operator.jsonl').as_posix()}", f"--seat={opts.seat.lower()}"]
     viewer = viewer_mode(opts)
@@ -465,6 +533,11 @@ def manifest(opts: RunOptions, cs: ConfigSet, scenario: dict[str, Any], seed: in
                                 "jitter_ms": opts.jitter_ms, "headless": opts.headless}
     if opts.presence is not None:
         settings["presence_amplitude"] = opts.presence_value
+    # G5a: the senses conditions, always (a reader of the manifest sees AO named, not assumed).
+    settings["senses"] = opts.senses
+    settings["npc_senses"] = opts.npc_senses
+    settings["tracks"] = opts.tracks
+    settings["haze"] = ",".join(opts.haze) or "none"
     if not opts.headless:
         settings["render_preset"] = opts.render_preset
         settings["resolution"] = opts.resolution or DEFAULT_RESOLUTION
@@ -655,6 +728,9 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     seed = scenario["default_seed"] if opts.seed is None else opts.seed
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     run_id = f"{opts.scenario_id.lower()}_{seed}_{stamp}{condition_tag(opts)}"
+    if len(run_id) > 64:
+        # Many conditions at once: keep the id within the contract (64 characters); the manifest names them all.
+        run_id = run_id[:55] + "_" + hashlib.sha256(run_id.encode()).hexdigest()[:8]
     run_dir = Path(opts.out_dir).resolve() if opts.out_dir else (REPO / "runs" / run_id)
     keep = tuple(Path(spec.split(":", 1)[1]) for spec in (opts.model, opts.npc_model) if spec.startswith("replay:"))
     cleared = clear_previous_run(run_dir, keep)
@@ -700,7 +776,11 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         runtimes = build_runtimes(scenario, cs, gateway=models.focal, body_overrides=opts.body_overrides,
                                   tokenizer=tokenizer, npc_gateway=models.npc, npc_tokenizer=npc_tokenizer,
                                   prewarm=models.prewarm, pulse=cs.items["pulse"]["pulse"] if pulse_on else None,
-                                  seed=seed, declared_line=declared)
+                                  seed=seed, declared_line=declared, senses=senses_by_avatar(opts, scenario))
+        conditions_file = world_conditions(opts, scenario)
+        if conditions_file:
+            (run_dir / "world_conditions.json").write_text(json.dumps(conditions_file, indent=2, sort_keys=True) + "\n",
+                                                           encoding="utf-8")
         await snapshot_personas(runtimes, models)            # T5: at scene load, before the world starts
         token = secrets.token_hex(24)
         if viewer_mode(opts) != "off":
@@ -755,6 +835,7 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     from range_service.eval.live_diag import robot_breakdown   # noqa: PLC0415
 
     summary["conditions"] = dict(models.conditions)
+    summary["senses"] = {"focal": opts.senses, "npc": opts.npc_senses, "tracks": opts.tracks, "haze": list(opts.haze)}
     summary["gpu_guard"] = dict(models.guard.stats, npc_cap=models.guard.npc_cap, hold=models.guard.hold) \
         if models.guard is not None else None
     summary["vram_hygiene"] = hygiene
@@ -781,6 +862,13 @@ async def run_scenario(opts: RunOptions) -> RunResult:
                          "frames": frame_summary(run_dir / "frames.json") if _frame_stats_on(opts) else None,
                          "vram": vram.summary() if _vram_on(opts) else None}
     summary["report"] = run_report(run_dir, journal, sorted(runtimes))
+    from range_service.eval.addressing import addressing_summary, identity_report   # noqa: PLC0415
+
+    # G5a (D-149): whom the focal agents answered, against the journal's true addressees; and how many
+    # ids each gave each person (D-143, FN-12).
+    focal_here = [a for a in focal_ids(scenario) if a in runtimes]
+    summary["addressing"] = addressing_summary(journal, focal_here)
+    summary["identities"] = identity_report(run_dir, focal_here)
     errors = [line for line in lines if line.startswith(("ERROR", "SCRIPT ERROR"))]
     taint = []
     if summary["step_timeouts"]:

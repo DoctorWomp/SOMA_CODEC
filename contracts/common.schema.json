@@ -470,6 +470,37 @@
           "head_yaw_rad"
         ]
       }
+    },
+    "voice": {
+      "description": "G5a (D-138): voice features of a speaker or a line (persona, body or a scenario line's override). Every key is optional; what is missing comes from the next layer (line, persona, body, default).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level_db": {
+          "description": "Speech level at 1 m (D-40); 62 is a conversational voice.",
+          "type": "number",
+          "minimum": 30,
+          "maximum": 100
+        },
+        "onset_sharpness": {
+          "description": "How abruptly lines start: 0 soft, 1 sharp.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pitch_movement": {
+          "description": "Pitch movement across a line: -1 falling, 0 flat, +1 rising.",
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "rate_sps": {
+          "description": "Speaking rate, syllables a second.",
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        }
+      }
     }
   }
 }

@@ -99,6 +99,25 @@ class Scene:
         self._items.append(item)
         return self
 
+    def hear_honest(self, track: str | None, text: str, x: float = 15.0, z: float = 8.5, bearing: float = 0.0,
+                    quality: float = 0.9, event_id: str | None = None, typed: bool = False) -> "Scene":
+        """G5a A0 (D-137, D-138): a heard line as the honest arm delivers it: no addressee, its onset and voice.
+        ``track`` None: an unseen voice (no position or range; ``bearing`` from the body, left positive)."""
+        item = self._base("AUDIO_SPEECH", track, x if track else None, z if track else None,
+                          event_id or f"evt_say_{self.tick}_{self._n}")
+        item["bearing_rad"] = bearing
+        item["quality"] = quality
+        item["value"] = {"channel": "LOCAL", "text": text, "onset_ms": self.ms}
+        if typed:
+            item["value"].update(voice=None, voice_reason="TEXT_TYPED")
+        else:
+            item["value"]["voice"] = {"level_db": 58.0, "onset_sharpness": 0.5, "pitch_movement": 0.0, "rate_sps": 4.0}
+        if track is None:
+            item["validity"] = "UNKNOWN_SOURCE"
+            item["validity_reason"] = "SPEAKER_NOT_IN_VIEW"
+        self._items.append(item)
+        return self
+
     def wave(self, track: str, x: float, z: float, gesture: str = "SMALL_WAVE", toward: bool = True,
              event_id: str | None = None) -> "Scene":
         item = self._base("VISUAL_GESTURE", track, x, z, event_id or f"evt_wave_{self.tick}_{self._n}")
