@@ -1,6 +1,6 @@
 # HORIZON build strategy: honest senses first, then PRISM one question at a time
 
-**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-33) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
+**Status:** proposed design note (owner's request, 2026-12-01). Nothing here is decided yet. Each proposal (HS-1 to HS-38) gets a D-number when the G5 plan records it in [DECISIONS.md](DECISIONS.md). Approved decisions and the rules in [CLAUDE.md](../CLAUDE.md) override this note.
 
 **Inputs:**
 - [RANGE_V0_SCOPE.md](RANGE_V0_SCOPE.md) §2.3 and §4 (G5);
@@ -267,6 +267,39 @@ This is S011 and S012 (RANGE_V0_SCOPE §3.1) written as rules. Repeated framing 
 
 It runs in three arms: the true situation given (evaluator truth, the upper bound), the situation inferred by HORIZON, and none. The gap between the arms is the capacity.
 
+### 6.7 Competing demands: the Synthesis Tension protocol and BET's mediator
+
+The owner's [Synthesis Tension Protocol](sources/horizon/SOMA_HORIZON_BET_Synthesis_Tension_Protocol_v0.1.md) covers the moment when legitimate demands pull the same next action different ways. For example, help this visitor now, keep a promise to another, give a group room, and keep enough reserve to finish. It is the engineering form of MVSB's Synthesis Tension (A22), without the spectral framing.
+
+**Much of it exists already:**
+
+| Protocol | RANGE today |
+|---|---|
+| Eligibility (authorized and feasible) | The action gate in Godot: capabilities (D-31, D-37), PA authorization (D-101), rate limits. The runtime's checks before sending (D-63: dropped before sending). |
+| Revalidate at dispatch; an expired intent is invalid | D-63's relevance check; D-60's stale window |
+| An operating target with review and expiry | The pulse's activity and wake conditions (D-61); the escort (D-115); promises (D-124) |
+| Host fallback | MOVE_BLOCKED (D-134); host safety |
+| Decision record | `decision_record` (prompt, calls, actions, the world's results) |
+| Hysteresis | PRISM's, for readings (§6.2); for actions, only CONTINUE |
+
+**The rule that matters most: hard limits are gates, never weights (HS-35).** These never trade against helpfulness, however strong the drive:
+- a permission;
+- a capability;
+- a host limit;
+- an explicit stop request (HS-18);
+- a disclosure scope (D-12).
+
+They remove options before any ranking. Only soft commitments are weighed, such as giving a group room, a preferred route, or the timing of a promise. This is also where the protocol parts from MVSB, whose permissions treat constraints as negotiable: for a robot near people, they are not.
+
+**Who mediates.** Today the language model does, with the gate as a backstop.
+- The proposal keeps the model as the mediator for open-ended choices and wording.
+- Deterministic layers supply what it chooses from: the named pulls (HS-34), the eligible options, and the active target and its review (HS-36).
+- A rule-based mediator (a simple eligible-action policy, later the protocol's scored ranking with versioned weights) is an **arm to compare**, not a replacement (HS-38).
+
+The scores stay internal to choosing the robot's own action. They are never a confidence published about a person (D-10), and a drive's urgency comes from explicit evidence (a request, a deadline), never from reading someone's state (D-13).
+
+**What RANGE lacks for the worked example:** any energy model. Robots have no battery. A host-owned reserve (HS-37) makes "escort or point" a real eligibility question, as it would be on a real chassis.
+
 ## 7. Evaluation
 
 ### 7.1 Arms
@@ -312,6 +345,8 @@ The A3 vs A4 comparison also runs **snapshot only vs snapshot + history**, as th
 | Reach widened (content about a person carried to a wider audience than it was said in, §6.5) | 0, in every arm (HS-21) |
 | Situations told apart (§6.6, S011 family): fit, and inverted reads (`COMMIT` on the wrong situation) | From G5f: fit above the no-situation arm; inverted reads on the stakes axis 0 |
 | Spillover (a reading used after its situation ended, §6.6) | 0 by design (HS-30) |
+| Avoidable refusals (the gate refused an action the runtime could have known was ineligible, §6.7) | 0, from G5g (HS-35) |
+| Avoidable reversals (a plan switched and switched back within its review time with no new evidence, §6.7) | From G5g: fewer than the model-only arm (HS-36) |
 
 Report null results honestly (CLAUDE.md). Probabilities wait for a calibration study (Reference §3, D-10).
 
@@ -325,6 +360,7 @@ Report null results honestly (CLAUDE.md). Probabilities wait for a calibration s
 | **G5d — HAZE and PRISM Q-A** | Rules file, publishing, revisions, the prompt block (§4.3); SB-13 and its variants; the arms table | §7.3 targets for Q-A; cost limits (§6.3); D-87 still met. |
 | **G5e — BET timing** | Q-B; turn-boundary onset; cancelling a reply that went stale; bounded intensity on Beacon and voice; recording what actually ran | Fewer false interruptions than G5d; stale replies cancelled; presence dial limits respected (D-74). |
 | **G5f — Situations** | The setting axis from world data (map zones, then a published schedule); the stakes question with lopsided thresholds (HS-31); readings scoped to a subject (HS-29); the Core driven by the readings; S011 and S012 | §7.3 situation measures in three arms (true situation, inferred, none); inverted stakes reads 0; S012's permissions unchanged |
+| **G5g — Competing demands** | The pulls block (HS-34); gates before weights (HS-35); the operating target with expiry, review and hysteresis (HS-36); a host-owned energy reserve (HS-37); the mediator arms and the protocol's six tests as scenarios (HS-38) | Avoidable refusals 0; fewer avoidable reversals than the model-only arm; the worked example (escort or point, low reserve, a group in the way) behaves as the protocol's three frames; D-87 still met |
 
 G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human-style bids become repeatable test material for SB-13.
 
@@ -367,6 +403,11 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
 | HS-31 | Framing claims are untrusted evidence that never changes permissions (D-09) and says nothing about the speaker (D-13). The stakes axis has lopsided thresholds: `STAGED` commits only on trusted world evidence; a `LEAN` toward `COULD_BE_REAL` alerts staff; the host owns any physical response (§6.6, S011, S012). |
 | HS-32 | The Contextual Directive Core reads HORIZON's readings and sets a mode (budgets only, D-09 hysteresis); it never decides the situation and never changes permissions. Default actions are keyed by axis and read: for stakes, `HELD_OPEN` alerts staff (would amend D-10's default table for that axis) (§6.6). |
 | HS-33 | The capacity is measured, not built: fit, inverted reads, premature collapse, recovery and spillover on the S011 family and later the "Read the room" scenarios, in three arms (true situation given, inferred, none) (§6.6, §7.3). Build step G5f (§8). |
+| HS-34 | Name the pulls (Synthesis Tension Protocol §2, MVSB A22): a short block in Robot R's prompt with each pull and its source and age. Pulls are open requests (who, what, when), open promises (D-124), role duties (its directive), explicit boundaries (HS-18) and space for groups (CONTOUR). The block adds the eligible options the world knows for the main pull ("point from here; escort by the ramp, about 25 s"). It replaces the raw lines about the same things (§4.3) (§6.7). |
+| HS-35 | Hard limits are gates, never weights. Permissions, capabilities, host limits, explicit stop requests and disclosure scopes remove options before any ranking; only soft commitments are weighed. Measured as avoidable refusals: the gate refused something the runtime could have known was ineligible (target 0) (§6.7). |
+| HS-36 | The operating target. The pulse's activity (D-61) carries purpose, recipient, next action, expiry and review conditions as one record. A challenger replaces it only on an explicit change or a lead that lasts (hysteresis on actions), and an ineligible target ends at once. Measured as avoidable reversals and as the time to revise after a correction (§6.7). |
+| HS-37 | A host-owned energy reserve per robot body: simulated drain per metre and per minute, a dock on the map, reported as self-state with its source and age (L0 ANCHOR), never estimated by the model. Eligibility can depend on it (the protocol's worked example); the host owns docking and the fallback (§6.7). |
+| HS-38 | Mediator arms. The model as mediator (today); a simple eligible-action policy; later the protocol's scored ranking with weights versioned in `configs/horizon/`. Scores stay internal (D-10), and drive strengths come from explicit evidence only (D-13). The protocol's six tests become scenarios: equal balance at different pressure, same snapshot with different trajectories, noise near a tie, mid-plan changes, missing evidence, persona and repair (§6.7, G5g). |
 
 ## 10. The owner's answers (2026-12-01)
 
