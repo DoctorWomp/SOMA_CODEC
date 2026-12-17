@@ -718,6 +718,15 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     if problems:
         raise RunError("configs have problems; run: uv run python tools/validate_configs.py")
     scenario = check_options(opts, cs)
+    # G5b Part 0 (D-150): a run never launches Godot on a stale class cache (the owner's December 6 runs).
+    from range_service.eval.godot_import import ImportProblem, ensure_imported   # noqa: PLC0415
+
+    try:
+        imported = ensure_imported(opts.godot, REPO / "godot_app")
+    except ImportProblem as exc:
+        raise RunError(str(exc)) from exc
+    if imported != "fresh":
+        print(f"NOTE  Godot project {imported}")
     if opts.seat == "PARTICIPANT":
         scenario = participant_scenario(scenario, opts)
     tape = cs.items["tapes"][opts.tape] if opts.tape else None
@@ -907,6 +916,12 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         rev = reveal_report(journal, opts.participant_as)   # P3 (D-126): times only (the words are in the journal)
         summary["participant"]["reveal"] = {k: v for k, v in rev.items() if k not in ("line", "reply")} if rev else None
         summary["participant"]["join_at_s"] = opts.join_at_s
+        if opts.participant_script is not None:
+            # G5b Part 0 (D-152): did the scripted input actually happen? (an invalid run tests nothing)
+            from range_service.eval.stimulus import load_script, stimulus_checks   # noqa: PLC0415
+
+            summary["participant"]["stimuli"] = stimulus_checks(journal, load_script(opts.participant_script),
+                                                                opts.participant_as)
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

@@ -2,17 +2,21 @@
 # behind it, out of its view for about 6 s, comes back to where it stood and waves again. With main's
 # tracks (drop) Robot R's track of X is dropped each time and X comes back as someone new; with
 # --tracks reassociate X keeps its id. The re-greeting count (summary addressing) tells them apart.
+# G5b Part 0 (D-152): the first version walked straight to (17.5, 12.5); after Visitor Y came to stand
+# at about (15.7, 9.4) at 10 s, local avoidance kept X from leaving on the second and third walks (found
+# by the input checks; FN-15). X now steps to Robot R's left, to (13.2, 9.3), about 70 degrees off its
+# facing and outside its 60-degree half field of view, for about 6 s each time.
 {"at_s": 1.0, "op": "look_at_avatar", "avatar": "robot_r"}
 {"at_s": 2.0, "op": "gesture", "gesture": "WAVE", "at_front": true}
-{"at_s": 5.0, "op": "walk_to", "x": 17.5, "z": 12.5}
-{"at_s": 12.0, "op": "walk_to", "x": 15.3, "z": 8.5}
-{"at_s": 16.0, "op": "look_at_avatar", "avatar": "robot_r"}
-{"at_s": 16.5, "op": "gesture", "gesture": "WAVE", "at_front": true}
-{"at_s": 19.0, "op": "walk_to", "x": 17.5, "z": 12.5}
-{"at_s": 26.0, "op": "walk_to", "x": 15.3, "z": 8.5}
-{"at_s": 30.0, "op": "look_at_avatar", "avatar": "robot_r"}
-{"at_s": 30.5, "op": "gesture", "gesture": "WAVE", "at_front": true}
-{"at_s": 33.0, "op": "walk_to", "x": 17.5, "z": 12.5}
-{"at_s": 40.0, "op": "walk_to", "x": 15.3, "z": 8.5}
-{"at_s": 44.0, "op": "look_at_avatar", "avatar": "robot_r"}
-{"at_s": 44.5, "op": "gesture", "gesture": "WAVE", "at_front": true}
+{"at_s": 5.0, "op": "walk_to", "x": 13.2, "z": 9.3}
+{"at_s": 11.0, "op": "walk_to", "x": 15.3, "z": 8.5}
+{"at_s": 15.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 15.5, "op": "gesture", "gesture": "WAVE", "at_front": true}
+{"at_s": 19.0, "op": "walk_to", "x": 13.2, "z": 9.3}
+{"at_s": 25.0, "op": "walk_to", "x": 15.3, "z": 8.5}
+{"at_s": 29.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 29.5, "op": "gesture", "gesture": "WAVE", "at_front": true}
+{"at_s": 33.0, "op": "walk_to", "x": 13.2, "z": 9.3}
+{"at_s": 39.0, "op": "walk_to", "x": 15.3, "z": 8.5}
+{"at_s": 43.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 43.5, "op": "gesture", "gesture": "WAVE", "at_front": true}

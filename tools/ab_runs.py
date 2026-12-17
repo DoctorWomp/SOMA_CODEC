@@ -3,15 +3,23 @@
     uv run python tools/ab_runs.py                       # the owner's PC: SB-04 rendered, F3 + N3, 3 runs per arm
     uv run python tools/ab_runs.py --runs 5
     uv run python tools/ab_runs.py --arms default guard tail   # the arms (default: default and tail, G5a C4)
+    uv run python tools/ab_runs.py --arms default --runs 3 --batch base1   # Part E: standalone default runs
     uv run python tools/ab_runs.py --model fake-gpu --headless --runs 2   # the cloud: the simulated GPU (D-83, a model)
 
 Each arm is a set of run conditions (``ARMS``); no default changes here: a default changes only if the
 owner approves it on measured runs. The runs are interleaved (default, guard, default, guard, ...) so a
-slow drift of the PC (other programs, heat) falls on both arms. Each run is an ordinary scenario run in
-``runs/`` (its folder name carries its arm's conditions, e.g. ``_guard-decisions-cap0``). At the end it
-prints, per arm, from the runs' own records:
+slow drift of the PC (other programs, heat) falls on both arms.
 
-- Robot R's calls, timeouts (and their share against D-87's 10%) and total p95;
+G5b Part 0 (D-151): **a comparison is complete or it fails.** Before running it prints the planned run
+ids (``<batch>_<NN>_<arm>``, each the run folder under ``runs/``); a failed run is recorded and the batch
+goes on. At the end it prints planned, completed and failed run ids by arm, keeps the partial
+diagnostics, and **exits 1 when any arm lost a run** (an arm with no run is listed, never left out). It
+diagnoses exactly its own runs and prints the ``bakeoff.py diagnose`` command naming them (``--last N``
+can mix unrelated runs). Godot is imported first when its class cache is stale (D-150). Per arm, from
+the runs' own records:
+
+- Robot R's calls, timeouts (and their share) and total p95; D-87 in normal LIVE with NPCs: p95 below
+  4000 ms and fallback decisions at most 10% (BORDERLINE within 10% of a limit: repeat it);
 - its generated tokens, the answers cut at the output cap, how many salvage kept, and what each lost
   (the field salvage dropped, or the whole answer), and its fallbacks (G5a C4, D-147);
 - the NPCs' calls by tier: timeouts and p95 against their deadlines (C2 6000 ms, C1 3000 ms);
@@ -50,6 +58,8 @@ ARMS: dict[str, Conditions] = {
     "tail": Conditions(focal_cap=120, salvage=True, gpu_guard=False),
 }
 DEFAULT_ARMS = ["default", "tail"]
+D87_P95_MS = 4000          # D-87 in normal LIVE with NPCs: Robot R p95 below this
+D87_FALLBACK_SHARE = 0.10  # and at most this share of fallback decisions
 
 
 def plan(arms: list[str], runs: int) -> list[str]:
@@ -68,7 +78,7 @@ def arm_rows(folders: dict[str, list[Path]]) -> list[dict]:
                           "rendered": not man["resolved_settings"].get("headless", True),
                           "vram_warning": bool((summ.get("vram_hygiene") or {}).get("warning")), "_summary": summ})
         if not found:
-            continue
+            continue                      # an empty arm: report() lists it as INCOMPLETE (never silently left out)
         row = bk.scenario_summary(found)[0]
         hyg = [r["_summary"].get("vram_hygiene") or {} for r in found]
         others = [h.get("other_programs_mib") for h in hyg if h.get("other_programs_mib") is not None]
@@ -101,6 +111,78 @@ def lines(rows: list[dict]) -> list[str]:
     return out
 
 
+def fallback_share(row: dict) -> float | None:
+    return round(row["fallbacks"] / row["calls"], 3) if row.get("calls") and row.get("fallbacks") is not None else None
+
+
+def d87_verdict(row: dict, complete: bool) -> str:
+    """D-87 in normal LIVE with NPCs (Part E): p95 below 4000 ms and fallback decisions at most 10%.
+    INCOMPLETE when the arm lost runs; BORDERLINE (repeat before proposing anything) within 10% of a limit."""
+    if not complete:
+        return "INCOMPLETE"
+    p95, share = row.get("total_ms_p95"), fallback_share(row)
+    if p95 is None or share is None:
+        return "INCONCLUSIVE"
+    met = p95 < D87_P95_MS and share <= D87_FALLBACK_SHARE
+    near = abs(p95 - D87_P95_MS) <= 0.1 * D87_P95_MS or abs(share - D87_FALLBACK_SHARE) <= 0.1 * D87_FALLBACK_SHARE
+    if near:
+        return "BORDERLINE (MET, repeat)" if met else "BORDERLINE (NOT MET, repeat)"
+    return "MET" if met else "NOT MET"
+
+
+def ledger_lines(batch: str, planned: list[tuple[str, str]], done: dict[str, Path], failed: dict[str, str]) -> list[str]:
+    """Planned, completed and failed run ids by arm (G5b Part 0, D-151)."""
+    out = [f"## Runs of batch {batch}", "", "| Arm | Planned | Completed | Failed |", "|---|---|---|---|"]
+    for arm in dict.fromkeys(a for a, _ in planned):
+        ids = [rid for a, rid in planned if a == arm]
+        comp = [rid for rid in ids if rid in done]
+        fail = [f"{rid} ({failed[rid]})" for rid in ids if rid in failed]
+        out.append(f"| {arm} | {len(ids)}: {', '.join(ids)} | {len(comp)}: {', '.join(comp) or '–'} | "
+                   f"{len(fail)}: {'; '.join(fail) or '–'} |")
+    return out
+
+
+def run_batch(planned: list[tuple[str, str]], run_one) -> tuple[dict[str, Path], dict[str, str]]:
+    """Run every planned (arm, run id); ``run_one(arm, run_id)`` returns the run folder or raises RunError.
+    A failure is recorded and the batch carries on, so the partial diagnostics are kept."""
+    done: dict[str, Path] = {}
+    failed: dict[str, str] = {}
+    for n, (arm, rid) in enumerate(planned, start=1):
+        print(f"[{n}/{len(planned)}] {rid} ...", flush=True)
+        try:
+            done[rid] = run_one(arm, rid)
+        except RunError as exc:
+            failed[rid] = str(exc).splitlines()[0][:160]
+            print(f"  FAIL  {rid}: {failed[rid]}")
+    return done, failed
+
+
+def report(batch: str, header: str, planned: list[tuple[str, str]], done: dict[str, Path],
+           failed: dict[str, str]) -> tuple[list[str], int]:
+    """The report text and the exit code: 0 only when every planned run of every arm completed."""
+    folders = {arm: [done[rid] for a, rid in planned if a == arm and rid in done] for arm in dict.fromkeys(a for a, _ in planned)}
+    complete = {arm: all(rid in done for a, rid in planned if a == arm) for arm in folders}
+    rows = arm_rows(folders)
+    text = [header, ""] + ledger_lines(batch, planned, done, failed) + [""] + lines(rows)
+    text += ["", "| Arm | Robot R p95 ms (< 4000) | Fallback share (<= 10%) | D-87 |", "|---|---|---|---|"]
+    for arm in folders:
+        row = next((r for r in rows if r["arm"] == arm), None)
+        if row is None:
+            text.append(f"| {arm} | – | – | INCOMPLETE (no run completed) |")
+            continue
+        share = fallback_share(row)
+        text.append(f"| {arm} | {row['total_ms_p95'] if row['total_ms_p95'] is not None else '–'} | "
+                    f"{'–' if share is None else f'{round(100 * share)}%'} | {d87_verdict(row, complete[arm])} |")
+    incomplete = [a for a, ok in complete.items() if not ok]
+    if incomplete:
+        text += ["", f"INCOMPLETE: arm(s) {', '.join(incomplete)} lost runs. This comparison is not valid; "
+                     "the partial diagnostics above are kept for diagnosis only."]
+    paths = " ".join(str(done[rid]) for _, rid in planned if rid in done)
+    if paths:
+        text += ["", f"Diagnose exactly these runs: uv run python tools/bakeoff.py diagnose {paths}"]
+    return text, (1 if incomplete else 0)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tools/ab_runs.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -108,14 +190,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default="llama", help="llama (F3 + N3, Option C) on the PC; fake-gpu in the cloud")
     parser.add_argument("--runs", type=int, default=3, help="runs per arm")
     parser.add_argument("--arms", nargs="+", default=DEFAULT_ARMS, choices=list(ARMS))
+    parser.add_argument("--batch", default=None, help="the batch id (default ab_<UTC time>); run ids are <batch>_<NN>_<arm>")
     parser.add_argument("--headless", action="store_true", help="no window (default: rendered, as the owner's runs)")
     parser.add_argument("--resolution", default="1920x1080")
     parser.add_argument("--render-preset", default="v0")
     parser.add_argument("--dry-run", action="store_true", help="print the run order and stop")
     args = parser.parse_args(argv)
     order = plan(args.arms, args.runs)
+    batch = args.batch or f"ab_{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}"
+    planned = [(arm, f"{batch}_{n:02d}_{arm}") for n, arm in enumerate(order, start=1)]
     print(f"{args.scenario}, {args.model}, {'headless' if args.headless else 'rendered ' + args.resolution}, LIVE: "
           f"{len(order)} runs ({args.runs} per arm: {', '.join(args.arms)}), about {len(order) * 1.7:.0f} minutes")
+    print("planned run ids: " + " ".join(rid for _, rid in planned))
     if args.dry_run:
         print("order: " + " ".join(order))
         return 0
@@ -123,31 +209,30 @@ def main(argv: list[str] | None = None) -> int:
     if godot is None:
         print("Godot not found. Run: uv run python tools/install_godot.py")
         return 2
-    folders: dict[str, list[Path]] = {a: [] for a in args.arms}
-    for n, arm in enumerate(order, start=1):
-        print(f"[{n}/{len(order)}] {arm} ...", flush=True)
+
+    def run_one(arm: str, rid: str) -> Path:
         opts = RunOptions(args.scenario, godot, mode="LIVE", model=args.model, headless=args.headless,
                           resolution=None if args.headless else args.resolution, render_preset=args.render_preset,
-                          conditions=ARMS[arm], timeout_s=900)
-        try:
-            result = asyncio.run(run_scenario(opts))
-        except RunError as exc:
-            print(f"  FAIL  {exc}")
-            continue
-        folders[arm].append(result.run_dir)
+                          conditions=ARMS[arm], timeout_s=900, out_dir=REPO / "runs" / rid)
+        result = asyncio.run(run_scenario(opts))
+        if result.exit_code != 0 or result.godot_errors or not (result.run_dir / "summary.json").is_file():
+            raise RunError(f"Godot exit {result.exit_code}; errors {result.godot_errors[:1]}")
         rc = result.summary.get("robot_calls") or {}
         o = rc.get("outcomes") or {}
-        print(f"  {result.run_dir.name}: Robot R {rc.get('calls')} calls, "
+        print(f"  {rid}: Robot R {rc.get('calls')} calls, "
               f"{(o.get('TIMEOUT_AT_MODEL') or 0) + (o.get('TIMEOUT_IN_QUEUE') or 0)} timeouts, p95 {rc.get('total_ms_p95')} ms")
-    rows = arm_rows(folders)
-    text = [f"# A/B: {args.scenario}, {args.model}, {'headless' if args.headless else 'rendered'}, "
-            f"{args.runs} run(s) per arm ({time.strftime('%Y-%m-%d %H:%M')})", ""] + lines(rows)
-    out = REPO / "results" / "ab" / f"ab_{time.strftime('%Y%m%d-%H%M%S')}.md"
+        return result.run_dir
+
+    done, failed = run_batch(planned, run_one)
+    header = (f"# A/B: {args.scenario}, {args.model}, {'headless' if args.headless else 'rendered'}, "
+              f"{args.runs} run(s) per arm ({time.strftime('%Y-%m-%d %H:%M')})")
+    text, code = report(batch, header, planned, done, failed)
+    out = REPO / "results" / "ab" / f"{batch}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(text) + "\n", encoding="utf-8")
     print("\n" + "\n".join(text))
-    print(f"\nWritten: {out} (paste it back). Every run folder: {', '.join(d.name for ds in folders.values() for d in ds)}")
-    return 0
+    print(f"\nWritten: {out} (paste it back).")
+    return code
 
 
 if __name__ == "__main__":

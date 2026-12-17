@@ -1048,6 +1048,10 @@ def g5a_checks(results: dict) -> tuple[list[str], str]:
                 break
         _, found = check_agent_records(r.run_dir)
         problems += [f"{name}: {p}" for p in found]
+        st = (r.summary.get("participant") or {}).get("stimuli")
+        if name.startswith("SB12") and (st is None or not st["valid"]):
+            # G5b Part 0 (D-152): a run whose scripted input did not happen tests nothing (INCONCLUSIVE).
+            problems.append(f"{name}: INCONCLUSIVE, its scripted input did not happen: {st and st['reason']}")
     notes.append(f"A6 leak test on A0 (Robot R and the NPCs, SB-04): {items} speech items, no addressee in any "
                  f"packet, trigger, prompt or memory; journal {a.journal_sha256[:12]} twice (one with random delays)")
     # D-142: every HAZE condition on at once.

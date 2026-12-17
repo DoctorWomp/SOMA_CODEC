@@ -222,6 +222,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  participant {pt['avatar_id']}: {pt['lines']} lines ({pt['typed']} typed); Robot R answered "
               f"{rm.get('n')} (p50 {rm.get('p50')} / p95 {rm.get('p95')} / max {rm.get('max')} ms), "
               f"{r.get('unanswered')} unanswered within {10} s")
+        st = pt.get("stimuli")
+        if st:
+            c = st["counts"]
+            print(f"  scripted input (D-152): {c['PASS']} PASS, {c['FAIL']} FAIL, {c['INCONCLUSIVE']} INCONCLUSIVE, "
+                  f"{c['NOT RUN']} NOT RUN; " + ("valid" if st["valid"] else
+                                                 f"INVALID ({st['reason']}): behaviour checks are INCONCLUSIVE"))
     for avatar, pos in (s.get("possession") or {}).items():
         print(f"  possession {avatar}: a person drove it {pos['spans_ms']} ms; Robot R's lines to it before/during/after "
               f"{pos['robot_lines']}; {pos['read_like_accusation']} read like an accusation (review, transcript.py)")
