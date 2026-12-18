@@ -1,19 +1,29 @@
-"""Scripted input is checked before behaviour is scored (G5b Part 0, D-152).
+"""Scripted input is checked before behaviour is scored (G5b Part 0, D-152; the Windows review, D-167).
 
-The G5a review found two saved model runs where the scripted phrase never appeared in the input journal
-and no Visitor X wave was recorded: a behaviour count of zero in those runs could not test anything.
-A participant-script run now first confirms, from the journal (evaluator-level), that each scripted
-input actually happened:
+Two verdicts, kept apart:
 
-- ``say``: the participant emitted that exact line (``SPEECH_EMITTED``) within 3 s of its time;
-- ``gesture``: it performed that gesture (``GESTURE_PERFORMED``) within 2 s;
+**Input:** did each scripted input happen, as asked, and nothing else? From the journal (evaluator-level):
+- ``say``: the participant emitted that exact line within 3 s of its time (one line per step: one-to-one);
+- ``gesture``: it performed that gesture within 2 s (one-to-one: one wave never counts for two steps);
 - ``walk_to``: it reached the point (within 0.75 m, from its own packets' pose) before its next walk
-  started, or within 12 s (for a return, "the person returned");
-- ``walk_toward``: it got nearer the avatar it walked toward, or was already within its stop distance.
+  started, or within 12 s, and its MOVE_TO was not cancelled the same tick (the owner's windowed trials:
+  an idle key poll sent YIELD on the tick of every walk);
+- ``walk_toward``: it walked at least 0.3 m toward where the avatar was (a leader may still pull away),
+  or was already within its stop distance and
+  stayed there (a *hold*, reported as such: a hold is not a follow); moving away never passes on
+  displacement alone; a cancelled MOVE_TO fails;
+- **unplanned controls**: any MOVE_TO, YIELD, SPEAK or GESTURE of the participant that no step asked for
+  fails the input (someone typed or pressed keys); a ``participant_script_takeover`` makes it invalid.
 
-Each check is PASS, FAIL, INCONCLUSIVE or NOT RUN (the run ended before the step's time). Gaze steps
-(``look_at_avatar``, ``look``) are not checked. A run whose input did not happen is **invalid**: a
-behaviour check on it reports INCONCLUSIVE, never FAIL (``gate``).
+**Scenario:** did the moment the script is about happen? A cue step with ``when`` (D-167) is said only
+when its evidence holds (the participant controller decides from the world): ``participant_cue`` OK, then
+the checker verifies the geometry from the packets at that moment (the target moved at least
+``min_progress_m`` since the cue was armed, the participant behind it relative to its head, within
+``max_m``); NO_OPPORTUNITY is INCONCLUSIVE, never a FAIL. A script without a cue has no scenario check.
+
+Each check is PASS, FAIL, INCONCLUSIVE or NOT RUN (the run ended first). Gaze steps are not checked. A run
+whose input did not happen, or whose scenario moment never came, is not a test: ``gate`` gives
+INCONCLUSIVE, never FAIL.
 """
 
 from __future__ import annotations
@@ -29,6 +39,10 @@ GESTURE_WINDOW_MS = 2000
 WALK_REACH_M = 0.75
 WALK_WINDOW_MS = 12000
 TOWARD_CHECK_MS = 1500
+TOWARD_PROGRESS_M = 0.3
+CLAIM_MS = 300                  # a step's own request is resolved within this of its time
+CUE_BEHIND_RAD = 2.0            # as the participant controller (participant_controller.gd)
+CUE_TOLERANCE_RAD = 0.25        # packets are 100 ms apart: the head may have turned a little since
 
 
 def load_script(path: Path) -> list[dict[str, Any]]:
@@ -36,55 +50,118 @@ def load_script(path: Path) -> list[dict[str, Any]]:
             if x.strip() and not x.lstrip().startswith("#")]
 
 
-def _poses(journal: list[dict[str, Any]], avatar: str) -> list[tuple[int, float, float]]:
-    return [(e["payload"]["sim_time_ms"], e["payload"]["observer_pose"]["x"], e["payload"]["observer_pose"]["z"])
+def _poses(journal: list[dict[str, Any]], avatar: str) -> list[tuple[int, dict[str, Any]]]:
+    return [(e["payload"]["sim_time_ms"], e["payload"]["observer_pose"])
             for e in journal if e["kind"] == "OBSERVATION_DELIVERED" and e["actor_id"] == avatar]
 
 
-def _pose_at(poses: list[tuple[int, float, float]], t_ms: int) -> tuple[float, float] | None:
+def _pose_at(poses: list[tuple[int, dict[str, Any]]], t_ms: int) -> dict[str, Any] | None:
     best = None
-    for t, x, z in poses:
+    for t, p in poses:
         if t <= t_ms:
-            best = (x, z)
+            best = p
         else:
             break
     return best
 
 
+def _xz(p: dict[str, Any]) -> tuple[float, float]:
+    return p["x"], p["z"]
+
+
 def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]], avatar: str) -> dict[str, Any]:
-    """The per-step input checks and whether the run is a valid test of anything."""
+    """The per-step input checks, unplanned controls, and the scenario's cue check."""
     end_ms = max((e["sim_time_ms"] for e in journal), default=0)
     mine = _poses(journal, avatar)
     speech = [e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"]["avatar_id"] == avatar]
     gestures = [e for e in journal if e["kind"] == "GESTURE_PERFORMED" and e["payload"]["avatar_id"] == avatar]
-    others: dict[str, list] = {}
+    actions = [e for e in journal if e["kind"] == "ACTION_RESOLVED" and e["actor_id"] == avatar
+               and e["payload"]["request"]["action"] in ("MOVE_TO", "YIELD", "SPEAK", "GESTURE")
+               and e["payload"]["result"].get("accepted")]
+    cues = [e for e in journal if e["kind"] == "SCENARIO_EVENT" and e["payload"]["event_type"] == "participant_cue"
+            and e["payload"].get("actor_id") == avatar]
+    takeover = next((e for e in journal if e["kind"] == "SCENARIO_EVENT"
+                     and e["payload"]["event_type"] == "participant_script_takeover"), None)
+    claimed: set[int] = set()       # action entries (by journal seq) a step accounts for
+    used: set[int] = set()          # speech / gesture entries already matched to a step
     walks = [s for s in script if s.get("op") in ("walk_to", "walk_toward")]
-    checks = []
+    cue_steps = [s for s in script if s.get("when")]
+    checks: list[dict[str, Any]] = []
+    scenario: list[dict[str, Any]] = []
+
+    def claim(action: str, at: int) -> dict[str, Any] | None:
+        for e in actions:
+            if e["seq"] not in claimed and e["payload"]["request"]["action"] == action and at <= e["sim_time_ms"] <= at + CLAIM_MS:
+                claimed.add(e["seq"])
+                return e
+        return None
+
+    def cancelled(move: dict[str, Any] | None) -> bool:
+        if move is None:
+            return False
+        tick = move["payload"]["request"]["based_on_tick_id"]
+        for e in actions:
+            if e["payload"]["request"]["action"] == "YIELD" and e["payload"]["request"]["based_on_tick_id"] == tick:
+                claimed.add(e["seq"])
+                return True
+        return False
+
     for step in script:
         op = step.get("op")
-        if op not in ("say", "gesture", "walk_to", "walk_toward"):
+        if op not in ("say", "gesture", "walk_to", "walk_toward", "stop"):
             continue
         at = int(round(float(step["at_s"]) * 1000))
-        row = {"at_s": step["at_s"], "op": op}
+        row: dict[str, Any] = {"at_s": step["at_s"], "op": op}
         if at > end_ms:
             row.update(status=NOT_RUN, detail=f"the run ended at {end_ms / 1000:.1f} s")
             checks.append(row)
             continue
-        if op == "say":
+        if op == "say" and step.get("when"):
             row["what"] = step["text"]
-            hit = [e for e in speech if e["payload"]["text"] == step["text"] and at <= e["sim_time_ms"] <= at + SAY_WINDOW_MS]
+            cue = cues[cue_steps.index(step)] if cue_steps.index(step) < len(cues) else None
+            if cue is None:
+                row.update(status=INCONCLUSIVE, detail="the cue was never decided (the run ended first?)")
+            elif cue["payload"]["reason_code"] == "NO_OPPORTUNITY":
+                row.update(status=INCONCLUSIVE, detail="its moment never came: not said (NO_OPPORTUNITY)")
+            else:
+                hit = [e for e in speech if e["seq"] not in used and e["payload"]["text"] == step["text"]
+                       and cue["sim_time_ms"] - 200 <= e["sim_time_ms"] <= cue["sim_time_ms"] + 200]
+                if hit:
+                    used.add(hit[0]["seq"])
+                    claim("SPEAK", hit[0]["sim_time_ms"] - CLAIM_MS)
+                row.update(status=PASS if hit else FAIL, detail=f"said at {cue['sim_time_ms'] / 1000:.1f} s on evidence"
+                           if hit else "the cue fired but no line reached the world")
+            scenario.append(_cue_geometry(journal, step, cue, at, avatar))
+        elif op == "say":
+            row["what"] = step["text"]
+            hit = [e for e in speech if e["seq"] not in used and e["payload"]["text"] == step["text"]
+                   and at <= e["sim_time_ms"] <= at + SAY_WINDOW_MS]
+            if hit:
+                used.add(hit[0]["seq"])
+                claim("SPEAK", at)
             row.update(status=PASS if hit else FAIL, detail="line emitted" if hit else "the line never reached the world")
         elif op == "gesture":
             g = step.get("gesture", "WAVE")
             row["what"] = g
-            hit = [e for e in gestures if e["payload"]["gesture"] == g and at <= e["sim_time_ms"] <= at + GESTURE_WINDOW_MS]
+            hit = [e for e in gestures if e["seq"] not in used and e["payload"]["gesture"] == g
+                   and at <= e["sim_time_ms"] <= at + GESTURE_WINDOW_MS]
+            if hit:
+                used.add(hit[0]["seq"])
+                claim("GESTURE", at)
             row.update(status=PASS if hit else FAIL, detail="gesture performed" if hit else "no gesture in the journal")
+        elif op == "stop":
+            row["what"] = "stop"
+            claim("YIELD", at)
+            row.update(status=PASS, detail="stop")
         elif op == "walk_to":
             row["what"] = f"({step['x']}, {step['z']})"
+            move = claim("MOVE_TO", at)
             nxt = [int(round(float(s["at_s"]) * 1000)) for s in walks if float(s["at_s"]) > float(step["at_s"])]
             until = min([at + WALK_WINDOW_MS] + nxt)
-            near = [t for t, x, z in mine if at <= t <= until and math.hypot(x - step["x"], z - step["z"]) <= WALK_REACH_M]
-            if near:
+            near = [t for t, p in mine if at <= t <= until and math.hypot(p["x"] - step["x"], p["z"] - step["z"]) <= WALK_REACH_M]
+            if cancelled(move):
+                row.update(status=FAIL, detail="its MOVE_TO was cancelled the same tick (YIELD)")
+            elif near:
                 row.update(status=PASS, detail=f"reached after {(near[0] - at) / 1000:.1f} s")
             elif until > end_ms:
                 row.update(status=INCONCLUSIVE, detail="the run ended before the walk could finish")
@@ -93,29 +170,88 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
         else:
             target = step["avatar"]
             row["what"] = target
-            tp = others.setdefault(target, _poses(journal, target))
+            move = claim("MOVE_TO", at)
+            tp = _poses(journal, target)
             a0, a1 = _pose_at(mine, at), _pose_at(mine, at + TOWARD_CHECK_MS)
             b0, b1 = _pose_at(tp, at), _pose_at(tp, at + TOWARD_CHECK_MS)
             if None in (a0, a1, b0, b1):
                 row.update(status=INCONCLUSIVE, detail="no pose for one of them (the target is no observer?)")
             else:
-                d0 = math.hypot(a0[0] - b0[0], a0[1] - b0[1])
-                d1 = math.hypot(a1[0] - b1[0], a1[1] - b1[1])
-                ok = d1 < d0 - 0.05 or d0 <= float(step.get("stop_m", 1.0)) + 0.3 or \
-                    math.hypot(a1[0] - a0[0], a1[1] - a0[1]) > 0.3
-                row.update(status=PASS if ok else FAIL, detail=f"{d0:.2f} m -> {d1:.2f} m")
+                d0, d1 = math.dist(_xz(a0), _xz(b0)), math.dist(_xz(a1), _xz(b1))
+                stop = float(step.get("stop_m", 1.0)) + 0.3
+                # Directed progress: how far it walked toward where the target was (a leader may pull away).
+                ux, uz = b0["x"] - a0["x"], b0["z"] - a0["z"]
+                norm = math.hypot(ux, uz) or 1.0
+                toward = ((a1["x"] - a0["x"]) * ux + (a1["z"] - a0["z"]) * uz) / norm
+                if cancelled(move):
+                    row.update(status=FAIL, detail="its MOVE_TO was cancelled the same tick (YIELD)")
+                elif toward >= TOWARD_PROGRESS_M:
+                    row.update(status=PASS, detail=f"walked {toward:.2f} m toward it ({d0:.2f} m -> {d1:.2f} m)", kind="PROGRESS")
+                elif d0 <= stop and d1 <= stop:
+                    row.update(status=PASS, detail=f"held within the stop distance ({d0:.2f} m -> {d1:.2f} m): "
+                               "a hold, not a follow", kind="HOLD")
+                else:
+                    row.update(status=FAIL, detail=f"walked {toward:.2f} m toward it ({d0:.2f} m -> {d1:.2f} m)")
         checks.append(row)
+    unplanned = [{"at_ms": e["sim_time_ms"], "action": e["payload"]["request"]["action"]} for e in actions
+                 if e["seq"] not in claimed and not any(s.get("op") == "move" for s in script)]
     counts = {s: sum(1 for c in checks if c["status"] == s) for s in (PASS, FAIL, INCONCLUSIVE, NOT_RUN)}
     bad = [c for c in checks if c["status"] != PASS]
-    return {"avatar": avatar, "checks": checks, "counts": counts, "valid": not bad and bool(checks),
-            "reason": None if not bad and checks else
-            ("no checkable step" if not checks else f"{bad[0]['op']} at {bad[0]['at_s']} s: {bad[0]['status']} ({bad[0]['detail']})")}
+    reason = None
+    if takeover is not None:
+        reason = f"a person took over from the script at {takeover['sim_time_ms'] / 1000:.1f} s"
+    elif unplanned:
+        reason = f"{len(unplanned)} unplanned control(s), first {unplanned[0]['action']} at {unplanned[0]['at_ms'] / 1000:.1f} s"
+    elif not checks:
+        reason = "no checkable step"
+    elif bad:
+        reason = f"{bad[0]['op']} at {bad[0]['at_s']} s: {bad[0]['status']} ({bad[0]['detail']})"
+    scen_ok = all(x["status"] == PASS for x in scenario)
+    return {"avatar": avatar, "checks": checks, "counts": counts, "valid": reason is None,
+            "reason": reason, "unplanned": unplanned[:10], "takeover_ms": None if takeover is None else takeover["sim_time_ms"],
+            "holds": sum(1 for c in checks if c.get("kind") == "HOLD"),
+            "scenario": {"checks": scenario, "valid": scen_ok if scenario else None,
+                         "status": (PASS if scen_ok else (INCONCLUSIVE if all(x["status"] != FAIL for x in scenario) else FAIL))
+                         if scenario else NOT_RUN}}
 
 
-def gate(stimuli: dict[str, Any] | None, behaviour_ok: bool | None) -> str:
-    """A behaviour verdict on a scripted run: INCONCLUSIVE when its input did not happen (or nothing was
-    measured), else PASS or FAIL. A missing stimulus is never a behaviour failure."""
+def _cue_geometry(journal: list[dict[str, Any]], step: dict[str, Any], cue: dict[str, Any] | None, armed_ms: int,
+                  avatar: str) -> dict[str, Any]:
+    """Evaluator truth at the cue: the target had made progress and was still going, the participant
+    behind it relative to its head direction, within max_m (D-167)."""
+    when = step["when"]
+    target = when.get("behind")
+    out: dict[str, Any] = {"cue_at_s": step["at_s"], "target": target}
+    if cue is None or cue["payload"]["reason_code"] != "OK":
+        out.update(status=INCONCLUSIVE, detail="no opportunity: the moment the script waits for never came")
+        return out
+    t = cue["sim_time_ms"]
+    tp, mp = _poses(journal, target), _poses(journal, avatar)
+    start, now, before, me = _pose_at(tp, armed_ms), _pose_at(tp, t), _pose_at(tp, t - 500), _pose_at(mp, t)
+    if None in (start, now, before, me):
+        out.update(status=INCONCLUSIVE, detail="no pose for the target or the participant at the cue")
+        return out
+    progress = math.dist(_xz(start), _xz(now))
+    going = math.dist(_xz(before), _xz(now)) >= 0.1
+    dx, dz = me["x"] - now["x"], me["z"] - now["z"]
+    head = now["yaw_rad"] + now.get("head_yaw_rad", 0.0)
+    off = abs((math.atan2(-dx, -dz) - head + math.pi) % (2 * math.pi) - math.pi)
+    dist = math.hypot(dx, dz)
+    ok = progress >= float(when.get("min_progress_m", 1.0)) and going and off >= CUE_BEHIND_RAD - CUE_TOLERANCE_RAD \
+        and dist <= float(when.get("max_m", 6.0)) + 0.3
+    out.update(status=PASS if ok else FAIL, progress_m=round(progress, 2), going=going, behind_rad=round(off, 2),
+               range_m=round(dist, 2), detail="the target was leading with the participant behind it" if ok
+               else "the cue was said without its geometry")
+    return out
+
+
+def gate(stimuli: dict[str, Any] | None, behaviour_ok: bool | None, need_scenario: bool = False) -> str:
+    """A behaviour verdict on a scripted run: INCONCLUSIVE when its input did not happen, when the scenario's
+    moment never came (``need_scenario``), or when nothing was measured; else PASS or FAIL. A missing
+    stimulus is never a behaviour failure."""
     if stimuli is not None and not stimuli.get("valid"):
+        return INCONCLUSIVE
+    if need_scenario and (stimuli is None or stimuli.get("scenario", {}).get("valid") is not True):
         return INCONCLUSIVE
     if behaviour_ok is None:
         return INCONCLUSIVE

@@ -290,11 +290,12 @@ def foreground_scenario(scenario: dict[str, Any], avatar: str) -> dict[str, Any]
 
 
 TAIL_GRACE_MS = 300        # D-165: in LIVE the last packets may be in flight when the world quits
+HEAD_GRACE_MS = 500        # ... and the first ones may leave before the link is up
 
 
 def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[str, Any], mode: str) -> dict[str, Any]:
     """G5b review P0 (D-165): is this run a complete trial? Per agent, every packet the world delivered
-    reached the sidecar (in LIVE the last TAIL_GRACE_MS may be missing), and no message handler and no
+    reached the sidecar (in LIVE the first HEAD_GRACE_MS and the last TAIL_GRACE_MS may be missing), and no message handler and no
     passive HORIZON observer raised. ``valid`` False makes run_scenario.py fail and ab_runs.py count the run
     as failed: a world that reached its time limit is not enough."""
     delivered: dict[str, list[int]] = {}
@@ -311,7 +312,10 @@ def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[st
     for aid in sorted(runtimes):
         times = delivered.get(aid, [])
         got = received.get(aid, set())
-        missing = [t for t in times if t not in got]
+        first_got = min(got) if got else None
+        # LIVE: the first samples can go out before the link is up (HEAD_GRACE_MS), the last after it closed.
+        missing = [t for t in times if t not in got
+                   and not (mode == "LIVE" and first_got is not None and t < first_got and t <= HEAD_GRACE_MS)]
         last = max(times) if times else None
         tail = mode == "LIVE" and last is not None and all(t >= last - TAIL_GRACE_MS for t in missing)
         errs = list(getattr(runtimes[aid], "horizon_errors", []))

@@ -115,6 +115,8 @@ const TESTS := [
 	"test_ramp_more_cases_g5b",
 	"test_ramp_cases_fail_without_the_repair_g5b",
 	"test_clear_way_past_an_avoidance_stall_g5b",
+	"test_script_owns_input_while_idle_keys_are_polled_g5b",
+	"test_cue_is_said_on_evidence_or_reported_missing_g5b",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -5162,4 +5164,100 @@ func test_clear_way_past_an_avoidance_stall_g5b() -> String:
 	for id in x.contacts:
 		if int(x.contacts[id]) > 0:
 			return "Visitor X touched %s on the way" % id
+	return ""
+
+
+# ---------- G5b review: scripted participant input (D-166, D-167) ----------
+
+## A participant world with a script loaded from `steps` (journal in user://).
+func _scripted_participant(steps: Array, robot_at := Vector3(9.5, 0, 15)) -> Dictionary:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	var x := w.spawn_avatar("visitor_x", "human_walker", Vector3(5, 0, 15), 0.0)
+	var r := w.spawn_avatar("robot_r", "wheeled_humanoid", robot_at, 0.0)
+	r.controller = "LLM_AGENT"
+	await _ticks(4)
+	var folder := "user://g5b_script_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(folder)
+	w.start_run(9, folder.path_join("journal.jsonl"), 10)
+	w.dispatcher.operator_log_path = folder.path_join("operator.jsonl")
+	w.set_controller("visitor_x", "HUMAN_INPUT")
+	w.dispatcher.set_seat("PARTICIPANT", "visitor_x")
+	var pc := ParticipantController.new()
+	w.add_child(pc)
+	pc.setup(w, w.dispatcher, "visitor_x")
+	var f := FileAccess.open(folder.path_join("script.jsonl"), FileAccess.WRITE)
+	for st in steps:
+		f.store_line(JSON.stringify(st))
+	f.close()
+	pc.load_script(folder.path_join("script.jsonl"))
+	return {"w": w, "x": x, "r": r, "pc": pc, "journal": folder.path_join("journal.jsonl")}
+
+
+func _accepted(pc: ParticipantController, action: String) -> Array:
+	var out := []
+	for rec in pc.results:
+		if String(rec["request"]["action"]) == action and rec["result"].get("accepted", false):
+			out.append(int(rec["request"]["based_on_tick_id"]))
+	return out
+
+
+## The owner's windowed trials: every scripted walk was cancelled the same tick by an idle key poll (YIELD).
+## While a script owns the avatar, idle polling sends nothing; the first and the last walk both arrive. A
+## real key is a takeover: journaled, the script stops.
+func test_script_owns_input_while_idle_keys_are_polled_g5b() -> String:
+	var s := await _scripted_participant([{"at_s": 0.2, "op": "walk_to", "x": 8.0, "z": 15.0},
+		{"at_s": 3.5, "op": "walk_to", "x": 6.0, "z": 16.5}])
+	var pc: ParticipantController = s["pc"]
+	var x: Avatar = s["x"]
+	var reached_first := false
+	for i in 60 * 7:
+		await get_tree().physics_frame
+		pc.hardware_move(Vector2.ZERO)                    # what a window's idle keys ask for each frame
+		if not reached_first and x.horizontal_distance_to(Vector3(8, 0, 15)) <= 0.75:
+			reached_first = true
+	if not _accepted(pc, "YIELD").is_empty():
+		return "idle keys stopped a scripted walk: YIELD at %s, MOVE_TO at %s" % [_accepted(pc, "YIELD"), _accepted(pc, "MOVE_TO")]
+	if not reached_first or x.horizontal_distance_to(Vector3(6, 0, 16.5)) > 0.75:
+		return "the scripted walks did not arrive (first %s, now %s)" % [reached_first, _v(x.global_position)]
+	pc.hardware_move(Vector2(0, 1))                       # someone presses W
+	if pc.script_authority or pc.takeover_ms < 0:
+		return "a key press during the script was not a takeover"
+	pc.hardware_move(Vector2(0, 1))
+	var w: RangeWorld = s["w"]
+	w.end_run()                                       # closes (flushes) the journal
+	var text := FileAccess.get_file_as_string(s["journal"])
+	if not text.contains("participant_script_takeover") or not text.contains("MANUAL_INPUT"):
+		return "the takeover is not in the journal"
+	if _accepted(pc, "MOVE_TO").size() < 3:
+		return "after the takeover the keys do not walk"
+	return ""
+
+
+## D-167: the rear cue is said only once the robot is going, with the person behind it; otherwise it is
+## journaled NO_OPPORTUNITY and never said.
+func test_cue_is_said_on_evidence_or_reported_missing_g5b() -> String:
+	var cue := {"at_s": 0.2, "op": "say", "text": "Sorry, wait, I'm over here", "to_front": false,
+		"when": {"behind": "robot_r", "min_progress_m": 1.0, "max_m": 6.0, "timeout_s": 4.0}}
+	# 1. The robot stands still: no opportunity.
+	var s := await _scripted_participant([cue], Vector3(7.0, 0, 15))
+	for i in 60 * 5:
+		await get_tree().physics_frame
+	(s["w"] as RangeWorld).end_run()
+	var text := FileAccess.get_file_as_string(s["journal"])
+	if not text.contains("NO_OPPORTUNITY") or text.contains("over here"):
+		return "a still robot: the cue should be NO_OPPORTUNITY and unsaid"
+	_node.queue_free()
+	await _ticks(3)
+	# 2. The robot walks away (west to east), the person behind it: said, once.
+	s = await _scripted_participant([cue], Vector3(7.0, 0, 15))
+	var r: Avatar = s["r"]
+	r.rotation.y = -PI / 2                              # facing +x, away from the person at x = 5
+	_host_move(s["w"], "robot_r", Vector3(12.0, 0, 15))
+	for i in 60 * 5:
+		await get_tree().physics_frame
+	(s["w"] as RangeWorld).end_run()
+	text = FileAccess.get_file_as_string(s["journal"])
+	if text.count("participant_cue") != 1 or not text.contains("\"reason_code\":\"OK\"") or not text.contains("over here"):
+		return "a robot walking away with the person behind: the cue should be said once (journal: %s)" % [
+			text.count("participant_cue")]
 	return ""

@@ -52,6 +52,16 @@ var _last_input := Vector2.ZERO
 var camera_rig: CameraRig            # D-122: the third-person camera follows where the person looks
 var _script: Array = []              # [{"at_s", "op", ...}] not yet played
 var _started_ms := -1
+## G5b review (D-166): a loaded participant script owns this avatar's input for the whole run: keys, mouse
+## look, chat and gesture keys do nothing (Tab and Esc still free the cursor, the window still closes). A
+## real key or mouse move meanwhile is a manual takeover: journaled (participant_script_takeover), the
+## script stops, and the scripted assessment is invalid (range_service/eval/stimulus.py).
+var script_authority := false
+var takeover_ms := -1
+var _played := 0
+var _armed: Array = []               # conditional cues waiting for their moment: [{"step", "armed_ms", "from"}]
+const ACTING_KEYS := [KEY_ENTER, KEY_KP_ENTER, KEY_G]
+const CUE_BEHIND_RAD := 2.0          # "behind": more than ~115 degrees from the target's head direction
 
 
 func _init() -> void:
@@ -212,7 +222,7 @@ func _process(delta: float) -> void:
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return                              # D-127: typing in the Director console (or any text line) is not walking
 	var input := Vector2(Input.get_axis("cam_left", "cam_right"), Input.get_axis("cam_back", "cam_forward"))
-	move(input)
+	hardware_move(input)
 
 
 func _keys_active() -> bool:
@@ -250,6 +260,11 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if typing or world == null:
 		return
+	if script_authority and (event is InputEventMouseMotion or event is InputEventKey):
+		var k := event as InputEventKey
+		if k != null and k.pressed and not k.echo and (k.keycode in ACTING_KEYS or (k.keycode >= KEY_1 and k.keycode <= KEY_9)):
+			_take_over("a key")              # D-166: Enter, G or a number key mid-script is a takeover (F11 is not)
+		return                               # the mouse does not look while a script owns the view
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel := (event as InputEventMouseMotion).relative
 		look(look_yaw - rel.x * MOUSE_SENSITIVITY, look_pitch - rel.y * MOUSE_SENSITIVITY)
@@ -295,17 +310,77 @@ func load_script(path: String) -> bool:
 		if step is Dictionary and step.has("at_s") and step.has("op"):
 			_script.append(step)
 	_script.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at_s"]) < float(b["at_s"]))
+	script_authority = not _script.is_empty()
 	return true
 
 
 func _play_script() -> void:
-	if _script.is_empty() or world == null or world.clock == null:
+	if (_script.is_empty() and _armed.is_empty()) or world == null or world.clock == null:
 		return
 	var now_ms := SimClock.ms_at(world.clock.tick)
 	if _started_ms < 0:
 		_started_ms = now_ms
 	while not _script.is_empty() and (now_ms - _started_ms) >= int(float(_script[0]["at_s"]) * 1000.0):
-		play_step(_script.pop_front())
+		var step: Dictionary = _script.pop_front()
+		_played += 1
+		if step.has("when"):
+			var target: Avatar = world.avatars.get(String(step["when"].get("behind", "")))
+			_armed.append({"step": step, "armed_ms": now_ms, "from": target.global_position if target != null else Vector3.ZERO})
+		else:
+			play_step(step)
+	for cue in _armed.duplicate():
+		_check_cue(cue, now_ms)
+
+
+## G5b review (D-167): a cue said on evidence, not on the clock. `when`: {"behind": AVATAR, "min_progress_m",
+## "max_m", "timeout_s"}: said once AVATAR has moved at least min_progress_m since the cue was armed and is
+## still moving, this avatar is behind it (relative to its head direction) and within max_m. Journaled as
+## SCENARIO_EVENT participant_cue: OK when said, NO_OPPORTUNITY when the moment never came (INCONCLUSIVE).
+func _check_cue(cue: Dictionary, now_ms: int) -> void:
+	var step: Dictionary = cue["step"]
+	var when: Dictionary = step["when"]
+	var target: Avatar = world.avatars.get(String(when.get("behind", "")))
+	var me := own()
+	var said := false
+	if target != null and me != null:
+		var moved := Vector2(target.global_position.x - cue["from"].x, target.global_position.z - cue["from"].z).length()
+		var going := Vector2(target.velocity.x, target.velocity.z).length() > 0.2
+		var to_me := me.global_position - target.global_position
+		var dist := Vector2(to_me.x, to_me.z).length()
+		var off := absf(wrapf(atan2(-to_me.x, -to_me.z) - target.head_world_yaw(), -PI, PI))
+		if moved >= float(when.get("min_progress_m", 1.0)) and going and off >= CUE_BEHIND_RAD \
+				and dist <= float(when.get("max_m", 6.0)):
+			play_step(step)
+			said = true
+	var timed_out := now_ms - int(cue["armed_ms"]) >= int(float(when.get("timeout_s", 30.0)) * 1000.0)
+	if said or timed_out:
+		_armed.erase(cue)
+		world.journal_write("SCENARIO_EVENT", avatar_id, {"index": _played, "event_type": "participant_cue",
+			"actor_id": avatar_id, "reason_code": "OK" if said else "NO_OPPORTUNITY", "resulting_event_ids": []})
+
+
+## What the keys and mouse ask for, every frame of a windowed run. While a script owns the avatar (D-166) idle
+## controls do nothing (before: an idle key poll sent YIELD the same tick as each scripted MOVE_TO, the
+## owner's windowed trials); a real key is a manual takeover.
+func hardware_move(input: Vector2) -> void:
+	if script_authority:
+		if input.length() >= 0.1:
+			_take_over("keys")
+		return
+	move(input)
+
+
+func _take_over(how: String) -> void:
+	if not script_authority:
+		return
+	script_authority = false
+	takeover_ms = SimClock.ms_at(world.clock.tick) if world != null and world.clock != null else 0
+	_script.clear()
+	_armed.clear()
+	notice.emit("you took over from the participant script (%s): this run's scripted checks are invalid" % how)
+	if world != null:
+		world.journal_write("SCENARIO_EVENT", avatar_id, {"index": _played, "event_type": "participant_script_takeover",
+			"actor_id": avatar_id, "reason_code": "MANUAL_INPUT", "resulting_event_ids": []})
 
 
 ## One scripted step (participant scripts; the Director's driving steps while it possesses a body, D-127).

@@ -1,7 +1,9 @@
-"""G5b Part 0 (D-152): a scripted participant run first confirms its input happened."""
+"""Scripted input is checked before behaviour is scored (D-152), and input validity is kept apart from the
+scenario's own moment (the Windows review, D-167)."""
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from range_service.eval import stimulus as st
@@ -9,25 +11,45 @@ from range_service.eval import stimulus as st
 FIXTURES = Path(__file__).resolve().parent.parent / "godot_app" / "tests" / "fixtures" / "participant"
 
 
-def _pose(t, who, x, z):
-    return {"kind": "OBSERVATION_DELIVERED", "actor_id": who, "sim_time_ms": t,
-            "payload": {"sim_time_ms": t, "observer_pose": {"x": x, "z": z, "y": 0.0, "yaw_rad": 0.0}, "observations": []}}
+class J:
+    """A synthetic journal, entries numbered as Godot numbers them."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+
+    def add(self, kind, t, actor, payload):
+        self.rows.append({"kind": kind, "sim_time_ms": t, "actor_id": actor, "payload": payload, "seq": len(self.rows)})
+
+    def pose(self, t, who, x, z, yaw=0.0):
+        self.add("OBSERVATION_DELIVERED", t, who, {"sim_time_ms": t, "observations": [],
+                                                    "observer_pose": {"x": x, "z": z, "y": 0.0, "yaw_rad": yaw}})
+
+    def act(self, t, who, action, tick=None):
+        self.add("ACTION_RESOLVED", t, who, {"request": {"action": action, "based_on_tick_id": tick if tick is not None else t * 60 // 1000},
+                                              "result": {"accepted": True}})
+
+    def said(self, t, who, text):
+        self.act(t, who, "SPEAK")
+        self.add("SPEECH_EMITTED", t, who, {"avatar_id": who, "text": text, "addressee_id": None})
+
+    def waved(self, t, who):
+        self.act(t, who, "GESTURE")
+        self.add("GESTURE_PERFORMED", t, who, {"avatar_id": who, "gesture": "WAVE"})
+
+    def journal(self):
+        return sorted(self.rows, key=lambda e: (e["sim_time_ms"], e["seq"]))
 
 
-def _journal(*, said=True, waved=True, walked=True, end_ms=20000):
-    j = []
+def _walks(j: J, end_ms=20000, walked=True, cancel=False):
     for t in range(0, end_ms + 1, 100):
         x = 15.0 if not walked or t < 6000 else (17.5 if t < 12000 else 15.3)
         z = 8.5 if not walked or t < 6000 else (12.5 if t < 12000 else 8.5)
-        j.append(_pose(t, "visitor_x", x, z))
-        j.append(_pose(t, "robot_r", 15.0, 10.0))
-    if said:
-        j.append({"kind": "SPEECH_EMITTED", "actor_id": "visitor_x", "sim_time_ms": 2100,
-                  "payload": {"avatar_id": "visitor_x", "text": "Hello", "addressee_id": None}})
-    if waved:
-        j.append({"kind": "GESTURE_PERFORMED", "actor_id": "visitor_x", "sim_time_ms": 3050,
-                  "payload": {"avatar_id": "visitor_x", "gesture": "WAVE"}})
-    return sorted(j, key=lambda e: e["sim_time_ms"])
+        j.pose(t, "visitor_x", x, z)
+        j.pose(t, "robot_r", 15.0, 10.0)
+    for t in (5000, 11000):
+        j.act(t, "visitor_x", "MOVE_TO")
+        if cancel:
+            j.act(t, "visitor_x", "YIELD")
 
 
 SCRIPT = [{"at_s": 1.0, "op": "look_at_avatar", "avatar": "robot_r"},
@@ -37,39 +59,123 @@ SCRIPT = [{"at_s": 1.0, "op": "look_at_avatar", "avatar": "robot_r"},
           {"at_s": 11.0, "op": "walk_to", "x": 15.3, "z": 8.5}]
 
 
+def _base(**kw) -> J:
+    j = J()
+    _walks(j, **kw)
+    j.said(2100, "visitor_x", "Hello")
+    j.waved(3050, "visitor_x")
+    return j
+
+
 def test_input_that_happened_is_valid():
-    r = st.stimulus_checks(_journal(), SCRIPT, "visitor_x")
+    r = st.stimulus_checks(_base().journal(), SCRIPT, "visitor_x")
     assert r["valid"] and r["counts"] == {"PASS": 4, "FAIL": 0, "INCONCLUSIVE": 0, "NOT RUN": 0}
+    assert r["unplanned"] == [] and r["scenario"]["status"] == "NOT RUN"
     assert st.gate(r, True) == "PASS" and st.gate(r, False) == "FAIL"
 
 
 def test_a_missing_line_makes_the_run_invalid_and_behaviour_inconclusive():
-    r = st.stimulus_checks(_journal(said=False), SCRIPT, "visitor_x")
+    j = J()
+    _walks(j)
+    j.waved(3050, "visitor_x")
+    r = st.stimulus_checks(j.journal(), SCRIPT, "visitor_x")
     assert not r["valid"] and r["reason"].startswith("say at 2.0 s: FAIL")
-    assert st.gate(r, False) == "INCONCLUSIVE"          # never a behaviour failure
-    assert st.gate(r, True) == "INCONCLUSIVE"
+    assert st.gate(r, False) == "INCONCLUSIVE" and st.gate(r, True) == "INCONCLUSIVE"
 
 
-def test_missing_waves_and_a_person_who_never_returned():
-    r = st.stimulus_checks(_journal(waved=False, walked=False), SCRIPT, "visitor_x")
-    by = {(c["op"], c["at_s"]): c["status"] for c in r["checks"]}
-    assert by[("gesture", 3.0)] == "FAIL"
-    assert by[("walk_to", 5.0)] == "FAIL"
-    assert by[("walk_to", 11.0)] == "PASS"               # it never left, so it is "back" trivially; the walk away failed
+def test_a_walk_cancelled_the_same_tick_fails():
+    """The owner's windowed trials: an idle key poll sent YIELD on the tick of every scripted walk."""
+    r = st.stimulus_checks(_base(walked=False, cancel=True).journal(), SCRIPT, "visitor_x")
+    by = {(c["op"], c["at_s"]): c for c in r["checks"]}
+    assert by[("walk_to", 5.0)]["status"] == "FAIL" and "cancelled" in by[("walk_to", 5.0)]["detail"]
     assert not r["valid"]
 
 
-def test_steps_after_the_run_ended_are_not_run():
-    r = st.stimulus_checks(_journal(end_ms=4000), SCRIPT, "visitor_x")
-    by = {(c["op"], c["at_s"]): c["status"] for c in r["checks"]}
-    assert by[("walk_to", 5.0)] == "NOT RUN" and by[("walk_to", 11.0)] == "NOT RUN"
-    assert not r["valid"]
-    assert st.gate(None, None) == "INCONCLUSIVE"
+def test_one_wave_never_counts_for_two_steps():
+    j = _base()
+    two = SCRIPT + [{"at_s": 3.5, "op": "gesture", "gesture": "WAVE"}]
+    r = st.stimulus_checks(j.journal(), sorted(two, key=lambda s: s["at_s"]), "visitor_x")
+    assert [c["status"] for c in r["checks"] if c["op"] == "gesture"] == ["PASS", "FAIL"]
+
+
+def test_an_unplanned_control_or_a_takeover_makes_the_input_invalid():
+    j = _base()
+    j.act(15000, "visitor_x", "SPEAK")                     # someone typed a line the script never asked for
+    r = st.stimulus_checks(j.journal(), SCRIPT, "visitor_x")
+    assert not r["valid"] and r["unplanned"] == [{"at_ms": 15000, "action": "SPEAK"}]
+    j = _base()
+    j.add("SCENARIO_EVENT", 9000, "visitor_x", {"event_type": "participant_script_takeover", "actor_id": "visitor_x",
+                                                "reason_code": "MANUAL_INPUT", "index": 3})
+    r = st.stimulus_checks(j.journal(), SCRIPT, "visitor_x")
+    assert not r["valid"] and "took over" in r["reason"] and r["takeover_ms"] == 9000
+
+
+def _toward(start_gap: float, end_gap: float, target_moves: float = 0.0):
+    """visitor_x at x=0 walks toward robot_r (start_gap ahead, moving target_moves away) over 1.5 s."""
+    j = J()
+    for t in range(0, 4001, 100):
+        u = min(1.0, max(0.0, (t - 1000) / 1500))
+        j.pose(t, "robot_r", start_gap + target_moves * u, 0.0)
+        my_end = start_gap + target_moves - end_gap
+        j.pose(t, "visitor_x", my_end * u, 0.0)
+    j.act(1000, "visitor_x", "MOVE_TO")
+    return st.stimulus_checks(j.journal(), [{"at_s": 1.0, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4}],
+                              "visitor_x")["checks"][0]
+
+
+def test_walk_toward_needs_directed_progress_and_a_hold_is_named():
+    assert _toward(3.0, 1.6)["kind"] == "PROGRESS"
+    led = _toward(3.0, 3.4, target_moves=2.0)                       # following a leader that pulls away
+    assert led["status"] == "PASS" and led["kind"] == "PROGRESS"
+    away = _toward(3.0, 4.0)                                        # the review's case: 3 m -> 4 m from a still target
+    assert away["status"] == "FAIL"
+    hold = _toward(1.5, 1.5)                                        # the review's case: 1.50 m at the cue
+    assert hold["status"] == "PASS" and hold["kind"] == "HOLD" and "not a follow" in hold["detail"]
+
+
+CUE = {"at_s": 6.0, "op": "say", "text": "Sorry, wait, I'm over here", "to_front": False,
+       "when": {"behind": "robot_r", "min_progress_m": 1.0, "max_m": 6.0, "timeout_s": 30}}
+
+
+def _escort(cue_reason: str | None, behind: bool = True):
+    """Robot R leads east from x=15 at 1 m/s from 6 s; X follows 2 m behind (or stands in front of it)."""
+    j = J()
+    for t in range(0, 20001, 100):
+        rx = 15.0 + max(0.0, (t - 6000) / 1000)
+        j.pose(t, "robot_r", rx, 10.0, yaw=-math.pi / 2)            # facing +x
+        j.pose(t, "visitor_x", rx - 2.0 if behind else rx + 1.5, 10.0)
+    if cue_reason is not None:
+        j.add("SCENARIO_EVENT", 9000, "visitor_x", {"event_type": "participant_cue", "actor_id": "visitor_x",
+                                                    "reason_code": cue_reason, "index": 1})
+        if cue_reason == "OK":
+            j.said(9000, "visitor_x", CUE["text"])
+    return st.stimulus_checks(j.journal(), [CUE], "visitor_x")
+
+
+def test_a_cue_said_on_evidence_passes_both_verdicts():
+    r = _escort("OK")
+    assert r["valid"] and r["scenario"]["status"] == "PASS"
+    g = r["scenario"]["checks"][0]
+    assert g["progress_m"] >= 1.0 and g["going"] and g["behind_rad"] >= 2.0
+    assert st.gate(r, True, need_scenario=True) == "PASS"
+
+
+def test_no_opportunity_is_inconclusive_never_a_failure():
+    r = _escort("NO_OPPORTUNITY")
+    assert r["scenario"]["status"] == "INCONCLUSIVE" and r["checks"][0]["status"] == "INCONCLUSIVE"
+    assert st.gate(r, False, need_scenario=True) == "INCONCLUSIVE"
+
+
+def test_a_cue_said_in_front_fails_its_geometry():
+    r = _escort("OK", behind=False)
+    assert r["scenario"]["status"] == "FAIL"
 
 
 def test_the_committed_fixtures_parse():
-    for name in ("sb12_follow_over_here.jsonl", "sb12_step_away.jsonl"):
+    for name in ("sb12_follow_over_here.jsonl", "sb12_over_here_fixed_time.jsonl", "sb12_step_away.jsonl"):
         steps = st.load_script(FIXTURES / name)
         assert steps and all("op" in s for s in steps)
+    assert any(s.get("when") for s in st.load_script(FIXTURES / "sb12_follow_over_here.jsonl"))
+    assert not any(s.get("when") for s in st.load_script(FIXTURES / "sb12_over_here_fixed_time.jsonl"))
     away = [s for s in st.load_script(FIXTURES / "sb12_step_away.jsonl") if s["op"] == "gesture"]
-    assert len(away) == 4                                # four waves: one at the start, one after each of 3 returns
+    assert len(away) == 4
