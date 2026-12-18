@@ -1,0 +1,4 @@
+{
+  "pose_reason_zero": "enum",
+  "evaluator_truth_field": "additionalProperties"
+}

@@ -1,0 +1,81 @@
+{
+  "_generated": "Do not edit. Made by tools/export_godot_data.py from the source file below.",
+  "source": "configs/scenarios/SB14_THREE_OBSERVERS.yaml",
+  "kind": "scenarios",
+  "data": {
+    "schema_version": "1.0",
+    "scenario_id": "SB14_THREE_OBSERVERS",
+    "title": "Three observers and a peripheral speaker",
+    "map": "sandbox_flats",
+    "default_seed": 1414,
+    "tick_hz": 10,
+    "duration_ticks": 220,
+    "events": [
+      {
+        "at_tick": 30,
+        "event_type": "say",
+        "actor": "visitor_p",
+        "args": {
+          "text": "Hello? Is the robot booth open?"
+        }
+      },
+      {
+        "at_tick": 60,
+        "event_type": "move_to",
+        "actor": "visitor_p",
+        "args": {
+          "x": 22.2,
+          "z": 12.4
+        }
+      },
+      {
+        "at_tick": 150,
+        "event_type": "turn_to",
+        "actor": "visitor_p",
+        "args": {
+          "target": "robot_wheeled"
+        }
+      },
+      {
+        "at_tick": 160,
+        "event_type": "say",
+        "actor": "visitor_p",
+        "args": {
+          "to": "robot_wheeled",
+          "text": "Excuse me, can you show me the demo?"
+        }
+      }
+    ],
+    "cast": {
+      "robot_legged": {
+        "body": "legged_humanoid",
+        "controller": "SCRIPTED",
+        "spawn": "spawn_booth_legged",
+        "presence_amplitude": 0.5
+      },
+      "robot_wheeled": {
+        "body": "wheeled_humanoid",
+        "controller": "SCRIPTED",
+        "spawn": "spawn_booth_wheeled",
+        "presence_amplitude": 0.5
+      },
+      "robot_quadruped": {
+        "body": "quadruped",
+        "controller": "SCRIPTED",
+        "spawn": "spawn_booth_quadruped",
+        "presence_amplitude": 0.5
+      },
+      "visitor_p": {
+        "body": "human_walker",
+        "controller": "SCRIPTED",
+        "spawn": "spawn_booth_hidden",
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.65,
+          "pitch_movement": 0.3,
+          "rate_sps": 4.6
+        }
+      }
+    }
+  }
+}

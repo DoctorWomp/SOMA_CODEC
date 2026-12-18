@@ -45,6 +45,7 @@ SINGLE_FILES: dict[str, tuple[str, str]] = {
     "inference": ("inference", "inference_id"),
     "pulse": ("pulse", "pulse_id"),
     "permissions": ("permissions", "permissions_id"),
+    "horizon": ("horizon", "horizon_id"),          # G5b/G5c (D-156): HORIZON's settings (TRAIL's W, the lanes)
 }
 
 

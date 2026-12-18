@@ -55,6 +55,9 @@ Steps:
               whom a line was for (A6); SB-04 with every HAZE condition on; the owner's case on
               SB-12 LIVE, AO and A0 (A8); SB-12 LIVE stepping out of view three times, main's
               tracks against re-association (FN-12).
+              G5b (D-150 to D-159): HORIZON's cuts of SB-14, SB-04 on A0 and with HAZE, and SB-12 LIVE
+              rebuilt from their journals, alone and together; SB-14 (three observers, D-62 steps 1-2)
+              against its evaluator fixture, each stream perturbed in turn; scripted input checked.
               Runs with --filter only if the filter is part of "scenario_determinism".
 
 For the link tests, two sidecars run on 127.0.0.1 with a fresh session token for the duration
@@ -974,6 +977,59 @@ def g5a_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     return first, {}
 
 
+def g5b_specs() -> tuple[dict[str, dict], dict[str, dict]]:
+    """G5b (D-155 to D-159): SB-14 (three observers and a peripheral speaker), twice (the second with
+    random sidecar delays)."""
+    return {"SB14": {"scenario": "SB14_THREE_OBSERVERS"},
+            "SB14_b": {"scenario": "SB14_THREE_OBSERVERS", "jitter": 25}}, {}
+
+
+def g5b_checks(results: dict) -> tuple[list[str], str]:
+    """G5b: B3, every cut of these runs rebuilt from the journal (alone and together), cuts match their
+    contract; B5, SB-14's packets against the evaluator fixture, alone vs together, one stream perturbed."""
+    from range_service.configs import load_and_check
+    from range_service.horizon.experiment import fixture_checks, parity
+    from range_service.horizon.replay import replay_run
+
+    problems: list[str] = []
+    notes: list[str] = []
+    cuts = 0
+    for name in ("SB14", "SB04_a0", "SB04_haze", "SB12_a8_a0", "SB12_regreet_reassoc"):
+        r = results[name]
+        for mode in ("solo", "concurrent"):
+            rep = replay_run(r.run_dir, mode)
+            if not rep["match"]:
+                problems.append(f"{name}: HORIZON replay ({mode}) differs: {rep['problems'][:2]}")
+        recorded = _jsonl(r.run_dir / "horizon" / "cuts.jsonl")
+        cuts += len(recorded)
+        for c in recorded:
+            for p in contracts_problems("horizon_cut", c)[:1]:
+                problems.append(f"{name}: {c['decision_id']}: {p}")
+        memory = json.loads((r.run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
+        unformed = [m["memory_id"] for items in memory.values() for m in items if "formed_in" not in m]
+        if unformed:
+            problems.append(f"{name}: memory items without formed_in (HS-30): {unformed[:3]}")
+    notes.append(f"B3: {cuts} cuts of SB-14, SB-04 on A0 (and with every HAZE condition), SB-12 LIVE rebuilt from "
+                 "their journals alone and together, identical; every memory item has formed_in")
+    a, b = results["SB14"], results["SB14_b"]
+    if a.journal_sha256 != b.journal_sha256:
+        problems.append(f"SB14 is not deterministic: {a.journal_sha256[:12]} vs {b.journal_sha256[:12]}")
+    cs, _ = load_and_check()
+    found, seen = fixture_checks(a.run_dir, REPO / "tests" / "fixtures" / "horizon" / "sb14_three_observers.yaml",
+                                 cs.items["bodies"])
+    problems += [f"SB14 fixture: {p}" for p in found]
+    changed = []
+    for agent in ("robot_legged", "robot_wheeled", "robot_quadruped"):
+        p = parity(a.run_dir, agent)
+        problems += [f"SB14 parity: {x}" for x in p["problems"]]
+        changed.append(f"{agent} {p.get('perturbed', {}).get('own_snapshots_changed')}")
+    notes.append(f"B5 (D-62 steps 1-2) on SB-14 {a.journal_sha256[:12]} (twice): each observer's packets as the fixture "
+                 f"expects (first saw the speaker: " + ", ".join(f"{o} {v['first_seen_ms']}" for o, v in seen.items())
+                 + " ms); alone and together identical; each robot's stream perturbed in turn, only its own outputs "
+                 f"moved ({', '.join(changed)} snapshots)")
+    return problems, "; ".join(notes)
+
+
 def _jsonl(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.is_file() else []
 
@@ -1540,6 +1596,8 @@ def scenario_checks(godot: str) -> int:
         first.update(g4c2_first)
         g5a_first, g5a_second = g5a_specs()
         first.update(g5a_first)
+        g5b_first, _ = g5b_specs()
+        first.update(g5b_first)
         first.update(npc_first)
         first.update(pulse_first)
         first.update(director_first)
@@ -1603,6 +1661,8 @@ def scenario_checks(godot: str) -> int:
         problems += g4c2_problems
         g5a_problems, g5a_note = g5a_checks(everything)
         problems += g5a_problems
+        g5b_problems, g5b_note = g5b_checks(everything)
+        problems += g5b_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1617,6 +1677,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  G4c-1: {g4c_note}")
         print(f"  PASS  G4c-2: {g4c2_note}")
         print(f"  PASS  G5a: {g5a_note}")
+        print(f"  PASS  G5b: {g5b_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)

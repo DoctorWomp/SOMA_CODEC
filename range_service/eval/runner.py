@@ -827,6 +827,9 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     pulse_rows = [dict(e, agent_id=aid) for aid in sorted(runtimes) for e in runtimes[aid].pulse_log]
     if pulse_rows:
         _write_jsonl(run_dir / "pulse.jsonl", pulse_rows)
+    from range_service.horizon.replay import write_horizon   # noqa: PLC0415
+
+    write_horizon(run_dir, runtimes)          # G5b (D-158): each decision's cut, and the inputs that rebuild it
 
     journal_path = run_dir / "journal.jsonl"
     if not journal_path.is_file():

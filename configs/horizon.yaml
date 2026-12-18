@@ -1,0 +1,8 @@
+# HORIZON settings (G5b, G5c; HORIZON_BUILD_STRATEGY §4, §8). Checked by contract `horizon`.
+# One instance per observer (D-62); in G5b and G5c it is passive: nothing it computes reaches an
+# agent, a prompt or the world, so these settings change no journal. Times are simulated time.
+schema_version: "1.0"
+horizon_id: horizon
+trail:                       # L8 TRAIL (D-156)
+  window_ms: 5000            # W (HS-12): the cut holds evidence observed in [t0 - W, t0]; a named condition sweeps it
+  keep_revisions: 8          # revisions of one key kept per cut record

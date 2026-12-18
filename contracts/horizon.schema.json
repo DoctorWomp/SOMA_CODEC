@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.soma-range.invalid/v1/horizon.schema.json",
+  "title": "HORIZON settings",
+  "description": "configs/horizon.yaml (G5b, G5c; D-156 to D-160): TRAIL's window W and revisions kept, and the settings of the lanes, FOCUS's shadow wakes and CONTOUR v0. HORIZON is passive in G5b and G5c: nothing it computes reaches an agent, a prompt or the world. All times are simulated time.",
+  "x-audience": "config",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "horizon_id", "trail"],
+  "properties": {
+    "schema_version": {"$ref": "common.schema.json#/$defs/schema_version"},
+    "horizon_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,47}$"},
+    "trail": {
+      "description": "L8 TRAIL (D-156, HS-12).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window_ms", "keep_revisions"],
+      "properties": {
+        "window_ms": {"description": "W: the cut holds evidence observed in [t0 - W, t0].", "type": "integer", "minimum": 500, "maximum": 60000},
+        "keep_revisions": {"type": "integer", "minimum": 1, "maximum": 64}
+      }
+    }
+  }
+}
