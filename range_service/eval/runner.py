@@ -969,7 +969,7 @@ async def run_scenario(opts: RunOptions) -> RunResult:
 
     cuts_all = [c for aid in sorted(runtimes) for c in (getattr(runtimes[aid], "horizon", None) or _NoHorizon).cuts]
     summary["horizon"] = {"cuts": len(cuts_all), "shadow_focus": shadow_report(cuts_all),
-                          "cost": {aid: dict(cost_summary(runtimes[aid].horizon.cost_us), model_calls=0)
+                          "cost": {aid: dict(cost_summary(runtimes[aid].horizon.cost_us, runtimes[aid].horizon.wall_us), model_calls=0)
                                    for aid in sorted(runtimes) if getattr(runtimes[aid], "horizon", None) is not None}}
     summary["identities"] = identity_report(run_dir, focal_here)
     errors = [line for line in lines if line.startswith(("ERROR", "SCRIPT ERROR"))]

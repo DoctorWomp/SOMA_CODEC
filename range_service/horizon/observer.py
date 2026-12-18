@@ -38,6 +38,7 @@ class HorizonObserver:
         self.cuts: list[dict[str, Any]] = []
         self.probes: list[dict[str, Any]] = []   # replay only: a snapshot after every packet (B5)
         self.cost_us: list[int] = []             # live only: CPU time of each packet's update, microseconds
+        self.wall_us: list[int] = []             # ... and its elapsed time on the high-resolution clock (D-170)
         self.sent: dict[str, dict[str, Any]] = {}
         self.lanes = Lanes(body, cfg.get("lanes") or LANE_DEFAULTS)   # G5c (D-160 to D-163): L1-L5, in shadow
         self.now_ms = 0
@@ -48,7 +49,9 @@ class HorizonObserver:
         self.now_ms = int(packet["sim_time_ms"])
         self.inputs.append({"k": "P", "t": self.now_ms})
         started = time.thread_time_ns()
+        wall = time.perf_counter_ns()
         self._packet(packet)
+        self.wall_us.append((time.perf_counter_ns() - wall) // 1000)       # D-170: elapsed, high resolution
         self.cost_us.append((time.thread_time_ns() - started) // 1000)   # §6.3: this thread's CPU time per update (never in a cut)
 
     def _packet(self, packet: dict[str, Any]) -> None:

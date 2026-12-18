@@ -77,6 +77,7 @@ const TESTS := [
 	"test_spectator_cameras_t06",
 	"test_sensor_view_draws_the_packet",
 	"test_layer_viewer_from_fixture",
+	"test_horizon_snapshot_age_label_g5b",
 	"test_evaluator_panel_only_for_the_evaluator",
 	"test_viewer_store_reads_a_growing_file",
 	"test_director_permissions_per_seat",
@@ -2994,6 +2995,18 @@ func _fixture_store(seat: String) -> ViewerStore:
 	store.add_child(d)
 	store.open(VIEWER_FIXTURE, d, false)
 	return store
+
+
+## The G5b review: the HORIZON lanes say how old the snapshot under the playhead is (a decision-time cut).
+func test_horizon_snapshot_age_label_g5b() -> String:
+	var recs := [{"t_ms": 2000, "data": {}}, {"t_ms": 6000, "data": {}}]
+	var cases := [[1000, "no decision yet"], [2000, "decision at 2.0 s, shown 0.0 s old"],
+		[5500, "decision at 2.0 s, shown 3.5 s old"], [9000, "decision at 6.0 s, shown 3.0 s old"]]
+	for c in cases:
+		var got := LayerViewer.horizon_age(recs, int(c[0]))
+		if got != String(c[1]):
+			return "at %d ms: %s, wanted %s" % [c[0], got, c[1]]
+	return ""
 
 
 ## Layer viewer v1 on a fixture feed: per-observer labels, HORIZON lanes empty and labelled, Solo

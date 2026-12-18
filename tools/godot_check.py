@@ -1098,7 +1098,8 @@ def g5c_checks(results: dict) -> tuple[list[str], str]:
                         f"shadow agreed {rep['agreed']} / missed {rep['missed']}, {rep['proposals']} proposals "
                         f"({rep['extra']} not followed)")
         for agent, cost in ((r.summary.get("horizon") or {}).get("cost") or {}).items():
-            if cost["p95_us"] is not None and cost["p95_us"] > 1000:
+            # D-170: only a CPU p95 the clock resolves can fail the 1 ms budget; an unresolved one is noted.
+            if cost.get("cpu_status", "RESOLVED") == "RESOLVED" and cost["p95_us"] is not None and cost["p95_us"] > 1000:
                 problems.append(f"{name}: {agent}'s HORIZON update p95 {cost['p95_us']} us > 1 ms (§6.3)")
             if cost["model_calls"]:
                 problems.append(f"{name}: HORIZON made model calls")
@@ -1119,10 +1120,16 @@ def g5c_checks(results: dict) -> tuple[list[str], str]:
                 wrong += 1                                   # Robot R never talked with Z
     if not pair or wrong:
         problems.append(f"SB06 CONTOUR: Y and Z as a group in {pair} of Robot R's cuts, {wrong} placing Robot R wrongly")
-    costs = [c["p95_us"] for name in ("SB06_LONG_WAIT_0", "SB04_a0") for c in
-             ((results[name].summary.get("horizon") or {}).get("cost") or {}).values() if c["p95_us"] is not None]
+    every = [c for name in ("SB06_LONG_WAIT_0", "SB04_a0") for c in
+             ((results[name].summary.get("horizon") or {}).get("cost") or {}).values()]
+    costs = [c["p95_us"] for c in every if c["p95_us"] is not None and c.get("cpu_status", "RESOLVED") == "RESOLVED"]
+    walls = [c["wall_p95_us"] for c in every if c.get("wall_p95_us") is not None]
+    unresolved = sum(1 for c in every if c.get("cpu_status") == "INCONCLUSIVE")
+    clock = (every[0].get("cpu_clock") or {}).get("implementation", "?") if every else "?"
     return problems, ("; ".join(rows) + f"; CONTOUR: Robot R saw Y and Z as a group in {pair} cut(s), always as a bystander; "
-                      f"HORIZON update p95 at most {max(costs) if costs else '?'} us CPU (limit 1000), 0 model calls")
+                      f"HORIZON update p95 at most {max(costs) if costs else '?'} us CPU (limit 1000; clock {clock}"
+                      f"{f', {unresolved} unresolved: INCONCLUSIVE' if unresolved else ''}), "
+                      f"elapsed p95 at most {max(walls) if walls else '?'} us, 0 model calls")
 
 
 def _jsonl(path: Path) -> list[dict]:

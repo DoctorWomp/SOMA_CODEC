@@ -109,6 +109,12 @@ def robot_breakdown(records: list[dict[str, Any]], delivery: list[dict[str, Any]
     cut = 0                                 # G5a C4 (D-147): answers the engine stopped at the cap ...
     cut_salvaged = 0                        # ... of them, kept by salvage ...
     cut_lost: dict[str, int] = {}           # ... and what each lost: the field salvage dropped, or the whole answer
+    # The Windows review (D-169): a cap hit is known before validity, so split it: VALID_INTACT (complete JSON
+    # that ended at the cap), VALID_SALVAGED, INVALID, OTHER; WHOLE_ANSWER is lost only when an invalid cut
+    # answer's decision then fell back (a failed call followed by a valid repair is one successful decision).
+    cut_outcomes = {"VALID_INTACT": 0, "VALID_SALVAGED": 0, "INVALID": 0, "OTHER": 0}
+    fell_back = {id(c) for r in recs if r.get("fallback") and r["fallback"].get("reason") != "FN1_HELD"
+                 for c in r["model_calls"]}
     activity_rules: dict[str, int] = {}     # G3h (D-110): rule kinds of rejected activities (old runs)
     activity_dropped: dict[str, int] = {}   # ... and of activities dropped with the actions kept
     for c in calls:
@@ -119,10 +125,17 @@ def robot_breakdown(records: list[dict[str, Any]], delivery: list[dict[str, Any]
             cut += 1
             if c.get("salvaged"):
                 cut_salvaged += 1
+                cut_outcomes["VALID_SALVAGED"] += 1
                 for name in c["salvaged"].get("dropped") or ["(between fields)"]:
                     cut_lost[name] = cut_lost.get(name, 0) + 1
+            elif o == "VALID":
+                cut_outcomes["VALID_INTACT"] += 1          # complete and valid at the cap: nothing lost
+            elif o == "INVALID_OUTPUT":
+                cut_outcomes["INVALID"] += 1
+                if id(c) in fell_back:
+                    cut_lost["WHOLE_ANSWER"] = cut_lost.get("WHOLE_ANSWER", 0) + 1
             else:
-                cut_lost["WHOLE_ANSWER"] = cut_lost.get("WHOLE_ANSWER", 0) + 1
+                cut_outcomes["OTHER"] += 1
         if c.get("activity_dropped"):
             rule = c["activity_dropped"].get("rule", "OTHER")
             activity_dropped[rule] = activity_dropped.get(rule, 0) + 1
@@ -173,6 +186,7 @@ def robot_breakdown(records: list[dict[str, Any]], delivery: list[dict[str, Any]
         "outcomes": outcomes, "invalid_kinds": dict(sorted(invalid_kinds.items())), "invalid_not_repaired": not_repaired,
         "salvaged": salvaged,
         "cut_at_cap": cut, "cut_salvaged": cut_salvaged, "cut_lost": dict(sorted(cut_lost.items())),
+        "cut_outcomes": cut_outcomes,
         # G3h (D-110): held by FN-1 (stayed with the partner) is the right outcome, counted apart.
         "fallbacks": sum(v for k, v in fallbacks.items() if k != "FN1_HELD"),
         "held_by_fn1": fallbacks.get("FN1_HELD", 0),

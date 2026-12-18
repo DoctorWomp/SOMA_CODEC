@@ -714,7 +714,9 @@ def scenario_summary(rows: list[dict]) -> list[dict]:
                     "npc": live_diag.npc_breakdown(records), "vram_warnings": sum(1 for r in rs if r.get("vram_warning")),
                     # G5a C4 (D-147): answers cut at the cap, how many salvage kept, and what each lost.
                     "cut_at_cap": robot["cut_at_cap"], "cut_salvaged": robot["cut_salvaged"], "cut_lost": robot["cut_lost"],
-                    "fallbacks": robot["fallbacks"]})
+                    "fallbacks": robot["fallbacks"],
+                    # The Windows review (D-169): cap hits split by outcome; fallbacks counted per eligible decision.
+                    "cut_outcomes": robot.get("cut_outcomes"), "decisions": robot["decisions"] - robot["held_by_fn1"]})
     return out
 
 

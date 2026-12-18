@@ -342,6 +342,57 @@ def test_an_answer_cut_at_the_cap_records_the_cap_and_the_breakdown_counts_what_
     assert b["cut_lost"] == {"WHOLE_ANSWER": 2, "reason_summary": 1}
 
 
+class CutThenWhole(FakeModel):
+    """The first answer stops at the cap inside the action; the repair is the whole answer, not cut."""
+
+    def __init__(self) -> None:
+        super().__init__(responder=lambda r: FULL_ANSWER)
+        self.n = 0
+
+    async def complete(self, request):
+        r = await super().complete(request)
+        self.n += 1
+        if self.n == 1:
+            return ModelResponse(FULL_ANSWER[:40], r.model_id, truncated=True, generated_tokens=request.max_tokens)
+        return ModelResponse(FULL_ANSWER, r.model_id, truncated=False, generated_tokens=50)
+
+
+def test_cap_outcomes_split_valid_intact_salvaged_and_invalid_d169():
+    """The G5b review (D-169): a complete valid answer that ends exactly at the cap lost nothing, and a cut call
+    followed by a valid repair is one successful decision, not a WHOLE_ANSWER loss."""
+    from range_service.eval.live_diag import robot_breakdown
+
+    exact = decide(ModelGateway(Cut(FULL_ANSWER, len(FULL_ANSWER))), max_tokens=120)   # whole JSON, at the cap
+    assert exact.fallback is None and exact.model_calls[0]["cut_at_cap"] == 120
+    assert not exact.model_calls[0].get("salvaged")
+    keep = FULL_ANSWER.index('"reason_summary"') + 30
+    kept = decide(ModelGateway(Cut(FULL_ANSWER, keep)), max_tokens=120)
+    repaired = decide(ModelGateway(CutThenWhole()), max_tokens=120)
+    assert repaired.fallback is None and len(repaired.model_calls) == 2
+    assert repaired.model_calls[0]["outcome"] == "INVALID_OUTPUT" and repaired.model_calls[0]["cut_at_cap"] == 120
+    lost = decide(ModelGateway(Cut(FULL_ANSWER, 40)), max_tokens=120)
+    assert lost.fallback is not None
+
+    def record(result, n):
+        return {"agent_id": "robot_r", "decision_id": f"dec_robot_r_{n:06d}", "triggers": ["ADDRESSED_SPEECH"],
+                "model_calls": result.model_calls, "fallback": result.fallback}
+    b = robot_breakdown([record(exact, 1), record(kept, 2), record(repaired, 3), record(lost, 4)])
+    assert b["cut_outcomes"] == {"VALID_INTACT": 1, "VALID_SALVAGED": 1, "INVALID": 3, "OTHER": 0}
+    assert b["cut_lost"] == {"WHOLE_ANSWER": 2, "reason_summary": 1}     # only the decision that fell back
+    assert b["decisions"] == 4 and b["fallbacks"] == 1
+
+
+def test_fallback_share_divides_by_eligible_decisions_not_calls_d169():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("ab_runs_t", Path(__file__).resolve().parents[1] / "tools" / "ab_runs.py")
+    ab = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ab)
+    # 10 decisions, 1 fell back, 4 repair calls: 1/10, not 1/14.
+    assert ab.fallback_share({"calls": 14, "decisions": 10, "fallbacks": 1}) == 0.1
+    assert ab.fallback_share({"calls": 14, "fallbacks": 1}) == round(1 / 14, 3)      # an old row: calls
+
+
 def test_the_tail_arm_caps_robot_r_only():
     fake = FakeModel()
     gw = ModelGateway(fake)
