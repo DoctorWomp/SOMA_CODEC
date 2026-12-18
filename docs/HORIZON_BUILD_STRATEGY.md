@@ -366,6 +366,8 @@ G4c-2 (reveal, possession, tape capture) comes before G5. P5 tapes are how human
 
 **G5a as built (2026-12-05, draft PR; [G5_PLAN.md](gates/G5_PLAN.md) "G5a results"):** HS-1 to HS-5 as D-137 to D-142, HS-16 as D-143 (pulled forward from G5b/G5c, as a named condition). Two deviations from the table above, both interim until CONTOUR and PRISM exist: HS-4's "only a COMMIT 'to me' read makes a line REPORTED" has no reader yet, so on A0 **every** line is overheard (D-140); and HS-5's etiquette is a trigger hint and a Demo rule ("Me?", D-141), not a read. A0, re-association and HAZE are conditions, never defaults: with the defaults every journal is main's.
 
+**G5b and G5c as built (2026-12-18, draft PR; [G5_PLAN.md](gates/G5_PLAN.md) "G5b and G5c results"):** one passive HORIZON observer per agent (D-62): L0 ANCHOR, L8 TRAIL with the cut at each deadline (W = 5 s, HS-12), `formed_in` and situation boundaries (HS-30), every cut recorded and replayed exactly, alone and together (D-155 to D-159); L1 to L3 from TRAIL's records, L4 FOCUS's wake proposals logged beside the pulse's, L5 CONTOUR v0 (HS-17), all in shadow (D-160 to D-163). Deviations: CONTOUR v0 groups people by turn-taking and proximity, because the packets do not say which way a standing person faces (facing stays `UNKNOWN`); the Contextual Directive Core named in the G5c row is not built (nothing reads the lanes yet; it comes with the readings it would use). The PRISM, HAZE (L7) and Core work stays in G5d onward.
+
 ## 9. Proposed decisions
 
 | # | Proposal |

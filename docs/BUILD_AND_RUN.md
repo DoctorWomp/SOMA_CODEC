@@ -233,6 +233,29 @@ uv run python tools/ab_runs.py --runs 3
 
 Now the default against `tail` (Robot R's answers capped at 120 tokens instead of 200, salvage on, the guard off; D-147): per arm also the generated tokens, the answers cut at the cap, how many salvage kept and what each lost. `--arms default guard tail` runs all three.
 
+### The procedure, the ramp approach, HORIZON in shadow and continuity (G5b, G5c)
+
+Every run imports the Godot project first when a `class_name` script is new (D-150). `ab_runs.py` prints its planned run ids (`--batch NAME` names the batch), keeps going past a failed run and exits 1 when any arm is incomplete, with a D-87 verdict per arm (D-151). A `--participant-script` run prints whether its input happened (`scripted input: N PASS ...; valid`, D-152).
+
+```bash
+uv run python tools/ramp_cases.py               # FN-14: 27 approach cases; --no-repair for main's behaviour
+```
+
+Robot R's approach to the ramp near standing people, one row per case: outcome, time, contact, re-plans, detours, ascent, clearance, `links_used` (D-153, D-154).
+
+```bash
+uv run python tools/run_scenario.py SB14_THREE_OBSERVERS
+uv run python tools/horizon_replay.py latest --parity --perturb robot_quadruped --fixture tests/fixtures/horizon/sb14_three_observers.yaml
+```
+
+Every run writes `horizon/cuts.jsonl` (each decision's L0 ANCHOR, L8 TRAIL and, from G5c, L1 to L5 in shadow) and `horizon/inputs.jsonl`; `horizon_replay.py` rebuilds every cut from the journal, alone or `--concurrent`, and runs D-62's steps 1 and 2 (D-155 to D-163). Nothing in `horizon/` reaches an agent: the journals and prompts are main's. `summary.json` `horizon` has FOCUS's shadow wakes against the live triggers and the cost per update. `--foreground robot_wheeled` makes one SB-14 body model-driven (D-62 step 3). The layer viewer draws the lanes.
+
+```bash
+uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --model fake --senses a0 --continuity partner --participant-script godot_app/tests/fixtures/participant/sb12_follow_over_here.jsonl
+```
+
+`--continuity partner` (A0 only) keeps an established partner's words for a short while; `off` is the control (D-164). `sidecar/continuity.jsonl` says why each line was kept or not.
+
 ### Repeat the determinism checks under CPU load
 
 ```bash
