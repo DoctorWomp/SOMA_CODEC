@@ -432,6 +432,10 @@ def main(argv: list[str] | None = None) -> int:
             result = run_tests(godot, test_filter)
             if result != EXIT_PASSED:
                 return result
+            if not test_filter or test_filter in "review_probes":
+                result = review_probes(godot)
+                if result != EXIT_PASSED:
+                    return result
             if not test_filter or test_filter in "scenario_determinism":
                 result = scenario_checks(godot)
                 if result != EXIT_PASSED:
@@ -1792,6 +1796,29 @@ def scenario_checks(godot: str) -> int:
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+REVIEW_PROBES = [REPO / "docs" / "gates" / "G5b_review" / "G5b_Participant_Probe.gd"]
+
+
+def review_probes(godot: str) -> int:
+    """The independent reviews' Godot probes, as handed over: exit 0 passes, 3 is the reproduced defect.
+    Headless always; windowed too when a display is available (the G5b defect showed only in a window)."""
+    for probe in REVIEW_PROBES:
+        modes = [["--headless"]] + ([["--resolution", "640x360"]] if os.environ.get("DISPLAY") else [])
+        for mode in modes:
+            code, out = _run([godot, *mode, "--path", str(PROJECT_DIR), "--fixed-fps", "60", "--script", str(probe)],
+                             timeout=300)
+            how = "headless" if mode == ["--headless"] else "windowed"
+            if code != 0:
+                print(f"  FAIL  review probe {probe.name} ({how}) exit {code}; last output:")
+                for line in out.strip().splitlines()[-10:]:
+                    print(f"        {line}")
+                return EXIT_FAILED
+            print(f"  PASS  review probe {probe.name} ({how})")
+        if len(modes) == 1:
+            print(f"  note  {probe.name} windowed not run here (no display): the owner's checklist runs it")
+    return EXIT_PASSED
 
 
 def run_tests(godot: str, test_filter: str) -> int:
