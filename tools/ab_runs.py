@@ -142,6 +142,17 @@ def ledger_lines(batch: str, planned: list[tuple[str, str]], done: dict[str, Pat
     return out
 
 
+def check_run(result) -> None:
+    """Raise RunError unless the run is a complete trial: Godot ended cleanly, it wrote a summary, and
+    (D-165) no agent lost traffic, no handler or HORIZON observer raised and the sidecar had no problem."""
+    if result.exit_code != 0 or result.godot_errors or not (result.run_dir / "summary.json").is_file():
+        raise RunError(f"Godot exit {result.exit_code}; errors {result.godot_errors[:1]}")
+    integ = result.summary.get("integrity") or {}
+    if not integ.get("valid", False) or result.summary.get("sidecar_problems"):
+        why = (integ.get("problems") or result.summary.get("sidecar_problems") or ["no integrity record"])[0]
+        raise RunError(f"invalid run (D-165): {why}")
+
+
 def run_batch(planned: list[tuple[str, str]], run_one) -> tuple[dict[str, Path], dict[str, str]]:
     """Run every planned (arm, run id); ``run_one(arm, run_id)`` returns the run folder or raises RunError.
     A failure is recorded and the batch carries on, so the partial diagnostics are kept."""
@@ -215,8 +226,7 @@ def main(argv: list[str] | None = None) -> int:
                           resolution=None if args.headless else args.resolution, render_preset=args.render_preset,
                           conditions=ARMS[arm], timeout_s=900, out_dir=REPO / "runs" / rid)
         result = asyncio.run(run_scenario(opts))
-        if result.exit_code != 0 or result.godot_errors or not (result.run_dir / "summary.json").is_file():
-            raise RunError(f"Godot exit {result.exit_code}; errors {result.godot_errors[:1]}")
+        check_run(result)
         rc = result.summary.get("robot_calls") or {}
         o = rc.get("outcomes") or {}
         print(f"  {rid}: Robot R {rc.get('calls')} calls, "

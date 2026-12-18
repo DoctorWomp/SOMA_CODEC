@@ -1727,6 +1727,12 @@ def scenario_checks(godot: str) -> int:
         problems += g4c_problems
         g4c2_problems, g4c2_note = g4c2_checks(everything)
         problems += g4c2_problems
+        # G5b review P0 (D-165): every scenario run is a complete trial (no lost agent traffic, no handler
+        # or HORIZON observer error), not only one that reached its time limit.
+        for name, r in sorted(everything.items()):
+            integ = (getattr(r, "summary", None) or {}).get("integrity")
+            if integ is not None and not integ["valid"]:
+                problems.append(f"{name}: invalid run (D-165): {integ['problems'][:2]}")
         g5a_problems, g5a_note = g5a_checks(everything)
         problems += g5a_problems
         g5b_problems, g5b_note = g5b_checks(everything)

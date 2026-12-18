@@ -149,6 +149,9 @@ class AgentRuntime:
         # G5b/G5c (D-155 to D-158): this observer's HORIZON instance (D-62), passive: fed what this agent
         # receives, asked for a cut at each decision, never read back (behaviour and journals unchanged).
         self.horizon = horizon
+        # G5b review P0 (D-165): a passive layer never breaks its agent. The first error stops this observer,
+        # is kept here (the run reports it and is invalid), and the agent goes on exactly as without HORIZON.
+        self.horizon_errors: list[dict[str, Any]] = []
         # G5a (D-137): the senses arm. A0 (honest): no packet says whom a line was for, so the interim
         # rules below decide what counts as an exchange, what wakes it and where the words go (D-139 to D-141).
         if senses not in ("AO", "A0"):
@@ -188,7 +191,7 @@ class AgentRuntime:
         self.cognition = CognitionLevel(persona["cognition_level"], pinned=pin or focal)
         self.memory = AgentMemory(agent_id)
         if horizon is not None:
-            self.memory.formed_in_fn = horizon.formed_in       # HS-30 (D-157): every item says where it was formed
+            self.memory.formed_in_fn = self._formed_in          # HS-30 (D-157): every item says where it was formed
         self.ws = WorkingSet(agent_id, honest=self.honest)
         self.conversation = Conversation()
         self.perceived = Perceived()
@@ -319,8 +322,7 @@ class AgentRuntime:
         """Take in one packet. Returns a decision job if one is needed now, else None."""
         if packet["observer_id"] != self.agent_id:
             raise ValueError("a runtime only reads its own packets")
-        if self.horizon is not None:
-            self.horizon.on_packet(packet)
+        self._passive("on_packet", packet)
         prev = self.ws.pose
         self.perceived = p = self.ws.update(packet)
         now = self.ws.now_ms
@@ -352,8 +354,7 @@ class AgentRuntime:
                 self._start_conversation(speaker, item.get("event_id"))
                 conv = self.conversation
             if speaker is not None and speaker == conv.partner:
-                if self.horizon is not None:
-                    self.horizon.heard(item.get("event_id"), speaker, now)
+                self._passive("heard", item.get("event_id"), speaker, now)
                 conv.last_exchange_ms = now
                 conv.turns += 1
                 conv.topics |= topics
@@ -468,8 +469,7 @@ class AgentRuntime:
                                          since_ms=conv.since_ms if conv.partner is not None else None,
                                          possibly_same=bool(state and state.identity_held), now_ms=now)
             if line["partner_facing"]:
-                if self.horizon is not None:
-                    self.horizon.heard(line.get("event_id"), speaker, now)
+                self._passive("heard", line.get("event_id"), speaker, now)
                 conv.last_exchange_ms = now
                 conv.turns += 1
                 if is_farewell(line["text"]):
@@ -484,6 +484,20 @@ class AgentRuntime:
                 self._speakers_now.append(who)
             out.append("SPEECH_NEARBY")
         return out[:1]
+
+    def _passive(self, method: str, *args: Any) -> Any:
+        """Call the passive HORIZON observer; an error there is recorded, never raised (D-165)."""
+        if self.horizon is None or self.horizon_errors:
+            return None
+        try:
+            return getattr(self.horizon, method)(*args)
+        except Exception as exc:   # noqa: BLE001 - a passive layer must not stop the agent
+            self.horizon_errors.append({"at_ms": self.ws.now_ms, "method": method,
+                                        "error": f"{type(exc).__name__}: {exc}"[:300]})
+            return None
+
+    def _formed_in(self, subject: str | None, now_ms: int) -> dict[str, Any] | None:
+        return self._passive("formed_in", subject, now_ms)
 
     def _kept_words(self) -> list[str]:
         """D-164: the partner's kept turns from earlier decisions (this decision's own lines are in heard_words)."""
@@ -1218,8 +1232,7 @@ class AgentRuntime:
         if self.conversation.partner != partner:
             self.continuity.clear("PARTNER_CHANGE", now)
         self.conversation = Conversation(partner, now, now, 0, False, {partner}, set(), set(), event_id)
-        if self.horizon is not None:
-            self.horizon.set_conversation(partner, "OPEN", now)
+        self._passive("set_conversation", partner, "OPEN", now)
 
     def _end_conversation(self, why: str) -> None:
         conv = self.conversation
@@ -1247,8 +1260,7 @@ class AgentRuntime:
         self.memory.summarized(set(conv.participants), conv.since_ms, self.ws.now_ms)
         self.continuity.clear("INTERACTION_END", self.ws.now_ms)
         self.conversation = Conversation()
-        if self.horizon is not None:
-            self.horizon.set_conversation(None, "NONE", self.ws.now_ms)
+        self._passive("set_conversation", None, "NONE", self.ws.now_ms)
 
     # ---------- deciding ----------
 
@@ -1327,8 +1339,7 @@ class AgentRuntime:
     def _job(self, triggers: list[str], packet: dict[str, Any], speakers: list[str | None] | None = None) -> DecisionJob:
         self._decisions += 1
         decision_id = f"dec_{self.agent_id}_{self._decisions:06d}"[:64]
-        if self.horizon is not None:
-            self.horizon.cut(decision_id, self.ws.now_ms, self.activity.kind if self.activity is not None else None, triggers)
+        self._passive("cut", decision_id, self.ws.now_ms, self.activity.kind if self.activity is not None else None, triggers)
         policy = self._policy_name()
         tier = self.tier
         assembled = None
@@ -1592,8 +1603,7 @@ class AgentRuntime:
 
     def on_result(self, result: dict[str, Any]) -> None:
         request_id = result["action_request_id"]
-        if self.horizon is not None:
-            self.horizon.on_result(result, self.ws.now_ms)
+        self._passive("on_result", result, self.ws.now_ms)
         self.results[request_id] = result
         if result["accepted"]:
             for rec in list(self._open_promotions):

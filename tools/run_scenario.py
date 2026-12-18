@@ -253,7 +253,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {state['avatar_id']} ended at ({state['x']:.1f}, {state['y']:.2f}, {state['z']:.1f}); links used: {links}")
     for line in result.godot_errors[:10]:
         print(f"  ERROR {line}")
-    ok = result.exit_code == 0 and not result.godot_errors and not s["sidecar_problems"] and not s["step_timeouts"]
+    integ = s.get("integrity") or {"valid": True, "problems": []}
+    if not integ["valid"]:
+        print("  INVALID RUN (D-165): " + "; ".join(integ["problems"][:4]))
+    ok = result.exit_code == 0 and not result.godot_errors and not s["sidecar_problems"] and not s["step_timeouts"] \
+        and integ["valid"]
     print("OK" if ok else "FAIL  see the run folder")
     return 0 if ok else 1
 

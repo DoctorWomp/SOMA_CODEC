@@ -56,6 +56,7 @@ class Sidecar:
         self.agent_scripts = agents          # agent id -> script name
         self.agents: dict[str, ScriptedAgent | AgentRuntime] = {}
         self.runtimes = runtimes or {}       # agent id -> AgentRuntime (G3a)
+        self.handler_errors = 0              # D-165: messages whose handling raised (each also a problem, up to 5)
         self.jitter_ms = jitter_ms           # test: random extra delay before answering (determinism checks)
         # G4a (D-93): the live viewer feed (range_service/viewer/feed.LiveFeed), or None. It only reads
         # what passes and appends to files; it never changes a message or a decision.
@@ -151,7 +152,16 @@ class Sidecar:
         self.connections += 1
         try:
             async for raw in ws:
-                await self._on_message(ws, raw)
+                try:
+                    await self._on_message(ws, raw)
+                except (ConnectionClosed, asyncio.CancelledError):
+                    raise
+                except Exception as exc:   # noqa: BLE001
+                    # G5b review P0 (D-165): one agent's error never drops the link for everyone; it is a
+                    # sidecar problem (the run is invalid), counted, and the next message is handled.
+                    self.handler_errors += 1
+                    if self.handler_errors <= 5:
+                        self._problem(f"handler error on {self._kind_of(raw)}: {type(exc).__name__}: {exc}"[:400])
         except ConnectionClosed:
             pass
         finally:
@@ -163,6 +173,15 @@ class Sidecar:
         self.record_dir.mkdir(parents=True, exist_ok=True)
         with (self.record_dir / name).open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(obj, sort_keys=True) + "\n")
+
+    @staticmethod
+    def _kind_of(raw: Any) -> str:
+        try:
+            env = json.loads(raw)
+            payload = env.get("payload") or {}
+            return f"{env.get('type')} for {payload.get('observer_id') or payload.get('agent_id') or '?'}"
+        except (TypeError, ValueError, AttributeError):
+            return "an unreadable message"
 
     def _problem(self, text: str) -> None:
         self.problems.append(text)
