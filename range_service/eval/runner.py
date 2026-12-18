@@ -165,6 +165,10 @@ class RunError(RuntimeError):
     pass
 
 
+class _NoHorizon:
+    cuts: list[dict[str, Any]] = []
+
+
 def _git_commit() -> str | None:
     try:
         out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, timeout=10)
@@ -880,6 +884,14 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     # ids each gave each person (D-143, FN-12).
     focal_here = [a for a in focal_ids(scenario) if a in runtimes]
     summary["addressing"] = addressing_summary(journal, focal_here)
+    # G5b/G5c (D-158, D-161): HORIZON in shadow: its cuts, FOCUS's proposals against the live wakes, and its
+    # cost per observer against HORIZON_BUILD_STRATEGY §6.3 (update p95 <= 1 ms, no model call, no prompt change).
+    from range_service.horizon.lanes import cost_summary, shadow_report   # noqa: PLC0415
+
+    cuts_all = [c for aid in sorted(runtimes) for c in (getattr(runtimes[aid], "horizon", None) or _NoHorizon).cuts]
+    summary["horizon"] = {"cuts": len(cuts_all), "shadow_focus": shadow_report(cuts_all),
+                          "cost": {aid: dict(cost_summary(runtimes[aid].horizon.cost_us), model_calls=0)
+                                   for aid in sorted(runtimes) if getattr(runtimes[aid], "horizon", None) is not None}}
     summary["identities"] = identity_report(run_dir, focal_here)
     errors = [line for line in lines if line.startswith(("ERROR", "SCRIPT ERROR"))]
     taint = []

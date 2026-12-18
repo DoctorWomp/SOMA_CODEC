@@ -55,7 +55,8 @@
         "answer",
         "intervention",
         "intervention_detail",
-        "truth_controller"
+        "truth_controller",
+        "horizon"
       ]
     },
     "t_ms": {
@@ -90,7 +91,8 @@
               "result",
               "delivery",
               "beacon",
-              "intervention"
+              "intervention",
+              "horizon"
             ]
           }
         }
@@ -359,6 +361,25 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "lane": {
+            "const": "horizon"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "observer": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "data": {
+            "$ref": "#/$defs/horizon"
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -464,6 +485,55 @@
               "outcome"
             ]
           }
+        }
+      }
+    },
+    "horizon": {
+      "description": "G5b/G5c (D-155 to D-163): one observer's HORIZON layers at one of its decisions, in words, from its cut (horizon/cuts.jsonl). Its own anonymous ids only; never whom a line was for. Shadow mode: nothing here acted on anything.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision_id",
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L8"
+      ],
+      "properties": {
+        "decision_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "L0": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "L1": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "L2": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "L3": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "L4": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "L5": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "L8": {
+          "type": "string",
+          "maxLength": 300
         }
       }
     }

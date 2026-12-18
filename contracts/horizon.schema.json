@@ -6,18 +6,197 @@
   "x-audience": "config",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "horizon_id", "trail"],
+  "required": [
+    "schema_version",
+    "horizon_id",
+    "trail"
+  ],
   "properties": {
-    "schema_version": {"$ref": "common.schema.json#/$defs/schema_version"},
-    "horizon_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,47}$"},
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "horizon_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,47}$"
+    },
     "trail": {
       "description": "L8 TRAIL (D-156, HS-12).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["window_ms", "keep_revisions"],
+      "required": [
+        "window_ms",
+        "keep_revisions"
+      ],
       "properties": {
-        "window_ms": {"description": "W: the cut holds evidence observed in [t0 - W, t0].", "type": "integer", "minimum": 500, "maximum": 60000},
-        "keep_revisions": {"type": "integer", "minimum": 1, "maximum": 64}
+        "window_ms": {
+          "description": "W: the cut holds evidence observed in [t0 - W, t0].",
+          "type": "integer",
+          "minimum": 500,
+          "maximum": 60000
+        },
+        "keep_revisions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      }
+    },
+    "lanes": {
+      "description": "G5c (D-160 to D-163): L1 HALO, L2 ECHO, L3 WAKE, L4 FOCUS in shadow and L5 CONTOUR v0 (lanes.py).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "halo",
+        "echo",
+        "wake",
+        "focus",
+        "contour",
+        "max_full_tracks"
+      ],
+      "properties": {
+        "halo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sectors",
+            "near_m"
+          ],
+          "properties": {
+            "sectors": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 16
+            },
+            "near_m": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "echo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_bearing_rad"
+          ],
+          "properties": {
+            "source_bearing_rad": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "wake": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "approach_m",
+            "trend_ms",
+            "moving_m_s"
+          ],
+          "properties": {
+            "approach_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "trend_ms": {
+              "type": "integer",
+              "minimum": 100
+            },
+            "moving_m_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "focus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "near_m",
+            "approach_within_m",
+            "cooldown_ms",
+            "partner_lost_ms",
+            "speech_m"
+          ],
+          "properties": {
+            "near_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "approach_within_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cooldown_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "partner_lost_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "speech_m": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "contour": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cluster_m",
+            "earshot_m",
+            "still_m_s",
+            "line_gap_m",
+            "line_angle_rad",
+            "route_margin_m",
+            "talk_ms"
+          ],
+          "properties": {
+            "cluster_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "earshot_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "still_m_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "line_gap_m": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "line_angle_rad": {
+              "type": "number",
+              "minimum": 0
+            },
+            "route_margin_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "talk_ms": {
+              "description": "Turn-taking between two people links them for this long (FN-1's 20 s silence limit).",
+              "type": "integer",
+              "minimum": 1000
+            }
+          }
+        },
+        "max_full_tracks": {
+          "description": "§6.3: tracks with full history per observer; the rest keep coverage only.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
       }
     }
   }

@@ -33,6 +33,23 @@ LANES = ("halo", "echo", "wake", "text", "dialogue")
 KEEP_FACTOR = 2           # buffers keep 2 W of history (a later cut never needs more)
 
 
+def _detail(item: dict[str, Any]) -> dict[str, Any]:
+    """What the G5c lanes read from a buffered item (never kept in a cut's evidence): where, how far, which
+    way, and for sounds and gestures their own features. Never the words, never whom a line was for."""
+    pos = item.get("position_estimate")
+    value = item.get("value") or {}
+    d: dict[str, Any] = {"kind": item["kind"], "track": item.get("track_id"),
+                         "pos": None if pos is None else (pos["x"], pos["z"]),
+                         "range_m": item.get("range_m"), "bearing_rad": item.get("bearing_rad"),
+                         "reason": item.get("validity_reason")}
+    if item["kind"] in ("AUDIO_SPEECH", "AUDIO_SPEECH_END", "AUDIO_SOUND"):
+        d.update(onset_ms=value.get("onset_ms"), voice=value.get("voice"), voice_reason=value.get("voice_reason"),
+                 chars=len(value.get("text") or ""))
+    elif item["kind"] in ("VISUAL_GESTURE", "VISUAL_EXPRESSION"):
+        d.update(gesture=value.get("gesture"), direction=value.get("direction"))
+    return d
+
+
 def key_of(item: dict[str, Any]) -> str:
     if item["kind"] == "VISUAL_PRESENCE" and item.get("track_id"):
         return f"track:{item['track_id']}"
@@ -69,7 +86,8 @@ class Trail:
             self.revs[key] = rev
             cause = "NEW" if rev == 1 else ("END" if item["kind"] == "AUDIO_SPEECH_END" else "UPDATE")
             self.items[lane].append({"id": item["observation_id"], "key": key, "observed_ms": int(item["observed_at_ms"]),
-                                     "arrived_ms": arrived, "rev": rev, "validity": item.get("validity")})
+                                     "arrived_ms": arrived, "rev": rev, "validity": item.get("validity"),
+                                     "detail": _detail(item)})
             self.revision_log.append((key, rev, cause, arrived))
         self._prune(arrived)
 

@@ -1301,7 +1301,7 @@ class AgentRuntime:
         self._decisions += 1
         decision_id = f"dec_{self.agent_id}_{self._decisions:06d}"[:64]
         if self.horizon is not None:
-            self.horizon.cut(decision_id, self.ws.now_ms, self.activity.kind if self.activity is not None else None)
+            self.horizon.cut(decision_id, self.ws.now_ms, self.activity.kind if self.activity is not None else None, triggers)
         policy = self._policy_name()
         tier = self.tier
         assembled = None

@@ -3021,8 +3021,8 @@ func test_layer_viewer_from_fixture() -> String:
 				return "Solo/Mute must look different from Bypass"
 		elif lv.lane_note(String(row["key"])).contains("not built (G5)"):
 			empty += 1
-	if built != 9 or empty != 9:                 # G4b: + the interventions lane
-		return "lanes: %d built, %d HORIZON lanes labelled not built (expected 9 and 9)" % [built, empty]
+	if built != 16 or empty != 2:                # G4b: + the interventions lane; G5b/G5c: L0-L5 and L8 built, L6 and L7 not
+		return "lanes: %d built, %d HORIZON lanes labelled not built (expected 16 and 2)" % [built, empty]
 	var version := store.version
 	lv.buttons["sight"]["mute"].button_pressed = true
 	lv.buttons["model"]["solo"].button_pressed = true

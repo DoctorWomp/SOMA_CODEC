@@ -58,6 +58,8 @@ Steps:
               G5b (D-150 to D-159): HORIZON's cuts of SB-14, SB-04 on A0 and with HAZE, and SB-12 LIVE
               rebuilt from their journals, alone and together; SB-14 (three observers, D-62 steps 1-2)
               against its evaluator fixture, each stream perturbed in turn; scripted input checked.
+              G5c (D-160 to D-163): the lanes and FOCUS's shadow wakes in every cut of the pulse runs, beside
+              the live triggers; CONTOUR v0 against truth on SB-06's talking pair; HORIZON's cost (§6.3).
               Runs with --filter only if the filter is part of "scenario_determinism".
 
 For the link tests, two sidecars run on 127.0.0.1 with a fresh session token for the duration
@@ -1030,6 +1032,54 @@ def g5b_checks(results: dict) -> tuple[list[str], str]:
     return problems, "; ".join(notes)
 
 
+def g5c_checks(results: dict) -> tuple[list[str], str]:
+    """G5c (D-160 to D-163): every cut of the pulse runs carries the lanes and FOCUS's shadow wakes beside
+    the live triggers; CONTOUR v0 against evaluator truth on SB-06's scripted pair (Visitors Y and Z talk,
+    Robot R waits beside them); HORIZON's cost per update within §6.3 (p95 <= 1 ms CPU, no model call)."""
+    problems: list[str] = []
+    rows = []
+    for name in ("SB06_LONG_WAIT_0", "SB08_PERIPHERAL_SPEAKER_0", "SB06_fake_0", "SB04_a0"):
+        r = results[name]
+        cuts = _jsonl(r.run_dir / "horizon" / "cuts.jsonl")
+        for c in cuts:
+            layers = c.get("layers") or {}
+            missing = [k for k in ("L1_halo", "L2_echo", "L3_wake", "L4_focus_shadow", "L5_contour") if k not in layers]
+            if missing or layers["L4_focus_shadow"]["live_triggers"] is None:
+                problems.append(f"{name}: {c['decision_id']} lacks {missing or 'the live triggers'}")
+                break
+        rep = (r.summary.get("horizon") or {}).get("shadow_focus", {}).get("robot_r")
+        if rep:
+            rows.append(f"{name} Robot R: {rep['decisions']} decisions, {rep['event_decisions']} woken by an event, "
+                        f"shadow agreed {rep['agreed']} / missed {rep['missed']}, {rep['proposals']} proposals "
+                        f"({rep['extra']} not followed)")
+        for agent, cost in ((r.summary.get("horizon") or {}).get("cost") or {}).items():
+            if cost["p95_us"] is not None and cost["p95_us"] > 1000:
+                problems.append(f"{name}: {agent}'s HORIZON update p95 {cost['p95_us']} us > 1 ms (§6.3)")
+            if cost["model_calls"]:
+                problems.append(f"{name}: HORIZON made model calls")
+    # CONTOUR against truth: SB-06's Y and Z (they take turns) seen by Robot R, which is not in their group.
+    r = results["SB06_LONG_WAIT_0"]
+    truth = json.loads((r.run_dir / "viewer" / "truth_tracks.json").read_text(encoding="utf-8"))["robot_r"]
+    pair, wrong = 0, 0
+    for c in _jsonl(r.run_dir / "horizon" / "cuts.jsonl"):
+        if c["agent_id"] != "robot_r":
+            continue
+        for cl in c["layers"]["L5_contour"]["clusters"]:
+            who = sorted(truth.get(m, "?") for m in cl["members"])
+            if who == ["visitor_y", "visitor_z"]:
+                pair += 1
+                if cl["with_self"] or cl["observer"] != "BYSTANDER":
+                    wrong += 1
+            elif "visitor_z" in who and cl["with_self"]:
+                wrong += 1                                   # Robot R never talked with Z
+    if not pair or wrong:
+        problems.append(f"SB06 CONTOUR: Y and Z as a group in {pair} of Robot R's cuts, {wrong} placing Robot R wrongly")
+    costs = [c["p95_us"] for name in ("SB06_LONG_WAIT_0", "SB04_a0") for c in
+             ((results[name].summary.get("horizon") or {}).get("cost") or {}).values() if c["p95_us"] is not None]
+    return problems, ("; ".join(rows) + f"; CONTOUR: Robot R saw Y and Z as a group in {pair} cut(s), always as a bystander; "
+                      f"HORIZON update p95 at most {max(costs) if costs else '?'} us CPU (limit 1000), 0 model calls")
+
+
 def _jsonl(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.is_file() else []
 
@@ -1663,6 +1713,8 @@ def scenario_checks(godot: str) -> int:
         problems += g5a_problems
         g5b_problems, g5b_note = g5b_checks(everything)
         problems += g5b_problems
+        g5c_problems, g5c_note = g5c_checks(everything)
+        problems += g5c_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1678,6 +1730,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  G4c-2: {g4c2_note}")
         print(f"  PASS  G5a: {g5a_note}")
         print(f"  PASS  G5b: {g5b_note}")
+        print(f"  PASS  G5c: {g5c_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)

@@ -14,12 +14,15 @@ together (D-62's first experiment, B5).
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from range_service.horizon.anchor import Anchor, zone_at
+from range_service.horizon.lanes import DEFAULTS as LANE_DEFAULTS
+from range_service.horizon.lanes import Lanes
 from range_service.horizon.trail import Trail
 
-DEFAULTS = {"trail": {"window_ms": 5000, "keep_revisions": 8}}
+DEFAULTS = {"trail": {"window_ms": 5000, "keep_revisions": 8}, "lanes": LANE_DEFAULTS}
 
 
 class HorizonObserver:
@@ -34,8 +37,9 @@ class HorizonObserver:
         self.inputs: list[dict[str, Any]] = []
         self.cuts: list[dict[str, Any]] = []
         self.probes: list[dict[str, Any]] = []   # replay only: a snapshot after every packet (B5)
+        self.cost_us: list[int] = []             # live only: CPU time of each packet's update, microseconds
         self.sent: dict[str, dict[str, Any]] = {}
-        self.lanes = None              # G5c: the lane builders (lanes.py), attached by ``with_lanes``
+        self.lanes = Lanes(body, cfg.get("lanes") or LANE_DEFAULTS)   # G5c (D-160 to D-163): L1-L5, in shadow
         self.now_ms = 0
 
     # ---------- inputs ----------
@@ -43,7 +47,9 @@ class HorizonObserver:
     def on_packet(self, packet: dict[str, Any]) -> None:
         self.now_ms = int(packet["sim_time_ms"])
         self.inputs.append({"k": "P", "t": self.now_ms})
+        started = time.thread_time_ns()
         self._packet(packet)
+        self.cost_us.append((time.thread_time_ns() - started) // 1000)   # §6.3: this thread's CPU time per update (never in a cut)
 
     def _packet(self, packet: dict[str, Any]) -> None:
         self.now_ms = int(packet["sim_time_ms"])
@@ -89,17 +95,19 @@ class HorizonObserver:
 
     # ---------- the cut ----------
 
-    def cut(self, decision_id: str, t0: int, activity: str | None) -> dict[str, Any]:
-        self.inputs.append({"k": "C", "decision_id": decision_id, "t": t0, "activity": activity})
-        return self._cut(decision_id, t0, activity)
+    def cut(self, decision_id: str, t0: int, activity: str | None, triggers: list[str] | None = None) -> dict[str, Any]:
+        """The cut at a decision; ``triggers``: what woke the live decision (logged beside FOCUS's shadow wakes)."""
+        self.inputs.append({"k": "C", "decision_id": decision_id, "t": t0, "activity": activity,
+                            "triggers": list(triggers or [])})
+        return self._cut(decision_id, t0, activity, triggers)
 
-    def _cut(self, decision_id: str, t0: int, activity: str | None) -> dict[str, Any]:
+    def _cut(self, decision_id: str, t0: int, activity: str | None, triggers: list[str] | None = None) -> dict[str, Any]:
         self.anchor.set_activity(activity)
         rec = {"schema_version": "1.0", "agent_id": self.agent_id, "decision_id": decision_id,
                "anchor": self.anchor.state(t0)}
         rec.update(self.trail.cut(t0))
         if self.lanes is not None:
-            rec.update(self.lanes.cut(t0, self, rec))
+            rec.update(self.lanes.cut(t0, self, rec, consume=True, triggers=list(triggers or [])))
         self.cuts.append(rec)
         return rec
 
@@ -108,7 +116,7 @@ class HorizonObserver:
         rec = {"agent_id": self.agent_id, "t": t0, "anchor": self.anchor.state(t0)}
         rec.update(self.trail.cut(t0))
         if self.lanes is not None:
-            rec.update(self.lanes.cut(t0, self, rec))
+            rec.update(self.lanes.cut(t0, self, rec, consume=False))
         return rec
 
     # ---------- replay ----------
@@ -130,4 +138,4 @@ class HorizonObserver:
             self.trail.add_dialogue(entry["event"] or "line", entry["who"] or "unplaced", entry["t"],
                                     self.formed_in(entry["who"], entry["t"]))
         elif k == "C":
-            self._cut(entry["decision_id"], entry["t"], entry["activity"])
+            self._cut(entry["decision_id"], entry["t"], entry["activity"], entry.get("triggers"))

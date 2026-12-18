@@ -6,3 +6,10 @@ horizon_id: horizon
 trail:                       # L8 TRAIL (D-156)
   window_ms: 5000            # W (HS-12): the cut holds evidence observed in [t0 - W, t0]; a named condition sweeps it
   keep_revisions: 8          # revisions of one key kept per cut record
+lanes:                       # G5c, in shadow (D-160 to D-163): logged in each cut, never acted on
+  halo: {sectors: 8, near_m: 3.5}                  # L1: eight sectors; OCCUPIED within near_m; outside the view cone UNKNOWN
+  echo: {source_bearing_rad: 0.35}                 # L2: people in view this close to a sound's bearing are its candidates
+  wake: {approach_m: 0.3, trend_ms: 1000, moving_m_s: 0.3}   # L3: approach / depart over trend_ms; moving above this speed
+  focus: {near_m: 3.5, speech_m: 6.0, approach_within_m: 2.5, cooldown_ms: 5000, partner_lost_ms: 3000}   # L4 shadow wakes: a track new within near_m, placed speech within speech_m
+  contour: {cluster_m: 2.0, earshot_m: 3.5, still_m_s: 0.3, line_gap_m: [0.5, 1.5], line_angle_rad: 0.45, route_margin_m: 0.6, talk_ms: 20000}   # L5 v0
+  max_full_tracks: 8         # HORIZON_BUILD_STRATEGY §6.3: full history for at most 8 tracks per observer
