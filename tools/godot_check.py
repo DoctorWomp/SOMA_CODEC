@@ -983,7 +983,12 @@ def g5b_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     """G5b (D-155 to D-159): SB-14 (three observers and a peripheral speaker), twice (the second with
     random sidecar delays)."""
     return {"SB14": {"scenario": "SB14_THREE_OBSERVERS"},
-            "SB14_b": {"scenario": "SB14_THREE_OBSERVERS", "jitter": 25}}, {}
+            "SB14_b": {"scenario": "SB14_THREE_OBSERVERS", "jitter": 25},
+            # Part D (D-164): the owner's escort case on A0 with continuity on.
+            "SB12_a8_a0_cont": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                                "viewer": "closed", "options": {"senses": "A0", "continuity": "PARTNER"},
+                                "participant": {"as": "visitor_x", "entry": "DECLARED",
+                                                "script": "sb12_follow_over_here.jsonl"}}}, {}
 
 
 def g5b_checks(results: dict) -> tuple[list[str], str]:
@@ -1025,6 +1030,19 @@ def g5b_checks(results: dict) -> tuple[list[str], str]:
         p = parity(a.run_dir, agent)
         problems += [f"SB14 parity: {x}" for x in p["problems"]]
         changed.append(f"{agent} {p.get('perturbed', {}).get('own_snapshots_changed')}")
+    # Part D (D-164): the rear line from behind still reaches exactly one decision; nothing stored.
+    r = results["SB12_a8_a0_cont"]
+    st = (r.summary.get("participant") or {}).get("stimuli")
+    if st is None or not st["valid"]:
+        problems.append(f"SB12_a8_a0_cont: INCONCLUSIVE, its scripted input did not happen: {st and st['reason']}")
+    rows = [x for x in _jsonl(r.run_dir / "sidecar" / "prompts.jsonl") if x["decision_id"].startswith("dec_robot_r_")]
+    holding = [x for x in rows if OWNER_LINE in x["prompt"]]
+    memory = json.loads((r.run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
+    if len(holding) != 1 or OWNER_LINE in json.dumps(memory.get("robot_r", [])):
+        problems.append(f"SB12_a8_a0_cont: the rear line is in {len(holding)} prompts (expected 1) or in memory")
+    cont = (r.summary.get("continuity") or {}).get("robot_r") or {}
+    notes.append(f"Part D on SB-12 (A0, --continuity partner): the line from behind in exactly 1 prompt, never stored; "
+                 f"lines kept {cont.get('KEEP', 0)}, not kept {cont.get('NOT_KEPT', 0)}, clears {cont.get('CLEARED', 0)}")
     notes.append(f"B5 (D-62 steps 1-2) on SB-14 {a.journal_sha256[:12]} (twice): each observer's packets as the fixture "
                  f"expects (first saw the speaker: " + ", ".join(f"{o} {v['first_seen_ms']}" for o, v in seen.items())
                  + " ms); alone and together identical; each robot's stream perturbed in turn, only its own outputs "

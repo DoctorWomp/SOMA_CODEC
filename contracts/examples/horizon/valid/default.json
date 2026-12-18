@@ -38,5 +38,11 @@
       "talk_ms": 20000
     },
     "max_full_tracks": 8
+  },
+  "continuity": {
+    "ttl_ms": 20000,
+    "recent_ms": 10000,
+    "competing_ms": 3000,
+    "max_lines": 3
   }
 }

@@ -45,6 +45,8 @@ from range_service.comms import disclosure
 from . import guardrails
 from . import activity as activities
 from .ambient import AmbientDisplay
+from .continuity import DEFAULTS as CONTINUITY_DEFAULTS
+from .continuity import Continuity
 from .pulse import (ESCORT_CLOSING_LINE, Digest, Event, IntentMonitor, Presence, Pulse, Survey, is_closing, is_invitation,
                     voice_key)
 from .cognition import FAR_FROM_FOCAL_M, LEVELS, NEAR_FOCAL_M, CognitionLevel, Signals
@@ -141,7 +143,8 @@ class AgentRuntime:
                  post_duty: bool = False, survey_area: dict[str, float] | None = None,
                  ambient: dict[str, str] | None = None, expression_holds: dict[str, int] | None = None,
                  style: dict[str, int] | None = None, places: dict[str, dict[str, float]] | None = None,
-                 senses: str = "AO", horizon: Any = None) -> None:
+                 senses: str = "AO", horizon: Any = None, continuity: str = "OFF",
+                 continuity_cfg: dict[str, Any] | None = None) -> None:
         self.agent_id = agent_id
         # G5b/G5c (D-155 to D-158): this observer's HORIZON instance (D-62), passive: fed what this agent
         # receives, asked for a cut at each decision, never read back (behaviour and journals unchanged).
@@ -151,6 +154,11 @@ class AgentRuntime:
         if senses not in ("AO", "A0"):
             raise ValueError(f"senses must be AO or A0, not {senses!r}")
         self.honest = senses == "A0"
+        # G5b Part D (D-164): keep an established partner's words briefly (opt-in, A0 only). OFF: the control.
+        if continuity not in ("OFF", "PARTNER"):
+            raise ValueError(f"continuity must be OFF or PARTNER, not {continuity!r}")
+        self.continuity = Continuity(enabled=continuity == "PARTNER" and self.honest,
+                                     cfg=dict(continuity_cfg or CONTINUITY_DEFAULTS))
         self.body = body
         self.focal = focal
         self.controller = controller
@@ -355,6 +363,11 @@ class AgentRuntime:
                     conv.closing = True
             triggers.append("ADDRESSED_SPEECH")
         if self.honest:
+            if self.continuity.enabled:
+                partner = self.conversation.partner
+                if partner is not None and (partner in p.lost_tracks or partner in p.back_tracks):
+                    self.continuity.clear("IDENTITY_UNCERTAIN", now)     # lost from view, or back re-associated
+                self.continuity.expire(now)
             triggers += self._honest_lines(p, now)
             conv = self.conversation
         if p.greetings:
@@ -448,6 +461,12 @@ class AgentRuntime:
         for line in p.lines:
             speaker = line["track_id"]
             line["partner_facing"] = speaker is not None and speaker == conv.partner and self.faces(line)
+            if self.continuity.enabled:
+                state = self.ws.tracks.get(speaker) if speaker is not None else None
+                self.continuity.consider(line, partner=conv.partner, facing=line["partner_facing"],
+                                         last_exchange_ms=conv.last_exchange_ms if conv.partner is not None else None,
+                                         since_ms=conv.since_ms if conv.partner is not None else None,
+                                         possibly_same=bool(state and state.identity_held), now_ms=now)
             if line["partner_facing"]:
                 if self.horizon is not None:
                     self.horizon.heard(line.get("event_id"), speaker, now)
@@ -465,6 +484,11 @@ class AgentRuntime:
                 self._speakers_now.append(who)
             out.append("SPEECH_NEARBY")
         return out[:1]
+
+    def _kept_words(self) -> list[str]:
+        """D-164: the partner's kept turns from earlier decisions (this decision's own lines are in heard_words)."""
+        fresh = {line["at_ms"] for line in self.ws.unresolved}
+        return self.continuity.lines(self.ws.now_ms, exclude_at=fresh)
 
     def heard_words(self) -> list[str]:
         """A0 (D-140): the lines heard since the last decision, for this decision's DECISION line only."""
@@ -1191,6 +1215,8 @@ class AgentRuntime:
 
     def _start_conversation(self, partner: str, event_id: str | None) -> None:
         now = self.ws.now_ms
+        if self.conversation.partner != partner:
+            self.continuity.clear("PARTNER_CHANGE", now)
         self.conversation = Conversation(partner, now, now, 0, False, {partner}, set(), set(), event_id)
         if self.horizon is not None:
             self.horizon.set_conversation(partner, "OPEN", now)
@@ -1219,6 +1245,7 @@ class AgentRuntime:
         # D-70 (owner 2026-11-19): the card now holds the conversation, so its raw heard items expire
         # after the retention window (unless tied to an open promise or a correction).
         self.memory.summarized(set(conv.participants), conv.since_ms, self.ws.now_ms)
+        self.continuity.clear("INTERACTION_END", self.ws.now_ms)
         self.conversation = Conversation()
         if self.horizon is not None:
             self.horizon.set_conversation(None, "NONE", self.ws.now_ms)
@@ -1323,7 +1350,8 @@ class AgentRuntime:
                 identity=self.identity, memory=self.memory, ws=self.ws, setting=self.setting, goal=goal,
                 triggers=self.trigger_words(triggers, speakers or []), participants=participants, topics=topics,
                 audience=disclosure.audience_from_packet(packet), rename=handles.rename if handles else None,
-                heard=self.heard_words() if self.honest else None)
+                heard=self.heard_words() if self.honest else None,
+                kept_words=self._kept_words() if self.continuity.enabled else None)
         if self.honest and tier == "C0":
             self.ws.take_unresolved()        # D-140: a decision without a prompt still uses them up
         self._me_hint = False

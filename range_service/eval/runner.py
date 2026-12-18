@@ -150,6 +150,7 @@ class RunOptions:
     npc_senses: str = "AO"             # G5a (D-137): the NPCs' arm (a named condition; AO unless asked)
     haze: list[str] = field(default_factory=list)   # G5a (D-142): the scenario's haze_conditions turned on, by name
     tracks: str = "DROP"               # G5a (D-143): DROP (main's 3 s drop-and-rename) or REASSOCIATE
+    continuity: str = "OFF"            # G5b Part D (D-164): OFF (the control: A0's one decision) or PARTNER
 
 
 @dataclass
@@ -227,6 +228,8 @@ def senses_tag_bits(opts: RunOptions) -> list[str]:
     # One HAZE condition by name; several by count (a run id has at most 64 characters; the manifest
     # and summary.json name them all).
     bits += [f"haze-{opts.haze[0]}"] if len(opts.haze) == 1 else [f"haze{len(opts.haze)}"] if opts.haze else []
+    if opts.continuity == "PARTNER":
+        bits.append("cont")
     return bits
 
 
@@ -354,6 +357,11 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
         raise RunError("--senses and --npc-senses must be AO (oracle, the default) or A0 (honest)")
     if opts.tracks not in ("DROP", "REASSOCIATE"):
         raise RunError("--tracks must be drop (the default) or reassociate")
+    if opts.continuity not in ("OFF", "PARTNER"):
+        raise RunError("--continuity must be off (the default, the control) or partner")
+    if opts.continuity == "PARTNER" and opts.senses != "A0":
+        raise RunError("--continuity partner applies to the honest arm: add --senses a0 (on AO the oracle keeps "
+                       "lines to Robot R as turns already)")
     offered = scenario.get("haze_conditions") or {}
     for name in opts.haze:
         if name not in offered:
@@ -789,7 +797,8 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         runtimes = build_runtimes(scenario, cs, gateway=models.focal, body_overrides=opts.body_overrides,
                                   tokenizer=tokenizer, npc_gateway=models.npc, npc_tokenizer=npc_tokenizer,
                                   prewarm=models.prewarm, pulse=cs.items["pulse"]["pulse"] if pulse_on else None,
-                                  seed=seed, declared_line=declared, senses=senses_by_avatar(opts, scenario))
+                                  seed=seed, declared_line=declared, senses=senses_by_avatar(opts, scenario),
+                                  continuity=opts.continuity)
         conditions_file = world_conditions(opts, scenario)
         if conditions_file:
             (run_dir / "world_conditions.json").write_text(json.dumps(conditions_file, indent=2, sort_keys=True) + "\n",
@@ -851,7 +860,14 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     from range_service.eval.live_diag import robot_breakdown   # noqa: PLC0415
 
     summary["conditions"] = dict(models.conditions)
-    summary["senses"] = {"focal": opts.senses, "npc": opts.npc_senses, "tracks": opts.tracks, "haze": list(opts.haze)}
+    summary["senses"] = {"focal": opts.senses, "npc": opts.npc_senses, "tracks": opts.tracks, "haze": list(opts.haze),
+                         "continuity": opts.continuity}
+    cont = {aid: runtimes[aid].continuity.log for aid in sorted(runtimes) if runtimes[aid].continuity.enabled}
+    if cont:
+        # D-164: each line considered for keeping (KEEP or NOT_KEPT and why) and each clear; counts in summary.
+        _write_jsonl(run_dir / "sidecar" / "continuity.jsonl", [dict(e, agent_id=a) for a, log in cont.items() for e in log])
+        summary["continuity"] = {a: {k: sum(1 for e in log if e["event"] == k) for k in ("KEEP", "NOT_KEPT", "CLEARED")}
+                                 for a, log in cont.items()}
     summary["gpu_guard"] = dict(models.guard.stats, npc_cap=models.guard.npc_cap, hold=models.guard.hold) \
         if models.guard is not None else None
     summary["vram_hygiene"] = hygiene

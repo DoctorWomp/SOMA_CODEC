@@ -13,3 +13,8 @@ lanes:                       # G5c, in shadow (D-160 to D-163): logged in each c
   focus: {near_m: 3.5, speech_m: 6.0, approach_within_m: 2.5, cooldown_ms: 5000, partner_lost_ms: 3000}   # L4 shadow wakes: a track new within near_m, placed speech within speech_m
   contour: {cluster_m: 2.0, earshot_m: 3.5, still_m_s: 0.3, line_gap_m: [0.5, 1.5], line_angle_rad: 0.45, route_margin_m: 0.6, talk_ms: 20000}   # L5 v0
   max_full_tracks: 8         # HORIZON_BUILD_STRATEGY §6.3: full history for at most 8 tracks per observer
+continuity:                  # G5b Part D (D-164): only with --continuity partner on A0 (off: the control, A0's one decision)
+  ttl_ms: 20000              # a kept turn expires after this (or at a partner change, an uncertain identity, the interaction's end)
+  recent_ms: 10000           # kept only after an exchange with that partner this recently
+  competing_ms: 3000         # never kept when someone else spoke this recently
+  max_lines: 3

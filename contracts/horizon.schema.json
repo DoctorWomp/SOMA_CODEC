@@ -198,6 +198,37 @@
           "maximum": 8
         }
       }
+    },
+    "continuity": {
+      "description": "G5b Part D (D-164), used only with --continuity partner on A0: an established partner's words kept briefly.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ttl_ms",
+        "recent_ms",
+        "competing_ms",
+        "max_lines"
+      ],
+      "properties": {
+        "ttl_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "recent_ms": {
+          "type": "integer",
+          "minimum": 1000
+        },
+        "competing_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      }
     }
   }
 }
