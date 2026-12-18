@@ -459,15 +459,21 @@ class AgentRuntime:
         The words reach the next decision only (WorkingSet.unresolved, D-140): never memory or topics."""
         conv = self.conversation
         out: list[str] = []
-        for line in p.lines:
+        # D-168: every line of this packet is judged against all the others before anything changes, so a
+        # tie (two voices, one onset) gives the same answer in either order.
+        sources = [line["track_id"] for line in p.lines]
+        before = (conv.partner, conv.last_exchange_ms, conv.since_ms)
+        for k, line in enumerate(p.lines):
             speaker = line["track_id"]
             line["partner_facing"] = speaker is not None and speaker == conv.partner and self.faces(line)
             if self.continuity.enabled:
                 state = self.ws.tracks.get(speaker) if speaker is not None else None
-                self.continuity.consider(line, partner=conv.partner, facing=line["partner_facing"],
-                                         last_exchange_ms=conv.last_exchange_ms if conv.partner is not None else None,
-                                         since_ms=conv.since_ms if conv.partner is not None else None,
-                                         possibly_same=bool(state and state.identity_held), now_ms=now)
+                self.continuity.consider(line, partner=before[0], facing=speaker is not None and speaker == before[0]
+                                         and self.faces(line),
+                                         last_exchange_ms=before[1] if before[0] is not None else None,
+                                         since_ms=before[2] if before[0] is not None else None,
+                                         possibly_same=bool(state and state.identity_held), now_ms=now,
+                                         simultaneous=sources[:k] + sources[k + 1:])
             if line["partner_facing"]:
                 self._passive("heard", line.get("event_id"), speaker, now)
                 conv.last_exchange_ms = now
@@ -483,6 +489,7 @@ class AgentRuntime:
             if who not in self._speakers_now:
                 self._speakers_now.append(who)
             out.append("SPEECH_NEARBY")
+        self.continuity.heard(sources, now)
         return out[:1]
 
     def _passive(self, method: str, *args: Any) -> Any:
