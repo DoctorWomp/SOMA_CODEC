@@ -136,6 +136,60 @@
           ]
         }
       }
+    },
+    "formed_in": {
+      "description": "G5b (HS-30, D-157): where the item was formed, from its owner's HORIZON observer: its subject (an observer-local track id, or null), the situation then (the conversation partner and its state, the map zone of the owner's pose) and the time. Optional (absent without HORIZON). Never rendered into a prompt.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "situation",
+        "at_ms"
+      ],
+      "properties": {
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "situation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "partner",
+            "conversation",
+            "zone"
+          ],
+          "properties": {
+            "partner": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            },
+            "conversation": {
+              "enum": [
+                "NONE",
+                "OPEN"
+              ]
+            },
+            "zone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            }
+          }
+        },
+        "at_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   },
   "allOf": [

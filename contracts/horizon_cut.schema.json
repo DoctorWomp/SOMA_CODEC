@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.soma-range.invalid/v1/horizon_cut.schema.json",
+  "title": "HORIZON cut",
+  "description": "One line of a run's horizon/cuts.jsonl (G5b B3, D-158): an observer's HORIZON state at one of its decisions. L0 ANCHOR's self-state from the host's own data; L8 TRAIL's evidence per lane (only what had arrived by the deadline t0 and was observed in [t0 - W, t0]), coverage, ages and revision order; the situation and its boundaries (HS-30). From G5c (D-160 to D-163) also `layers`: L1 HALO, L2 ECHO, L3 WAKE, L4 FOCUS's shadow wake and L5 CONTOUR v0. Evaluator-level (observer-local track ids; nothing reaches an agent). Missing values are null with a reason, never 0.",
+  "x-audience": "evaluator",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "agent_id", "decision_id", "t0_ms", "window_ms", "anchor", "lanes", "revision_order", "situation", "boundaries"],
+  "properties": {
+    "schema_version": {"$ref": "common.schema.json#/$defs/schema_version"},
+    "agent_id": {"$ref": "common.schema.json#/$defs/id"},
+    "decision_id": {"type": "string", "minLength": 1, "maxLength": 64},
+    "t0_ms": {"type": "integer", "minimum": 0},
+    "window_ms": {"type": "integer", "minimum": 1},
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pose", "pose_reason", "pose_age_ms", "head", "body", "activity", "outputs", "motion"],
+      "properties": {
+        "pose": {"oneOf": [{"type": "null"}, {"type": "object", "required": ["x", "y", "z", "yaw_rad"]}]},
+        "pose_reason": {"enum": [null, "NO_PACKET_YET"]},
+        "pose_age_ms": {"type": ["integer", "null"]},
+        "head": {"type": ["object", "null"]},
+        "body": {"type": "object", "required": ["body_id", "moves", "capabilities"]},
+        "activity": {"type": ["string", "null"]},
+        "outputs": {"type": "object", "additionalProperties": false, "required": ["speaking", "gesture", "expression"],
+                    "properties": {"speaking": {"type": "boolean"}, "gesture": {"type": ["string", "null"]}, "expression": {"type": ["string", "null"]}}},
+        "motion": {"type": "object", "required": ["state"],
+                   "properties": {"state": {"enum": ["NO_COMMAND", "MOVING", "ARRIVED", "NO_PROGRESS", "BLOCKED", "FOLLOWING_TARGET"]}}}
+      }
+    },
+    "lanes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["halo", "echo", "wake", "text", "dialogue"],
+      "patternProperties": {"^(halo|echo|wake|text|dialogue)$": {"$ref": "#/$defs/lane"}}
+    },
+    "revision_order": {"type": "array", "items": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "integer", "minimum": 1}, {"enum": ["NEW", "UPDATE", "END", "CONTEXT"]}], "minItems": 3, "maxItems": 3}},
+    "situation": {"$ref": "#/$defs/situation"},
+    "boundaries": {"type": "array", "items": {"type": "object", "required": ["at_ms", "from", "to", "expired", "kind"]}},
+    "layers": {"description": "G5c (D-160 to D-163): the lanes, FOCUS's shadow wake and CONTOUR v0 at this cut.", "type": "object"}
+  },
+  "$defs": {
+    "situation": {"type": "object", "additionalProperties": false, "required": ["partner", "conversation", "zone"],
+                  "properties": {"partner": {"type": ["string", "null"]}, "conversation": {"enum": ["NONE", "OPEN"]}, "zone": {"type": ["string", "null"]}}},
+    "lane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidence", "coverage", "newest_age_ms", "oldest_age_ms"],
+      "properties": {
+        "evidence": {"type": "object"},
+        "coverage": {"type": "object", "additionalProperties": false, "required": ["state", "reason", "packets_in_window"],
+                     "properties": {"state": {"enum": ["OBSERVED", "NONE_OBSERVED", "UNKNOWN"]}, "reason": {"enum": [null, "NO_PACKET_IN_WINDOW"]},
+                                    "packets_in_window": {"type": "integer", "minimum": 0}}},
+        "newest_age_ms": {"type": ["integer", "null"]},
+        "oldest_age_ms": {"type": ["integer", "null"]}
+      }
+    }
+  }
+}

@@ -110,6 +110,11 @@ const TESTS := [
 	"test_reassociation_by_where_and_when_g5a",
 	"test_reassociation_ambiguous_is_held_open_g5a",
 	"test_fn12_turning_away_and_back_keeps_the_track_g5a",
+	"test_ramp_probe_cases_direct_g5b",
+	"test_ramp_probe_cases_via_g5b",
+	"test_ramp_more_cases_g5b",
+	"test_ramp_cases_fail_without_the_repair_g5b",
+	"test_clear_way_past_an_avoidance_stall_g5b",
 ]
 
 ## Where tests write journals and packets for tools/godot_check.py to validate in Python.
@@ -141,6 +146,7 @@ const ALLOWED_GESTURES := {
 
 ## SB-05 setup: start beside the stairs, goal on the platform, so the stairs are by far
 ## the shorter way and only capability can explain the robot taking the ramp.
+const RampCases := preload("res://tests/ramp_cases.gd")
 const SB05_START := Vector3(18.5, 0.0, 2.5)
 const SB05_GOAL := Vector3(25.0, 0.6, 2.5)
 
@@ -3015,8 +3021,8 @@ func test_layer_viewer_from_fixture() -> String:
 				return "Solo/Mute must look different from Bypass"
 		elif lv.lane_note(String(row["key"])).contains("not built (G5)"):
 			empty += 1
-	if built != 9 or empty != 9:                 # G4b: + the interventions lane
-		return "lanes: %d built, %d HORIZON lanes labelled not built (expected 9 and 9)" % [built, empty]
+	if built != 16 or empty != 2:                # G4b: + the interventions lane; G5b/G5c: L0-L5 and L8 built, L6 and L7 not
+		return "lanes: %d built, %d HORIZON lanes labelled not built (expected 16 and 2)" % [built, empty]
 	var version := store.version
 	lv.buttons["sight"]["mute"].button_pressed = true
 	lv.buttons["model"]["solo"].button_pressed = true
@@ -5080,4 +5086,80 @@ func test_fn12_turning_away_and_back_keeps_the_track_g5a() -> String:
 		_node = null
 		for i in 3:
 			await get_tree().physics_frame
+	return ""
+
+
+# ---------- G5b Part A: the approach stall near a standing person (FN-14, D-153, D-154) ----------
+
+func _ramp_cases(approach: String, names := []) -> String:
+	var problems := []
+	for spec in RampCases.all_specs():
+		if String(spec["approach"]) != approach or (not names.is_empty() and not names.has(spec["name"])):
+			continue
+		if names.is_empty() and not RampCases.PROBE.any(func(r): return r[0] == spec["name"]):
+			continue
+		var m: Dictionary = await RampCases.run_case(get_tree(), self, spec)
+		print("RAMP %s %s: %s; top %s s, detours %d, re-plans %d, contact %d, max y %s, min gap %s, links %s" % [
+			approach, spec["name"], m["status"], m.get("top_s"), m.get("detours", -1), m.get("replans", -1),
+			m.get("contact_ticks", -1), m.get("max_y"), m.get("min_gap_m"), m.get("links")])
+		if not String(m["status"]) in ["CLEAN", "OBSERVE"]:
+			problems.append("%s %s: %s" % [approach, spec["name"], m["status"]])
+	return "; ".join(problems)
+
+
+## A1: the review's 11 probe cases, one MOVE_TO from (15, 10) to (22, 7). On main 5 stalled (X at (15, 8.5)
+## alone, with Visitor Y, and repeated; X near the mouth) or ended BLOCKED (X 0.5 m left), and the occupied
+## entrance listed the ramp twice with no crossing. Every case now reaches the top cleanly; the occupied
+## entrance still waits and blocks, never pushing and never on the ramp, with links_used [].
+func test_ramp_probe_cases_direct_g5b() -> String:
+	return await _ramp_cases("DIRECT")
+
+
+## A1: the same cases with the review's diagnostic control (first to (13.1, 8.0)): clean on main and now.
+func test_ramp_probe_cases_via_g5b() -> String:
+	return await _ramp_cases("VIA")
+
+
+## A2: the approach from the ramp's north side, the way down past the foot's corner, a moving follower
+## (reaches the top; may end waiting for a follower on its goal, never pushing), an entrance that clears
+## after 4 s (waits, then goes up), and a body without can_use_ramp (never goes up, never pushes).
+func test_ramp_more_cases_g5b() -> String:
+	return await _ramp_cases("DIRECT", ["north_corner", "down_past_foot_corner", "moving_follower", "mouth_clears",
+		"no_ramp_capability"])
+
+
+## The regression tests do test something: with the A3 repair off (main's behaviour) the probe's stall comes back.
+func test_ramp_cases_fail_without_the_repair_g5b() -> String:
+	Avatar.local_repair = false
+	var m: Dictionary = {}
+	for spec in RampCases.all_specs():
+		if spec["name"] == "X_only" and spec["approach"] == "DIRECT":
+			m = await RampCases.run_case(get_tree(), self, spec)
+	Avatar.local_repair = true
+	if String(m.get("status", "")) == "CLEAN" or not m.get("ever_stuck", false):
+		return "with the repair off, X at (15, 8.5) no longer stalls the approach: %s" % m
+	if float(m["top_s"]) < 17.0:
+		return "with the repair off the stall should cost about 7 s (top at 18.65 s on main), got %s s" % m["top_s"]
+	return ""
+
+
+## A3, the other half (G5b Part 0 found it in the step-away fixture): with Robot R and Visitor Y standing
+## 0.7 m apart at (15, 10) and (15.69, 10.11), local avoidance sent Visitor X, walking north from
+## (13.23, 9.28) to (13.5, 12.5), south instead: nobody was within clearance of its straight way. It now
+## follows its path once its progress stalls with nothing in the way, and gets there.
+func test_clear_way_past_an_avoidance_stall_g5b() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	w.spawn_avatar("robot_r", "wheeled_humanoid", Vector3(15, 0, 10), 0.0)
+	var x := w.spawn_avatar("visitor_x", "human_walker", Vector3(13.23, 0, 9.28), 1.78)
+	w.spawn_avatar("visitor_y", "human_walker", Vector3(15.69, 0, 10.11), 0.0)
+	await _ticks(6)
+	_host_move(w, "visitor_x", Vector3(13.5, 0, 12.5))
+	await _run([x], 60 * 10, _all_idle([x]))
+	if not x.last_goal_reached:
+		return "Visitor X did not get to (13.5, 12.5): it is at %s (bypassed %d ticks)" % [_v(x.global_position), x.avoidance_bypassed_ticks]
+	if x.avoidance_bypassed_ticks == 0:
+		return "Visitor X got there without the bypass: the stall did not reproduce"
+	for id in x.contacts:
+		if int(x.contacts[id]) > 0:
+			return "Visitor X touched %s on the way" % id
 	return ""

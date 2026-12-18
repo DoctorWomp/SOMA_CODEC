@@ -1,0 +1,217 @@
+{
+  "agent_id": "visitor_p",
+  "anchor": {
+    "activity": null,
+    "body": {
+      "body_id": "human_walker",
+      "capabilities": {
+        "can_access_staff_areas": false,
+        "can_gesture": true,
+        "can_grab": true,
+        "can_sit": true,
+        "can_speak": true,
+        "can_use_elevator": true,
+        "can_use_pa": false,
+        "can_use_ramp": true,
+        "can_use_stairs": true,
+        "can_walk": true
+      },
+      "head": "FIXED",
+      "kind": "HUMAN_WALKER",
+      "max_speed_m_s": 1.4,
+      "moves": "stairs and ramp"
+    },
+    "head": {
+      "fixed": true
+    },
+    "motion": {
+      "state": "NO_COMMAND"
+    },
+    "outputs": {
+      "expression": null,
+      "gesture": null,
+      "speaking": false
+    },
+    "pose": {
+      "x": 22.1727,
+      "y": 0.001,
+      "yaw_rad": -0.6428,
+      "z": 12.4269
+    },
+    "pose_age_ms": 0,
+    "pose_reason": null
+  },
+  "boundaries": [],
+  "decision_id": "dec_visitor_p_000003",
+  "lanes": {
+    "dialogue": {
+      "coverage": {
+        "packets_in_window": 51,
+        "reason": null,
+        "state": "NONE_OBSERVED"
+      },
+      "evidence": {},
+      "newest_age_ms": null,
+      "oldest_age_ms": null
+    },
+    "echo": {
+      "coverage": {
+        "packets_in_window": 51,
+        "reason": null,
+        "state": "NONE_OBSERVED"
+      },
+      "evidence": {},
+      "newest_age_ms": null,
+      "oldest_age_ms": null
+    },
+    "halo": {
+      "coverage": {
+        "packets_in_window": 51,
+        "reason": null,
+        "state": "OBSERVED"
+      },
+      "evidence": {
+        "track:anon_z5caem2g8e": {
+          "first": "obs_000116",
+          "last": "obs_000116",
+          "revisions": [
+            1
+          ],
+          "validity": "DEGRADED"
+        }
+      },
+      "newest_age_ms": 0,
+      "oldest_age_ms": 0
+    },
+    "text": {
+      "coverage": {
+        "packets_in_window": 51,
+        "reason": null,
+        "state": "NONE_OBSERVED"
+      },
+      "evidence": {},
+      "newest_age_ms": null,
+      "oldest_age_ms": null
+    },
+    "wake": {
+      "coverage": {
+        "packets_in_window": 51,
+        "reason": null,
+        "state": "NONE_OBSERVED"
+      },
+      "evidence": {},
+      "newest_age_ms": null,
+      "oldest_age_ms": null
+    }
+  },
+  "revision_order": [
+    [
+      "track:anon_3hhmf0sq41",
+      21,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      22,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      23,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      24,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      25,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      26,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      27,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      28,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      29,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      30,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      31,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      32,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      33,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      34,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      35,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      36,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      37,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      38,
+      "UPDATE"
+    ],
+    [
+      "track:anon_3hhmf0sq41",
+      39,
+      "UPDATE"
+    ],
+    [
+      "track:anon_z5caem2g8e",
+      1,
+      "NEW"
+    ]
+  ],
+  "schema_version": "1.0",
+  "situation": {
+    "conversation": "NONE",
+    "partner": null,
+    "zone": "main_floor"
+  },
+  "t0_ms": 15100,
+  "window_ms": 5000
+}

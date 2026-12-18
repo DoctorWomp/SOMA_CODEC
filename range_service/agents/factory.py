@@ -16,6 +16,8 @@ from typing import Any
 
 from range_service import expressions as expression_rules
 from range_service.configs import ConfigSet
+from range_service.horizon.observer import DEFAULTS as HORIZON_DEFAULTS
+from range_service.horizon.observer import HorizonObserver
 
 from .gateway import ModelGateway
 from .runtime import AgentRuntime
@@ -91,7 +93,8 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
                    body_overrides: dict[str, str] | None = None, tokenizer: Tokenizer | None = None,
                    npc_gateway: ModelGateway | None = None, npc_tokenizer: Tokenizer | None = None,
                    prewarm: bool = True, pulse: dict[str, Any] | None = None, seed: int = 0,
-                   declared_line: str | None = None, senses: dict[str, str] | None = None) -> dict[str, AgentRuntime]:
+                   declared_line: str | None = None, senses: dict[str, str] | None = None,
+                   continuity: str = "OFF") -> dict[str, AgentRuntime]:
     """``pulse`` (G3c-2, D-61): the pulse settings for agents that decide for themselves (LLM_AGENT
     cast members and model-driven NPCs), or None for the G3a-G3c-1 behavior. G4c-1 (D-120, D-121): a
     HUMAN_INPUT avatar gets no runtime (a person drives it); ``declared_line`` (P1 by directive) is
@@ -130,5 +133,13 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
             own_private_goal=own_goal, prewarm=prewarm, pa_operator=avatar_id in scenario.get("pa_operators", []),
             pulse=pulse if (entry["controller"] == "LLM_AGENT" or agent_gateway is not None) else None, seed=seed,
             post=spawn_point(entry, game_map), post_duty=bool(entry.get("post_duty")), survey_area=floor_area(game_map),
-            places=places(game_map), senses=(senses or {}).get(avatar_id, "AO"))
+            places=places(game_map), senses=(senses or {}).get(avatar_id, "AO"),
+            horizon=HorizonObserver(avatar_id, body, game_map.get("zones", []), horizon_config(cs)),
+            continuity=continuity if focal else "OFF",          # G5b Part D (D-164): the focal agents only
+            continuity_cfg=horizon_config(cs).get("continuity"))
     return out
+
+
+def horizon_config(cs: ConfigSet) -> dict[str, Any]:
+    """configs/horizon.yaml (G5b, D-156), or the built-in defaults when a test config set has none."""
+    return (cs.items.get("horizon") or {}).get("horizon") or HORIZON_DEFAULTS

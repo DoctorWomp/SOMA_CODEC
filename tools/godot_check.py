@@ -55,6 +55,11 @@ Steps:
               whom a line was for (A6); SB-04 with every HAZE condition on; the owner's case on
               SB-12 LIVE, AO and A0 (A8); SB-12 LIVE stepping out of view three times, main's
               tracks against re-association (FN-12).
+              G5b (D-150 to D-159): HORIZON's cuts of SB-14, SB-04 on A0 and with HAZE, and SB-12 LIVE
+              rebuilt from their journals, alone and together; SB-14 (three observers, D-62 steps 1-2)
+              against its evaluator fixture, each stream perturbed in turn; scripted input checked.
+              G5c (D-160 to D-163): the lanes and FOCUS's shadow wakes in every cut of the pulse runs, beside
+              the live triggers; CONTOUR v0 against truth on SB-06's talking pair; HORIZON's cost (§6.3).
               Runs with --filter only if the filter is part of "scenario_determinism".
 
 For the link tests, two sidecars run on 127.0.0.1 with a fresh session token for the duration
@@ -974,6 +979,125 @@ def g5a_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     return first, {}
 
 
+def g5b_specs() -> tuple[dict[str, dict], dict[str, dict]]:
+    """G5b (D-155 to D-159): SB-14 (three observers and a peripheral speaker), twice (the second with
+    random sidecar delays)."""
+    return {"SB14": {"scenario": "SB14_THREE_OBSERVERS"},
+            "SB14_b": {"scenario": "SB14_THREE_OBSERVERS", "jitter": 25},
+            # Part D (D-164): the owner's escort case on A0 with continuity on.
+            "SB12_a8_a0_cont": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                                "viewer": "closed", "options": {"senses": "A0", "continuity": "PARTNER"},
+                                "participant": {"as": "visitor_x", "entry": "DECLARED",
+                                                "script": "sb12_follow_over_here.jsonl"}}}, {}
+
+
+def g5b_checks(results: dict) -> tuple[list[str], str]:
+    """G5b: B3, every cut of these runs rebuilt from the journal (alone and together), cuts match their
+    contract; B5, SB-14's packets against the evaluator fixture, alone vs together, one stream perturbed."""
+    from range_service.configs import load_and_check
+    from range_service.horizon.experiment import fixture_checks, parity
+    from range_service.horizon.replay import replay_run
+
+    problems: list[str] = []
+    notes: list[str] = []
+    cuts = 0
+    for name in ("SB14", "SB04_a0", "SB04_haze", "SB12_a8_a0", "SB12_regreet_reassoc"):
+        r = results[name]
+        for mode in ("solo", "concurrent"):
+            rep = replay_run(r.run_dir, mode)
+            if not rep["match"]:
+                problems.append(f"{name}: HORIZON replay ({mode}) differs: {rep['problems'][:2]}")
+        recorded = _jsonl(r.run_dir / "horizon" / "cuts.jsonl")
+        cuts += len(recorded)
+        for c in recorded:
+            for p in contracts_problems("horizon_cut", c)[:1]:
+                problems.append(f"{name}: {c['decision_id']}: {p}")
+        memory = json.loads((r.run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
+        unformed = [m["memory_id"] for items in memory.values() for m in items if "formed_in" not in m]
+        if unformed:
+            problems.append(f"{name}: memory items without formed_in (HS-30): {unformed[:3]}")
+    notes.append(f"B3: {cuts} cuts of SB-14, SB-04 on A0 (and with every HAZE condition), SB-12 LIVE rebuilt from "
+                 "their journals alone and together, identical; every memory item has formed_in")
+    a, b = results["SB14"], results["SB14_b"]
+    if a.journal_sha256 != b.journal_sha256:
+        problems.append(f"SB14 is not deterministic: {a.journal_sha256[:12]} vs {b.journal_sha256[:12]}")
+    cs, _ = load_and_check()
+    found, seen = fixture_checks(a.run_dir, REPO / "tests" / "fixtures" / "horizon" / "sb14_three_observers.yaml",
+                                 cs.items["bodies"])
+    problems += [f"SB14 fixture: {p}" for p in found]
+    changed = []
+    for agent in ("robot_legged", "robot_wheeled", "robot_quadruped"):
+        p = parity(a.run_dir, agent)
+        problems += [f"SB14 parity: {x}" for x in p["problems"]]
+        changed.append(f"{agent} {p.get('perturbed', {}).get('own_snapshots_changed')}")
+    # Part D (D-164): the rear line from behind still reaches exactly one decision; nothing stored.
+    r = results["SB12_a8_a0_cont"]
+    st = (r.summary.get("participant") or {}).get("stimuli")
+    if st is None or not st["valid"]:
+        problems.append(f"SB12_a8_a0_cont: INCONCLUSIVE, its scripted input did not happen: {st and st['reason']}")
+    rows = [x for x in _jsonl(r.run_dir / "sidecar" / "prompts.jsonl") if x["decision_id"].startswith("dec_robot_r_")]
+    holding = [x for x in rows if OWNER_LINE in x["prompt"]]
+    memory = json.loads((r.run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
+    if len(holding) != 1 or OWNER_LINE in json.dumps(memory.get("robot_r", [])):
+        problems.append(f"SB12_a8_a0_cont: the rear line is in {len(holding)} prompts (expected 1) or in memory")
+    cont = (r.summary.get("continuity") or {}).get("robot_r") or {}
+    notes.append(f"Part D on SB-12 (A0, --continuity partner): the line from behind in exactly 1 prompt, never stored; "
+                 f"lines kept {cont.get('KEEP', 0)}, not kept {cont.get('NOT_KEPT', 0)}, clears {cont.get('CLEARED', 0)}")
+    notes.append(f"B5 (D-62 steps 1-2) on SB-14 {a.journal_sha256[:12]} (twice): each observer's packets as the fixture "
+                 f"expects (first saw the speaker: " + ", ".join(f"{o} {v['first_seen_ms']}" for o, v in seen.items())
+                 + " ms); alone and together identical; each robot's stream perturbed in turn, only its own outputs "
+                 f"moved ({', '.join(changed)} snapshots)")
+    return problems, "; ".join(notes)
+
+
+def g5c_checks(results: dict) -> tuple[list[str], str]:
+    """G5c (D-160 to D-163): every cut of the pulse runs carries the lanes and FOCUS's shadow wakes beside
+    the live triggers; CONTOUR v0 against evaluator truth on SB-06's scripted pair (Visitors Y and Z talk,
+    Robot R waits beside them); HORIZON's cost per update within §6.3 (p95 <= 1 ms CPU, no model call)."""
+    problems: list[str] = []
+    rows = []
+    for name in ("SB06_LONG_WAIT_0", "SB08_PERIPHERAL_SPEAKER_0", "SB06_fake_0", "SB04_a0"):
+        r = results[name]
+        cuts = _jsonl(r.run_dir / "horizon" / "cuts.jsonl")
+        for c in cuts:
+            layers = c.get("layers") or {}
+            missing = [k for k in ("L1_halo", "L2_echo", "L3_wake", "L4_focus_shadow", "L5_contour") if k not in layers]
+            if missing or layers["L4_focus_shadow"]["live_triggers"] is None:
+                problems.append(f"{name}: {c['decision_id']} lacks {missing or 'the live triggers'}")
+                break
+        rep = (r.summary.get("horizon") or {}).get("shadow_focus", {}).get("robot_r")
+        if rep:
+            rows.append(f"{name} Robot R: {rep['decisions']} decisions, {rep['event_decisions']} woken by an event, "
+                        f"shadow agreed {rep['agreed']} / missed {rep['missed']}, {rep['proposals']} proposals "
+                        f"({rep['extra']} not followed)")
+        for agent, cost in ((r.summary.get("horizon") or {}).get("cost") or {}).items():
+            if cost["p95_us"] is not None and cost["p95_us"] > 1000:
+                problems.append(f"{name}: {agent}'s HORIZON update p95 {cost['p95_us']} us > 1 ms (§6.3)")
+            if cost["model_calls"]:
+                problems.append(f"{name}: HORIZON made model calls")
+    # CONTOUR against truth: SB-06's Y and Z (they take turns) seen by Robot R, which is not in their group.
+    r = results["SB06_LONG_WAIT_0"]
+    truth = json.loads((r.run_dir / "viewer" / "truth_tracks.json").read_text(encoding="utf-8"))["robot_r"]
+    pair, wrong = 0, 0
+    for c in _jsonl(r.run_dir / "horizon" / "cuts.jsonl"):
+        if c["agent_id"] != "robot_r":
+            continue
+        for cl in c["layers"]["L5_contour"]["clusters"]:
+            who = sorted(truth.get(m, "?") for m in cl["members"])
+            if who == ["visitor_y", "visitor_z"]:
+                pair += 1
+                if cl["with_self"] or cl["observer"] != "BYSTANDER":
+                    wrong += 1
+            elif "visitor_z" in who and cl["with_self"]:
+                wrong += 1                                   # Robot R never talked with Z
+    if not pair or wrong:
+        problems.append(f"SB06 CONTOUR: Y and Z as a group in {pair} of Robot R's cuts, {wrong} placing Robot R wrongly")
+    costs = [c["p95_us"] for name in ("SB06_LONG_WAIT_0", "SB04_a0") for c in
+             ((results[name].summary.get("horizon") or {}).get("cost") or {}).values() if c["p95_us"] is not None]
+    return problems, ("; ".join(rows) + f"; CONTOUR: Robot R saw Y and Z as a group in {pair} cut(s), always as a bystander; "
+                      f"HORIZON update p95 at most {max(costs) if costs else '?'} us CPU (limit 1000), 0 model calls")
+
+
 def _jsonl(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.is_file() else []
 
@@ -1048,6 +1172,10 @@ def g5a_checks(results: dict) -> tuple[list[str], str]:
                 break
         _, found = check_agent_records(r.run_dir)
         problems += [f"{name}: {p}" for p in found]
+        st = (r.summary.get("participant") or {}).get("stimuli")
+        if name.startswith("SB12") and (st is None or not st["valid"]):
+            # G5b Part 0 (D-152): a run whose scripted input did not happen tests nothing (INCONCLUSIVE).
+            problems.append(f"{name}: INCONCLUSIVE, its scripted input did not happen: {st and st['reason']}")
     notes.append(f"A6 leak test on A0 (Robot R and the NPCs, SB-04): {items} speech items, no addressee in any "
                  f"packet, trigger, prompt or memory; journal {a.journal_sha256[:12]} twice (one with random delays)")
     # D-142: every HAZE condition on at once.
@@ -1536,6 +1664,8 @@ def scenario_checks(godot: str) -> int:
         first.update(g4c2_first)
         g5a_first, g5a_second = g5a_specs()
         first.update(g5a_first)
+        g5b_first, _ = g5b_specs()
+        first.update(g5b_first)
         first.update(npc_first)
         first.update(pulse_first)
         first.update(director_first)
@@ -1599,6 +1729,10 @@ def scenario_checks(godot: str) -> int:
         problems += g4c2_problems
         g5a_problems, g5a_note = g5a_checks(everything)
         problems += g5a_problems
+        g5b_problems, g5b_note = g5b_checks(everything)
+        problems += g5b_problems
+        g5c_problems, g5c_note = g5c_checks(everything)
+        problems += g5c_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1613,6 +1747,8 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  G4c-1: {g4c_note}")
         print(f"  PASS  G4c-2: {g4c2_note}")
         print(f"  PASS  G5a: {g5a_note}")
+        print(f"  PASS  G5b: {g5b_note}")
+        print(f"  PASS  G5c: {g5c_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)

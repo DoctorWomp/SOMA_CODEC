@@ -150,6 +150,8 @@ class RunOptions:
     npc_senses: str = "AO"             # G5a (D-137): the NPCs' arm (a named condition; AO unless asked)
     haze: list[str] = field(default_factory=list)   # G5a (D-142): the scenario's haze_conditions turned on, by name
     tracks: str = "DROP"               # G5a (D-143): DROP (main's 3 s drop-and-rename) or REASSOCIATE
+    continuity: str = "OFF"            # G5b Part D (D-164): OFF (the control: A0's one decision) or PARTNER
+    foreground: str | None = None      # G5b B5 (D-159): this Robot R body is model-driven (LLM_AGENT) for D-62 step 3
 
 
 @dataclass
@@ -163,6 +165,10 @@ class RunResult:
 
 class RunError(RuntimeError):
     pass
+
+
+class _NoHorizon:
+    cuts: list[dict[str, Any]] = []
 
 
 def _git_commit() -> str | None:
@@ -223,6 +229,10 @@ def senses_tag_bits(opts: RunOptions) -> list[str]:
     # One HAZE condition by name; several by count (a run id has at most 64 characters; the manifest
     # and summary.json name them all).
     bits += [f"haze-{opts.haze[0]}"] if len(opts.haze) == 1 else [f"haze{len(opts.haze)}"] if opts.haze else []
+    if opts.continuity == "PARTNER":
+        bits.append("cont")
+    if opts.foreground:
+        bits.append(f"fg-{opts.foreground.replace('_', '-')}")
     return bits
 
 
@@ -267,6 +277,15 @@ def participant_scenario(scenario: dict[str, Any], opts: RunOptions) -> dict[str
     if opts.entry == "INCOGNITO":
         entry["spawn"] = INCOGNITO_SPAWN
     out["events"] = [e for e in out["events"] if e.get("actor") != opts.participant_as]
+    return out
+
+
+def foreground_scenario(scenario: dict[str, Any], avatar: str) -> dict[str, Any]:
+    """G5b B5 (D-159), D-62 step 3: one Robot R body of a multi-body scenario (SB-14) is driven by the
+    model (LLM_AGENT), the others keep their scripted policy; rotate it between runs."""
+    out = copy.deepcopy(scenario)
+    entry = out["cast"][avatar]
+    entry["controller"], entry["policy"], entry["pin_cognition"] = "LLM_AGENT", "LLM", True
     return out
 
 
@@ -350,6 +369,15 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
         raise RunError("--senses and --npc-senses must be AO (oracle, the default) or A0 (honest)")
     if opts.tracks not in ("DROP", "REASSOCIATE"):
         raise RunError("--tracks must be drop (the default) or reassociate")
+    if opts.foreground is not None:
+        entry = scenario["cast"].get(opts.foreground)
+        if entry is None or entry.get("persona") != "robot_r" or entry.get("controller") in ("HUMAN_INPUT", "REPLAY_TAPE"):
+            raise RunError(f"--foreground: {opts.foreground!r} is not a Robot R body of {opts.scenario_id}")
+    if opts.continuity not in ("OFF", "PARTNER"):
+        raise RunError("--continuity must be off (the default, the control) or partner")
+    if opts.continuity == "PARTNER" and opts.senses != "A0":
+        raise RunError("--continuity partner applies to the honest arm: add --senses a0 (on AO the oracle keeps "
+                       "lines to Robot R as turns already)")
     offered = scenario.get("haze_conditions") or {}
     for name in opts.haze:
         if name not in offered:
@@ -718,8 +746,19 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     if problems:
         raise RunError("configs have problems; run: uv run python tools/validate_configs.py")
     scenario = check_options(opts, cs)
+    # G5b Part 0 (D-150): a run never launches Godot on a stale class cache (the owner's December 6 runs).
+    from range_service.eval.godot_import import ImportProblem, ensure_imported   # noqa: PLC0415
+
+    try:
+        imported = ensure_imported(opts.godot, REPO / "godot_app")
+    except ImportProblem as exc:
+        raise RunError(str(exc)) from exc
+    if imported != "fresh":
+        print(f"NOTE  Godot project {imported}")
     if opts.seat == "PARTICIPANT":
         scenario = participant_scenario(scenario, opts)
+    if opts.foreground:
+        scenario = foreground_scenario(scenario, opts.foreground)
     tape = cs.items["tapes"][opts.tape] if opts.tape else None
     if tape is not None:
         from range_service.tapes import replay_scenario   # noqa: PLC0415
@@ -776,7 +815,8 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         runtimes = build_runtimes(scenario, cs, gateway=models.focal, body_overrides=opts.body_overrides,
                                   tokenizer=tokenizer, npc_gateway=models.npc, npc_tokenizer=npc_tokenizer,
                                   prewarm=models.prewarm, pulse=cs.items["pulse"]["pulse"] if pulse_on else None,
-                                  seed=seed, declared_line=declared, senses=senses_by_avatar(opts, scenario))
+                                  seed=seed, declared_line=declared, senses=senses_by_avatar(opts, scenario),
+                                  continuity=opts.continuity)
         conditions_file = world_conditions(opts, scenario)
         if conditions_file:
             (run_dir / "world_conditions.json").write_text(json.dumps(conditions_file, indent=2, sort_keys=True) + "\n",
@@ -818,6 +858,9 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     pulse_rows = [dict(e, agent_id=aid) for aid in sorted(runtimes) for e in runtimes[aid].pulse_log]
     if pulse_rows:
         _write_jsonl(run_dir / "pulse.jsonl", pulse_rows)
+    from range_service.horizon.replay import write_horizon   # noqa: PLC0415
+
+    write_horizon(run_dir, runtimes)          # G5b (D-158): each decision's cut, and the inputs that rebuild it
 
     journal_path = run_dir / "journal.jsonl"
     if not journal_path.is_file():
@@ -835,7 +878,14 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     from range_service.eval.live_diag import robot_breakdown   # noqa: PLC0415
 
     summary["conditions"] = dict(models.conditions)
-    summary["senses"] = {"focal": opts.senses, "npc": opts.npc_senses, "tracks": opts.tracks, "haze": list(opts.haze)}
+    summary["senses"] = {"focal": opts.senses, "npc": opts.npc_senses, "tracks": opts.tracks, "haze": list(opts.haze),
+                         "continuity": opts.continuity}
+    cont = {aid: runtimes[aid].continuity.log for aid in sorted(runtimes) if runtimes[aid].continuity.enabled}
+    if cont:
+        # D-164: each line considered for keeping (KEEP or NOT_KEPT and why) and each clear; counts in summary.
+        _write_jsonl(run_dir / "sidecar" / "continuity.jsonl", [dict(e, agent_id=a) for a, log in cont.items() for e in log])
+        summary["continuity"] = {a: {k: sum(1 for e in log if e["event"] == k) for k in ("KEEP", "NOT_KEPT", "CLEARED")}
+                                 for a, log in cont.items()}
     summary["gpu_guard"] = dict(models.guard.stats, npc_cap=models.guard.npc_cap, hold=models.guard.hold) \
         if models.guard is not None else None
     summary["vram_hygiene"] = hygiene
@@ -868,6 +918,14 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     # ids each gave each person (D-143, FN-12).
     focal_here = [a for a in focal_ids(scenario) if a in runtimes]
     summary["addressing"] = addressing_summary(journal, focal_here)
+    # G5b/G5c (D-158, D-161): HORIZON in shadow: its cuts, FOCUS's proposals against the live wakes, and its
+    # cost per observer against HORIZON_BUILD_STRATEGY §6.3 (update p95 <= 1 ms, no model call, no prompt change).
+    from range_service.horizon.lanes import cost_summary, shadow_report   # noqa: PLC0415
+
+    cuts_all = [c for aid in sorted(runtimes) for c in (getattr(runtimes[aid], "horizon", None) or _NoHorizon).cuts]
+    summary["horizon"] = {"cuts": len(cuts_all), "shadow_focus": shadow_report(cuts_all),
+                          "cost": {aid: dict(cost_summary(runtimes[aid].horizon.cost_us), model_calls=0)
+                                   for aid in sorted(runtimes) if getattr(runtimes[aid], "horizon", None) is not None}}
     summary["identities"] = identity_report(run_dir, focal_here)
     errors = [line for line in lines if line.startswith(("ERROR", "SCRIPT ERROR"))]
     taint = []
@@ -907,6 +965,12 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         rev = reveal_report(journal, opts.participant_as)   # P3 (D-126): times only (the words are in the journal)
         summary["participant"]["reveal"] = {k: v for k, v in rev.items() if k not in ("line", "reply")} if rev else None
         summary["participant"]["join_at_s"] = opts.join_at_s
+        if opts.participant_script is not None:
+            # G5b Part 0 (D-152): did the scripted input actually happen? (an invalid run tests nothing)
+            from range_service.eval.stimulus import load_script, stimulus_checks   # noqa: PLC0415
+
+            summary["participant"]["stimuli"] = stimulus_checks(journal, load_script(opts.participant_script),
+                                                                opts.participant_as)
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

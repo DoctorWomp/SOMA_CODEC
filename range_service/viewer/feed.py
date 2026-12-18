@@ -34,13 +34,16 @@ OBSERVER_FILE = "observer_feed.jsonl"
 EVALUATOR_FILE = "evaluator_truth.jsonl"
 TRUTH_TRACKS_FILE = "truth_tracks.json"
 OBSERVER_LANES = ("meta", "sight", "hearing", "tracks", "handles", "pulse", "decision", "action", "result",
-                  "delivery", "beacon", "intervention")
+                  "delivery", "beacon", "intervention", "horizon")
 EVALUATOR_LANES = ("truth_tracks", "truth_labels", "truth_goals", "prompt", "answer", "intervention_detail",
                    "truth_controller")
 # Evaluator lanes written at the end of a run (from Godot's files and the journal), never live.
 END_OF_RUN_LANES = ("truth_tracks", "truth_controller")
-# HORIZON layers: shown in the viewer, empty until G5 builds them (no layer is faked).
+# HORIZON layers: shown in the viewer; a layer not built yet stays empty (no layer is faked).
 HORIZON_LAYERS = ("L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8")
+HORIZON_STATUS = {"L0": "built (G5b, passive)", "L1": "shadow (G5c)", "L2": "shadow (G5c)", "L3": "shadow (G5c)",
+                  "L4": "shadow (G5c): wake proposals logged, the pulse decides", "L5": "shadow (G5c): CONTOUR v0",
+                  "L6": "not built (G5)", "L7": "not built (G5)", "L8": "built (G5b, passive)"}
 
 
 def _ms(tick: int | float) -> int:
@@ -260,6 +263,53 @@ class FeedBuilder:
         data = {k: event.get(k) for k in ("event", "decision_id", "action_request_id", "action", "target", "reason")}
         self._add("OBSERVER", agent_id, "delivery", int(event.get("at_ms", 0)), data)
 
+    def horizon(self, cut: dict[str, Any]) -> None:
+        """G5b/G5c: one observer's HORIZON layers at one decision, in words (layer_summary)."""
+        self._add("OBSERVER", cut["agent_id"], "horizon", int(cut["t0_ms"]), layer_summary(cut))
+
+
+def layer_summary(cut: dict[str, Any]) -> dict[str, Any]:
+    """Short words per layer for the layer viewer (its own anonymous ids; no addressee; no numbers that
+    pretend to be confidence, D-10)."""
+    a = cut["anchor"]
+    pose = a.get("pose")
+    head = a.get("head") or {}
+    outs = [k for k, v in (("speaking", a["outputs"]["speaking"]), ("gesture " + str(a["outputs"]["gesture"]), a["outputs"]["gesture"]))
+            if v]
+    l0 = (f"({pose['x']:.1f}, {pose['z']:.1f})" if pose else f"pose unknown ({a.get('pose_reason')})") \
+        + ("" if head.get("fixed") or not head else f" · head {head.get('yaw_rad', 0):+.2f}") \
+        + f" · {a['body']['moves']} · motion {a['motion']['state']}" + (f" · {', '.join(outs)}" if outs else "") \
+        + (f" · {a['activity']}" if a.get("activity") else "")
+    L = cut.get("layers") or {}
+    halo = L.get("L1_halo") or {}
+    near = halo.get("nearest_m")
+    l1 = f"{halo.get('covered_sectors', 0)}/{len(halo.get('sectors', []))} sectors covered · " \
+        + (f"nearest {near} m" if near is not None else f"nearest unknown ({halo.get('nearest_reason')})") \
+        + f" · occupied {sum(1 for s in halo.get('sectors', []) if s['state'] == 'OCCUPIED')}"
+    ev = (L.get("L2_echo") or {}).get("events", [])
+    l2 = f"{len(ev)} sound(s): {sum(1 for e in ev if e['placed'])} placed, " \
+        f"{sum(1 for e in ev if not e['placed'] and e['sources'] != ['UNPLACED'])} with candidates, " \
+        f"{sum(1 for e in ev if e['sources'] == ['UNPLACED'])} unplaced" if ev else "no sound in the window"
+    tr = (L.get("L3_wake") or {}).get("tracks", {})
+    trends = [v["trend"] for v in tr.values()]
+    l3 = f"{len(tr)} track(s): {trends.count('APPROACHING')} approaching, {trends.count('DEPARTING')} departing, " \
+        f"{sum(len(v['gestures']) for v in tr.values())} gesture(s)" if tr else "no track"
+    f = L.get("L4_focus_shadow") or {}
+    prop = ", ".join(sorted({w["reason"] for w in f.get("proposed", [])})) or "none"
+    l4 = f"shadow: {prop} · live: {', '.join(f.get('live_triggers') or []) or 'none'}"
+    con = L.get("L5_contour") or {}
+    cl = con.get("clusters", [])
+    l5 = (f"{len(cl)} group(s): " + "; ".join(f"{len(c['members']) + (1 if c['with_self'] else 0)} people {c['read']}, "
+                                               f"it is {c['observer'].lower()}" for c in cl) if cl else "no group") \
+        + (f" · {len(con.get('lines', []))} line(s)" if con.get("lines") else "") \
+        + (f" · route: {len(con['route_preferences'])} soft preference(s), not applied" if con.get("route_preferences") else "")
+    lanes = cut["lanes"]
+    l8 = f"W {cut['window_ms']} ms · " + ", ".join(f"{k} {len(v['evidence'])}" + ("?" if v["coverage"]["state"] == "UNKNOWN" else "")
+                                                   for k, v in sorted(lanes.items())) \
+        + (f" · {len(cut['boundaries'])} boundary" if cut["boundaries"] else "")
+    return {"decision_id": cut["decision_id"], "L0": l0[:300], "L1": l1[:300], "L2": l2[:300], "L3": l3[:300],
+            "L4": l4[:300], "L5": l5[:300], "L8": l8[:300]}
+
 
 # ---------------------------------------------------------------------------------------------
 # Run-level helpers
@@ -290,7 +340,7 @@ def meta_record(scenario: dict[str, Any], cs: Any, mode: str, cards: dict[str, s
             "duration_ms": int(scenario["duration_ticks"]) * 1000 // int(scenario["tick_hz"]),
             "observers": sorted(scenario["cast"]), "capability_cards": dict(sorted(cards.items())),
             "bodies": bodies, "focal_answer": answer_format,
-            "horizon_layers": {layer: "not built (G5)" for layer in HORIZON_LAYERS}}
+            "horizon_layers": dict(HORIZON_STATUS)}
 
 
 def words_evaluator_only(scenario: dict[str, Any], personas: dict[str, dict[str, Any]]) -> set[str]:
@@ -351,6 +401,8 @@ def feed_from_logs(run_dir: Path, builder: FeedBuilder) -> None:
         builder.pulse(event["agent_id"], event)
     for event in _lines(side / "delivery.jsonl"):
         builder.delivery(event["agent_id"], event)
+    for cut in _lines(run_dir / "horizon" / "cuts.jsonl"):        # G5b/G5c: each decision's layers
+        builder.horizon(cut)
 
 
 def build_run(run_dir: Path, cs: Any = None, write: bool = True) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -456,6 +508,7 @@ class LiveFeed:
                        "EVALUATOR": (self.dir / EVALUATOR_FILE).open("w", encoding="utf-8")}
         self._pulse_done: dict[str, int] = {}
         self._delivery_done: dict[str, int] = {}
+        self._horizon_done: dict[str, int] = {}
         self._decision_ticks: dict[str, int] = {}
         self.written = {"OBSERVER": 0, "EVALUATOR": 0}
         self.lines: Any = None             # G4c-1 (D-117, D-118): viewer/lines.LiveLines, fed the same records
@@ -483,6 +536,12 @@ class LiveFeed:
             for event in log[self._delivery_done.get(agent_id, 0):]:
                 self.builder.delivery(agent_id, event)
             self._delivery_done[agent_id] = len(log)
+            h = getattr(rt, "horizon", None)
+            if h is not None:                                 # G5b/G5c: the layers at each new decision
+                done = self._horizon_done.get(agent_id, 0)
+                for cut in h.cuts[done:]:
+                    self.builder.horizon(json.loads(json.dumps(cut)))
+                self._horizon_done[agent_id] = len(h.cuts)
 
     def flush(self) -> None:
         obs, ev = self.builder.take()

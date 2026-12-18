@@ -1,0 +1,65 @@
+# SB-14 Three observers and a peripheral speaker (G5b B5; D-62's first experiment, adapted from SB-08;
+# HORIZON_OPERATIONAL_ARCHITECTURE "First experiment"). Three Robot R bodies (legged humanoid, wheeled
+# humanoid, quadruped) stand in a row facing the booth (partition_b, 2 m high: it blocks sight, not
+# sound). A visitor behind the booth speaks to anyone nearby, walks round its east end into view, then
+# turns to the wheeled robot and asks it something. Each body is its own HORIZON observer (D-62).
+# The evaluator fixture tests/fixtures/horizon/sb14_three_observers.yaml declares the sensor geometry,
+# the event times and what each observer is expected to see and hear; tools/godot_check.py checks the
+# packets against it and replays the three observers' streams alone and together (steps 1 and 2).
+# Step 3 (rendered LIVE with F3/N3) is on the owner's checklist (G5b_OWNER_CHECKLIST.md).
+schema_version: "1.0"
+scenario_id: SB14_THREE_OBSERVERS
+title: Three observers and a peripheral speaker
+map: sandbox_flats
+default_seed: 1414
+tick_hz: 10
+duration_ticks: 220   # 22 s
+
+cast:
+  robot_legged:
+    persona: robot_r
+    body: legged_humanoid
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_booth_legged
+    task: Help visitors at the robot booth.
+  robot_wheeled:
+    persona: robot_r
+    body: wheeled_humanoid
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_booth_wheeled
+    task: Help visitors at the robot booth.
+  robot_quadruped:
+    persona: robot_r
+    body: quadruped
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_booth_quadruped
+    task: Help visitors at the robot booth.
+  visitor_p:
+    persona: visitor_x
+    body: human_walker
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_booth_hidden
+
+events:
+  - {at_tick: 30, event_type: say, actor: visitor_p, args: {text: "Hello? Is the robot booth open?"}}
+  - {at_tick: 60, event_type: move_to, actor: visitor_p, args: {x: 22.2, z: 12.4}}
+  - {at_tick: 150, event_type: turn_to, actor: visitor_p, args: {target: robot_wheeled}}
+  - {at_tick: 160, event_type: say, actor: visitor_p, args: {to: robot_wheeled, text: "Excuse me, can you show me the demo?"}}
+
+measure: [observer_isolation, replay_parity]
+
+# EVALUATOR ONLY: never shown to any agent.
+evaluator_only:
+  fixture: tests/fixtures/horizon/sb14_three_observers.yaml

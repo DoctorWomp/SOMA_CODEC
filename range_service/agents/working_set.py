@@ -61,6 +61,7 @@ class TrackState:
     gestures: list[dict[str, Any]] = field(default_factory=list)
     expression: dict[str, Any] | None = None
     left_ms: int | None = None                           # when the host stopped reporting it
+    identity_held: bool = False                          # G5b D (D-164): it came back re-associated, or possibly someone else
 
 
 @dataclass
@@ -159,6 +160,7 @@ class WorkingSet:
             # G5a (D-143): the host gave it back its old id (re-association by where and when): it is
             # back, not someone new. With main's tracks (DROP) a dropped id never returns.
             state.left_ms = None
+            state.identity_held = True
             out.back_tracks.append(track_id)
         if state is None:
             state = TrackState(track_id, self.now_ms, self.now_ms, place_since_ms=self.now_ms)
@@ -169,6 +171,8 @@ class WorkingSet:
             x, z = _q(pos["x"]), _q(pos["z"])
             if (x, z) != (state.x, state.z):
                 state.x, state.z, state.place_since_ms = x, z, self.now_ms
+        if item.get("possibly_same_as"):
+            state.identity_held = True
         state.validity = item["validity"]
         state.validity_reason = item.get("validity_reason")
         state.range_m = item.get("range_m")

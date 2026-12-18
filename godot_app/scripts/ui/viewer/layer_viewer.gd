@@ -6,7 +6,9 @@ extends Control
 ##
 ## Per observer (D-62): every panel is labelled with the observer it belongs to, and shows only that
 ## observer's own records; tracks appear by its own anonymous ids with its handles beside them (D-111).
-## Lanes for what exists today, then HORIZON L0–L8, present and empty: "not built (G5)".
+## Lanes for what exists today, then HORIZON L0–L8. G5b/G5c (D-155 to D-163) built L0 ANCHOR and L8 TRAIL
+## (passive) and L1 to L5 in shadow: each is drawn from the observer's "horizon" records (one per decision,
+## in words); L6 PRISM and L7 HAZE stay present and empty: "not built (G5)".
 ## Solo / Mute only show or hide a lane (view only). Bypass would remove a layer from the avatar's
 ## perception (an ablation): it is shown, disabled, with its reason, until G5.
 ## Cost (ART_DIRECTION §3.1): no textures; `_draw` runs only when the data, the playhead or the
@@ -37,7 +39,10 @@ const LANES := [["sight", "Sight (in view)"], ["hearing", "Hearing (bearings)"],
 ## G4b (D-103): one glyph per intervention kind, with its operator beside it.
 const KIND_GLYPH := {"DIRECTIVE_EDIT": "D", "WORLD_CHANGE": "W", "EVENT_TRIGGER": "E", "ENVIRONMENTAL_INFLUENCE": "I",
 	"SOCIAL_INFLUENCE": "S"}
-const BYPASS_REASON := "Bypass removes this layer from the avatar's perception (an ablation, logged; mid-run it taints the run, D-03). Not available until G5: no HORIZON layer exists yet to remove."
+const BYPASS_REASON := "Bypass removes this layer from the avatar's perception (an ablation, logged; mid-run it taints the run, D-03). Not available in G5b/G5c: the layers run in shadow, so the agent perceives nothing through them yet to remove."
+## G5b/G5c: the HORIZON layers built so far (the rest stay "not built (G5)").
+const HORIZON_BUILT := {"L0": "passive", "L1": "shadow", "L2": "shadow", "L3": "shadow", "L4": "shadow", "L5": "shadow v0",
+	"L8": "passive"}
 
 var store: ViewerStore
 var dispatcher: WorldDispatcher
@@ -82,7 +87,9 @@ func _init() -> void:
 	for l in LANES:
 		lane_rows.append({"key": l[0], "label": l[1], "built": true})
 	for h in HORIZON:
-		lane_rows.append({"key": h[0], "label": "%s %s" % [h[0], h[1]], "built": false})
+		var built := HORIZON_BUILT.has(h[0])
+		lane_rows.append({"key": h[0], "label": "%s %s%s" % [h[0], h[1], " (%s)" % HORIZON_BUILT[h[0]] if built else ""],
+			"built": built})
 
 
 func setup(viewer_store: ViewerStore, seat_dispatcher: WorldDispatcher, first_observer: String) -> void:
@@ -638,6 +645,9 @@ func _draw_lanes(plot: Rect2, rows: Array, pins: Rect2) -> void:
 				_lane_beacon(lane_r, win)
 			"interventions":
 				_lane_interventions(lane_r, win)
+			_:
+				if HORIZON_BUILT.has(key):
+					_lane_horizon(lane_r, win, key, base)
 	# Time axis and playhead.
 	var axis_y := plot.end.y + UiStyle.small() + 2
 	var step := 5000 if window_ms <= 60000 else (30000 if window_ms <= 480000 else 120000)
@@ -718,6 +728,29 @@ func _lane_tracks(r: Rect2, win: Vector2i) -> void:
 		_c.draw_line(Vector2(x, r.position.y + 2), Vector2(x, r.end.y - 2), col, 1.0)
 		labels.append([x + 2, "%s %s" % [ev, store.track_label(observer, rec["data"]["track"])], col, 9])
 	_place_labels("tracks", labels, r)
+
+
+## G5b/G5c: one HORIZON layer, from the observer's "horizon" records (one per decision): a span per decision
+## with that layer's words. A run from before G5b has none: the lane says so (nothing is faked).
+func _lane_horizon(r: Rect2, win: Vector2i, key: String, base: float) -> void:
+	var recs := store.records(observer, "horizon")
+	if recs.is_empty():
+		_text(Vector2(r.position.x + 6, base), "%s — no HORIZON records for %s in this run" % [key, observer], DIM, 10)
+		return
+	var rects := []
+	for i in range(maxi(store.first_at_or_after(recs, win.x) - 1, 0), recs.size()):
+		var t0 := int(recs[i]["t_ms"])
+		var t1 := int(recs[i + 1]["t_ms"]) if i + 1 < recs.size() else maxi(store.t_max, playhead_ms)
+		if t1 < win.x or t0 > win.y:
+			continue
+		var x0 := maxf(_t_to_x(t0, r), r.position.x)
+		var x1 := minf(_t_to_x(t1, r), r.end.x)
+		_c.draw_rect(Rect2(x0, r.position.y + 3, maxf(x1 - x0 - 1, 1), r.size.y - 6), Color(ACCENT, 0.10 if key in ["L4", "L5"] else 0.16))
+		_c.draw_line(Vector2(x0, r.position.y + 2), Vector2(x0, r.end.y - 2), ACCENT, 1.0)
+		if x1 - x0 - 3 >= min_label_px:
+			_text(Vector2(x0 + 2, r.end.y - 4), String(recs[i]["data"].get(key, "")), TEXT, 9, x1 - x0 - 3)
+			rects.append(Rect2(x0, r.position.y, x1 - x0, r.size.y))
+	label_rects[key] = rects
 
 
 ## G4b (D-103): the Director's interventions, run-level (every observer sees the same markers):

@@ -196,3 +196,102 @@ Each was reproduced first. Every test named here fails on main (6a7cbb3, with on
 | tail | 9 / 0 | 2184 | 46 / 109 | 0 (0) |
 
 The tool runs both arms and prints the new columns. The simulated answers stay under 120 tokens, so the cap cut nothing: whether `tail` helps is only the owner's PC A/B, with its answers of up to 175 tokens (checklist step 6, after freeing GPU memory in step 1). The guard stays off; `--arms default guard tail` still runs it.
+
+---
+
+## G5b and G5c plan: sprint 1 (owner approved the build, 2026-12-17)
+
+**Read with:** [G5a_review/G5a_INDEPENDENT_REVIEW.md](G5a_review/G5a_INDEPENDENT_REVIEW.md) (its findings drive Parts 0, A, D and E) and [HORIZON_BUILD_STRATEGY.md](../HORIZON_BUILD_STRATEGY.md) §4, §6.6 and §8. **Decisions:** D-150 to D-164, all PROPOSED; D-137 to D-149 stay PROPOSED (the owner is holding them).
+
+**One rule:** the defaults stay main's (senses AO, tracks drop, the GPU guard off, the FOCAL answer cap 200). HORIZON runs for every agent but is **passive**: nothing it computes reaches an agent, a prompt or the world. Each part has its own commit(s) and its own acceptance below; G5c is derived from G5b's records.
+
+| Part | What | Decisions |
+|---|---|---|
+| 0 | Import before running; a comparison is complete or it fails, with explicit run ids; scripted input checked; checklists name what they test | D-150 to D-152 |
+| A | The approach stall near a standing person (FN-14): the probe's cases as Godot tests, more cases, a bounded host repair, measures, `links_used` once per crossing | D-153, D-154 |
+| B (G5b) | L0 ANCHOR, L8 TRAIL, the cut at each deadline, replay, `formed_in`, D-62 steps 1-2 | D-155 to D-159 |
+| C (G5c) | L1 HALO, L2 ECHO, L3 WAKE, L4 FOCUS in shadow, L5 CONTOUR v0, the layer viewer's lanes | D-160 to D-163 |
+| D | Conversational continuity with an established partner, opt-in | D-164 |
+| E | Timing without a default change: the procedure on the owner's PC | (D-151) |
+| F | [G5b_OWNER_CHECKLIST.md](G5b_OWNER_CHECKLIST.md) | |
+
+---
+
+## G5b and G5c results (2026-12-18, cloud session; draft PR)
+
+### Journals and prompts with the defaults
+
+The 17 setups G4d and G5a compared, run on the sprint's last code commit and on main at 339f632, journal SHA-256 side by side:
+- **16 of 17 identical:** SB-04 Demo, fake, fake + `director_tour`, fake + `show_me_stay`, fake on A0; SB-05 Demo; SB-06 fake; SB-07, SB-08, SB-10 Demo; SB-11 Demo, fake, Demo + `sign_booth_c`; SB-09 soak; SB-12 with the committed tape, AO and A0.
+- **SB-06 Demo differs** (cd35cf37bf14 → 2343f70a27d7), from Part A's repair: at 181 s Visitor Z walks out past Robot R; on main avoidance held it back, now it goes round. It reaches the entrance 0.6 s sooner, its nearest approach to Robot R is 1.02 m instead of 0.91 m, and every final position and the MOVE_BLOCKED entry are the same.
+- **Prompts:** every `prompts.jsonl` compared (SB-04 fake, with `director_tour`, on A0; SB-06 fake; SB-11 fake; SB-12 tape AO and A0) is byte-identical to main's: HORIZON adds no prompt tokens.
+
+### Part 0: a test procedure that can't mislead
+
+- **Import (D-150):** `tests/test_godot_import.py` adds a `class_name` script to a scratch project: without an import the script that uses it fails to resolve (the owner's December 6 failure), after `ensure_imported` it runs. A failed import stops the run with a message naming `tools/godot_check.py`.
+- **Complete or fail (D-151):** `tests/test_ab_runs_complete.py`: a complete batch exits 0 and names its runs; a zero-of-three arm and a two-of-three arm exit 1, list planned, completed and failed ids by arm, keep the partial table and mark the arm INCOMPLETE. The diagnose command names exactly the completed runs.
+- **Scripted input (D-152):** `tests/test_stimulus_checks.py`; the SB-12 runs in `check.py` require valid input. **It found FN-15 at once:** in `sb12_step_away.jsonl` Visitor X's second and third walks away never happened (local avoidance held X between Robot R and Visitor Y), so G5a's re-greeting counts rested on one excursion. With the fixture stepping to Robot R's left, all 10 checkable steps PASS. In `check.py`'s run `drop` gave X 2 ids and 1 re-greeting, `reassociate` 1 id, 3 returns kept, 0 wrongly, 0 re-greetings; a separate run gave `drop` 3 ids and 2 re-greetings (LIVE timing varies; `reassociate` was the same).
+- **Checklists:** the G5a and G5b checklists start from main with `git rev-parse --short HEAD` against a stated reviewed SHA (`tests/test_owner_checklists.py`).
+
+### Part A: the approach stall (FN-14)
+
+Reproduced first: the review's probe on main exits 3 with 5 flagged cases, as the review found. `tools/ramp_cases.py` runs the probe's 11 cases DIRECT and VIA (the review's control) plus five more: the approach from the ramp's north side, the way down past the foot's corner, a moving follower, an entrance that clears after 4 s, and a body without `can_use_ramp`.
+
+| Case (DIRECT) | Main (`--no-repair`): top at s, outcome | With the repair: top at s, detours, outcome |
+|---|---|---|
+| empty, Y only | 11.57, clean | 11.57, 0, clean |
+| X at (15, 8.5), alone, with Y, repeated | 18.65, stuck then recovered | 13.47, 1, clean |
+| X 0.5 m left | never, BLOCKED | 19.25, 1 (a 4-point way round X), clean |
+| X 0.5 m and 1 m right, X behind | 11.58 / 11.57 / 13.78, clean | the same, 0 |
+| X near the mouth | 19.15, stuck | 13.05, 1, clean |
+| X in the mouth (occupied entrance) | waits, BLOCKED, never on the ramp, `links_used` [] (G5a listed the ramp twice) | the same: waits and blocks, no contact |
+| North corner | 19.52, stuck | 13.57, 1, clean |
+| Down past the foot's corner (goal reached at) | 32.98 s, BLOCKED beside X | 17.42 s, 1, clean |
+| Moving follower | reaches the top; ends waiting, the follower on its goal | the same, no contact |
+| Entrance clears after 4 s | waits, then 21.6 | the same |
+| No `can_use_ramp` | never up, no contact | the same |
+
+- VIA: every case clean in both (13.2 to 14.37 s to the top), as the review found.
+- **Measures per case** (A4): contact ticks (0 in every case, both ways), D-134 re-plans, detours, bypass ticks, the highest point, the smallest and final clearance to each person, `links_used`. 27 cases: 7 flagged without the repair, 0 with it. The review's probe itself now exits 0 with 0 flagged, direct and via.
+- **Godot tests:** `test_ramp_probe_cases_direct_g5b`, `test_ramp_probe_cases_via_g5b`, `test_ramp_more_cases_g5b`, `test_ramp_cases_fail_without_the_repair_g5b` (with the repair off X at (15, 8.5) stalls again: the tests test something), `test_clear_way_past_an_avoidance_stall_g5b` (FN-15's case).
+- **A5, a walkable ramp:** not built; A3 leaves no case it could beat (D-153).
+
+### Part B: G5b, ANCHOR and TRAIL
+
+- **B1, B2, B4:** `tests/test_horizon_g5b.py`: the body summary ("ramp only, no stairs"), head yaw at acquisition, outputs from accepted requests only, commanded vs actual motion (MOVING, NO_PROGRESS after 2 s, BLOCKED pointing at MOVE_BLOCKED); the cut holds only what arrived by the deadline within W (a late-arriving line is out of an earlier cut); no packet is UNKNOWN with a reason; revisions in arrival order; a conversation's end and a zone change expire its lines with cause CONTEXT; memory items carry `formed_in` and match the contract.
+- **B3:** every run writes `horizon/cuts.jsonl` and `horizon/inputs.jsonl`; `check.py` rebuilds every cut of SB-14, SB-04 on A0 (and with all six HAZE conditions, where lines arrive late), SB-12 LIVE (the owner's case and re-association) from their journals, alone and together: identical.
+- **B5 (D-62 steps 1-2):** SB-14 against its evaluator fixture: all three hear the first line through the booth, unplaced (bearings +0.60, 0.00, −0.69 rad); the quadruped sees the visitor at 8.3 s and the wheeled robot at 8.4 s, the legged robot never; the last line is placed by the quadruped only (the wheeled robot hears it SPEAKER_NOT_IN_VIEW, the legged LOW_SIGNAL_TO_NOISE). Alone and together: 9 cuts and 880 snapshots identical; each robot's stream perturbed in turn changes only its own outputs (in `check.py`'s run: legged 190, wheeled 136, quadruped 141 snapshots). On a LIVE run with the quadruped model-driven (`--foreground`), replay and parity hold too. Step 3 (rendered, F3/N3) is checklist step 3b.
+
+### Part C: G5c, the lanes in shadow
+
+- `tests/test_horizon_g5c.py`: HALO sectors (OCCUPIED, CLEAR, UNKNOWN `NOT_COVERED`); ECHO (placed, candidates by bearing, start and end, A0 voice; no addressee and no words); WAKE (approach, orientation from motion, `NO_FACING_IN_PACKETS` when standing); FOCUS (proposals, cooldowns, consumed per cut, compared with the live triggers); CONTOUR on scripted groups (two people taking turns: COMMIT, the robot a bystander; its own partner: participant; proximity only: LEAN; three in a line: a line, not a conversation; a route through a group: a soft preference, not applied); full history capped at 8 tracks.
+- **Against the live pulse** (`summary.json` `horizon.shadow_focus`, Robot R; agreed = a live event decision whose FOCUS reason was proposed within 1.5 s before it):
+  - SB-04 on A0 (stepped, fake): 10 decisions, 9 woken by an event, agreed 8, missed 1; 8 proposals, all followed.
+  - SB-06 (stepped, Demo): 7 decisions, 6 by an event, agreed 4, missed 2; 24 proposals, 19 not followed (the visitors' talk beside it: FOCUS cannot tell it was not for Robot R; that is PRISM's question, G5d).
+  - SB-08: 6 decisions, 2 by an event, agreed 1, missed 1 (a PARTNER_LEFT by silence: not a sensory event); 3 proposals, 1 not followed.
+- On SB-04 LIVE with the fake model, Robot R: 11 decisions, 9 woken by an event, the shadow agreed on 8 and missed 1; 8 proposals, none unfollowed. SB-06: Robot R sees Visitors Y and Z as a group and itself a bystander (truth: they talk, it waits).
+- **Cost (§6.3):** p95 at most 0.43 ms CPU per update per observer in `check.py`'s runs (four at a time), 0 model calls, 0 extra prompt tokens.
+- **C4:** the viewer feed's `horizon` lane (live equals rebuilt); the layer viewer draws L0 to L5 and L8 per observer, L6 and L7 stay "not built (G5)"; its self-test checks one record per decision with words for every built layer.
+- **Not built:** the Contextual Directive Core (nothing reads the lanes yet).
+
+### Part D: continuity, opt-in
+
+`tests/test_continuity.py`, both arms where it matters: a two-turn follow-up (the control loses the first line, `partner` shows it, labelled, with its expiry; the exchange count is the same in both), a partner talking to someone else (COMPETING_SPEAKER, NOT_FACING), a rear broadcast (exactly one decision in both arms, never kept), a lookalike return (cleared at the loss, a new track or a re-associated one never kept), an interaction boundary, a timeout, and the guard that it needs `--senses a0`. Nothing kept ever reaches memory. `check.py` runs the owner's escort case on SB-12 LIVE with it on: the line from behind reaches exactly one prompt.
+
+### Part E: timing
+
+No default change and no model in the cloud. The procedure (checklist step 3c): free GPU memory; three standalone default runs (`--batch g5b_standalone`); three interleaved default/tail pairs (`--batch g5b_pairs`); the tables kept apart; D-87 per arm (p95 below 4000 ms, fallback decisions at most 10%), with timeouts, cuts, salvage, NPC latency and GPU warnings reported separately; a BORDERLINE row is repeated before anyone proposes a default change.
+
+### The checks
+
+`uv run python tools/check.py --require-godot` (cloud, Godot 4.7.2): **all checks passed**, in about 19 minutes:
+- 31 contracts (99 valid and 192 invalid examples; new: `horizon`, `horizon_cut`); 55 configs; Godot data up to date;
+- Python: 1228 passed, 2 skipped;
+- Godot: 61 scripts compiled with no errors or warnings, **106 tests passed** (five new `_g5b` tests), 13,454 journal lines, packets, action results and link messages match the contracts;
+- 52 scenario runs, 4 at a time, in 833 s. Every earlier line passes, plus `PASS  G5b:` (B3, Part D, B5) and `PASS  G5c:` (shadow FOCUS, CONTOUR against truth, cost).
+
+Also run: `tools/ramp_cases.py` (flagged 0) and `--no-repair` (flagged 7); the review's probe, direct and via, exit 0 with 0 flagged; the 17-setup journal and prompt comparison with main above.
+
+### What the owner's PC still has to show
+
+The checklist: the deterministic checks on Windows; the SB-12 escort with a real model in A0, without and with continuity; D-62 step 3 rendered with F3/N3, rotating the foreground body; the Part E timing batches; a look at the new lanes.

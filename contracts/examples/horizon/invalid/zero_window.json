@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.0",
+  "horizon_id": "horizon",
+  "trail": {
+    "window_ms": 0,
+    "keep_revisions": 8
+  }
+}

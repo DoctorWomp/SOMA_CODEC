@@ -710,8 +710,17 @@ func self_test() -> int:
 				not_built += 1
 		if not lv.buttons[row["key"]]["bypass"].disabled:
 			problems.append("Bypass is enabled for %s" % row["key"])
-	if not_built != 9:
-		problems.append("%d HORIZON lanes say 'not built (G5)', expected 9" % not_built)
+	if not_built != 2:                       # G5b/G5c: L6 PRISM and L7 HAZE only
+		problems.append("%d HORIZON lanes say 'not built (G5)', expected 2" % not_built)
+	# G5b/G5c: every built HORIZON lane has this observer's records when the run has them (live or replay).
+	var hz := viewer_store.records(obs, "horizon")
+	if hz.size() != list.size():
+		problems.append("%d HORIZON records for %s, expected one per decision (%d)" % [hz.size(), obs, list.size()])
+	for rec in hz:
+		for key in LayerViewer.HORIZON_BUILT:
+			if String(rec["data"].get(key, "")) == "":
+				problems.append("HORIZON lane %s has no words for %s at %d ms" % [key, obs, int(rec["t_ms"])])
+				break
 	var truth_allowed := dispatcher.allows("VIEW_EVALUATOR_TRUTH")
 	if (evaluator_panel != null) != truth_allowed:
 		problems.append("EVALUATOR TRUTH panel present=%s for seat %s" % [evaluator_panel != null, seat_name])

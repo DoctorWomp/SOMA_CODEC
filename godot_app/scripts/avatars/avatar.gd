@@ -38,6 +38,17 @@ const AMBIENT_HOLD_TICKS := 1 << 40        # an ambient display is held until re
 const AVOID_MARGIN_M := 0.15
 const AVOID_NEIGHBOR_DISTANCE_M := 5.0
 const AVOID_TIME_HORIZON_S := 2.0
+# G5b A3 (D-153, FN-14): poor progress toward one path point. Checked every WAYPOINT_CHECK_TICKS while
+# following a navigation path (not on a link's leg); "poor" is less than WAYPOINT_MIN_PROGRESS_M nearer.
+const WAYPOINT_CHECK_TICKS := 45
+const WAYPOINT_MIN_PROGRESS_M := 0.10
+const MAX_DETOURS := 2                    # bounded retry per goal; then D-134's re-plan and block, as before
+const DETOUR_MARGIN_M := 0.10             # the alternative point lies this far beyond the avoidance clearance
+const DETOUR_MAX_PATH_M := 4.0            # the way round must be this short (a local repair)
+const RING_POINTS := 12                   # points round a standing body considered for the way round
+const DETOUR_LINK_END_M := 0.6            # a link's end is never displaced (the entrance waits or blocks)
+const STANDING_SPEED := 0.15              # a body slower than this counts as standing
+const HELD_SHARE := 0.8                   # the stall is avoidance's: it held the body back this share of the window
 
 var avatar_id := ""
 ## Who drives this body (D-91): SCRIPTED, LLM_AGENT, HUMAN_INPUT or REPLAY_TAPE. Swapping it changes
@@ -68,11 +79,22 @@ var blocked := false                 # D-134: it stopped because it could not re
 var _arrive_m := ARRIVE_DISTANCE_M     # D-134: how near the goal counts as there (farther for a person)
 var blocked_since_ms := -1
 var _replans := 0
+## G5b A3 (D-153): the host's local repair of a stalled approach; off only for comparisons (tools/ramp_cases.py).
+static var local_repair := true
+var detours := 0                     # G5b A3 (D-153): reachable alternatives taken for this goal
+var avoidance_bypassed_ticks := 0    # G5b A3: ticks it followed its path past an avoidance stall, nothing in the way
+var _detour := {}                    # {"resume": Vector3, "desired": float, "around": avatar id} while detouring
+var _wp := Vector3.INF               # the path point it is heading for, and how far it was at the last check
+var _wp_dist := 0.0
+var _wp_ticks := 0
+var _wp_held_ticks := 0              # ticks in this check window that local avoidance held it back
+var _avoid_bypass := false
 var nav_mask := Layers.NAV_FLOOR
 var mode: Mode = Mode.IDLE
 var goal := Vector3.ZERO
 var last_goal_reached := false       # whether the last navigation ended at its goal
 var links_used: Array[String] = []   # every nav link entered, in order (e.g. "platform_ramp")
+var _link_here := ""                  # the link under the body last tick (G5b A6)
 var stuck := false
 var ever_stuck := false
 var speed := 0.0                     # current forward speed, m/s
@@ -221,6 +243,7 @@ func attach_navigation(map: RID) -> void:
 ## Join a world: its journal, events and shared avoidance map.
 func attach_world(target_world: RangeWorld) -> void:
 	world = target_world
+	_link_here = world.link_at(position)
 	_avoid_rid = NavigationServer3D.agent_create()
 	NavigationServer3D.agent_set_map(_avoid_rid, world.avoidance_map)
 	NavigationServer3D.agent_set_use_3d_avoidance(_avoid_rid, false)
@@ -257,6 +280,10 @@ func navigate_to(target: Vector3, face_yaw := NAN, arrive_m := ARRIVE_DISTANCE_M
 	last_goal_reached = false
 	blocked = false
 	_replans = 0
+	detours = 0
+	_detour = {}
+	_wp = Vector3.INF
+	_avoid_bypass = false
 	_leg = {}
 	_leg_after_nav = {}
 	_then = {}
@@ -292,15 +319,22 @@ func _plan_with_links(target: Vector3) -> void:
 	nav_agent.target_position = target
 
 
-## G5a C1: a link the body drives itself (a leg, D-131) never fires the NavigationLink3D's link_reached, so
-## it is recorded when the leg starts: once per traversal, not again while the body is still on the link it
-## recorded last (a new goal mid-ramp continues the same traversal).
-func _record_link(link_id: String) -> void:
-	if link_id == "":
+## G5a C1, amended by G5b A6 (D-154): links_used lists each crossing once. A link is recorded when the
+## body's centre enters its footprint (_note_link), whoever moves it: a leg it drives (D-131), a path through
+## the NavigationLink3D, or a person walking. G5a recorded it when a leg started and when navigation reached
+## the link's start (link_reached), so a body waiting at an occupied entrance listed the ramp twice with no
+## crossing (FN-14, the review's probe). A new goal mid-ramp continues the same crossing.
+func _record_link(_link_id: String) -> void:
+	pass
+
+
+func _note_link() -> void:
+	if world == null:
 		return
-	if not links_used.is_empty() and links_used[-1] == link_id and world != null and world.link_at(global_position) == link_id:
-		return
-	links_used.append(link_id)
+	var here := world.link_at(global_position)
+	if here != _link_here and here != "":
+		links_used.append(here)
+	_link_here = here
 
 
 ## Push the body in a direction without navigation. For tests: shows that the host's
@@ -635,7 +669,9 @@ func _physics_process(delta: float) -> void:
 					var rest := to_end.length() + (horizontal_distance_to(goal) if _leg["then"] != null else 0.0)
 					wanted_speed = minf(max_speed, sqrt(2.0 * max_accel * maxf(rest - 0.05, 0.0)))
 			elif nav_agent.is_navigation_finished():
-				if not _leg_after_nav.is_empty():
+				if not _detour.is_empty():
+					_end_detour()                                # G5b A3: round the standing body; on to the goal
+				elif not _leg_after_nav.is_empty():
 					_leg = _leg_after_nav                       # at the link's entry end: drive the line
 					_leg_after_nav = {}
 					_record_link(String(_leg.get("link", "")))
@@ -649,6 +685,7 @@ func _physics_process(delta: float) -> void:
 					dir = to_next.normalized()
 					var remaining := horizontal_distance_to(goal)
 					wanted_speed = minf(max_speed, sqrt(2.0 * max_accel * maxf(remaining - 0.05, 0.0)))
+				_check_waypoint(next)
 		Mode.TURN:
 			if absf(wrapf(_turn_yaw - rotation.y, -PI, PI)) < 0.02:
 				mode = Mode.IDLE
@@ -664,19 +701,28 @@ func _physics_process(delta: float) -> void:
 	if _avoid_rid.is_valid():
 		NavigationServer3D.agent_set_position(_avoid_rid, global_position)
 		NavigationServer3D.agent_set_velocity(_avoid_rid, dir * wanted_speed if mode == Mode.NAVIGATE else Vector3.ZERO)
-		if avoidance_enabled and mode == Mode.NAVIGATE and _has_safe_velocity and wanted_speed > 0.0:
+		var bypass := _avoid_bypass and mode == Mode.NAVIGATE and _leg.is_empty() and _corridor_clear(_wp)
+		if bypass:
+			avoidance_bypassed_ticks += 1
+		elif _avoid_bypass:
+			_avoid_bypass = false                        # someone stepped into the way: avoidance again
+		if avoidance_enabled and mode == Mode.NAVIGATE and _has_safe_velocity and wanted_speed > 0.0 and not bypass:
 			var safe := _safe_velocity
 			# D-131: on a link a body keeps to the link's lane: avoidance may still slow it or move it aside to
 			# let someone pass, but never sideways past the lane's edge (inside the curbs, D-132).
 			var link_id := world.link_at(global_position) if world != null else ""
 			if link_id != "":
 				safe = world.keep_in_lane(link_id, global_position, safe, footprint.y / 2)
+			# G5b A3: avoidance held it back this tick (much slower, or turned well off the way it wanted to go).
+			if safe.length() < 0.5 * wanted_speed or (safe.length() > 0.001 and dir != Vector3.ZERO and safe.normalized().dot(dir) < 0.5):
+				_wp_held_ticks += 1
 			if safe.length() > 0.001:
 				dir = safe.normalized()
 			wanted_speed = minf(safe.length(), wanted_speed)
 	_steer(dir, wanted_speed, delta)
 	_update_head(delta)
 	_track_progress()
+	_note_link()
 
 
 func _steer(dir: Vector3, wanted_speed: float, delta: float) -> void:
@@ -788,10 +834,8 @@ func _arrive() -> void:
 			turn_to(face)
 
 
-func _on_link_reached(details: Dictionary) -> void:
-	var owner_node = details.get("owner")
-	if owner_node is Node:
-		links_used.append(String(owner_node.name))
+func _on_link_reached(_details: Dictionary) -> void:
+	pass                                          # G5b A6: a crossing is recorded on entering the link (_note_link)
 
 
 func _reset_progress() -> void:
@@ -857,11 +901,204 @@ func _track_progress() -> void:
 	if _replans < 1:
 		_replans += 1
 		var keep_replans := _replans
+		var keep_detours := detours
 		navigate_to(goal, hold_yaw, _arrive_m)   # re-plan from where it is (links finished first, D-131)
 		_replans = keep_replans
+		detours = keep_detours
 		stuck = true
 		return
 	_block()
+
+
+## G5b A3 (D-153, FN-14): local avoidance keeps a body about one avoidance clearance (both radii plus
+## margins) from everyone else, while path following asks it to come within the waypoint tolerance of each
+## path point. A path point that lies too close to a standing body can never be reached, and the body
+## stalls beside it until D-134's re-plan (the owner's SB-12 run: 7 s on the floor before the ramp). Every
+## WAYPOINT_CHECK_TICKS it checks its progress toward the path point it is heading for. Only when progress
+## was poor and local avoidance held it back for HELD_SHARE of that window (much slower than it wanted, or
+## turned well off its way; turning on the spot does not count), it repairs:
+## - a standing body that makes that point unreachable: it takes a reachable alternative, the point moved
+##   out to the clearance (on its own navigation map, off every link, clear of everyone, a short way by
+##   navigation), at most MAX_DETOURS times per goal. A link's end and the final point are never moved: an
+##   occupied entrance still waits, then D-134 re-plans and blocks; it never pushes.
+## - nothing within clearance of the straight way to that point (avoidance stalled it with nobody in the
+##   way): it follows its path without the avoidance velocity until someone comes within clearance of that
+##   way or the point changes. Collision, curbs and step-down limits still hold (move_and_slide, _hold_edges).
+func _check_waypoint(next: Vector3) -> void:
+	if not _wp.is_finite() or Vector2(next.x - _wp.x, next.z - _wp.z).length() > 0.05:
+		_wp = next
+		_wp_dist = horizontal_distance_to(next)
+		_wp_ticks = 0
+		_wp_held_ticks = 0
+		_avoid_bypass = false
+		return
+	_wp_ticks += 1
+	if _wp_ticks < WAYPOINT_CHECK_TICKS or not local_repair:
+		return
+	var d := horizontal_distance_to(next)
+	var poor := _wp_dist - d < WAYPOINT_MIN_PROGRESS_M
+	var held := _wp_held_ticks >= int(HELD_SHARE * WAYPOINT_CHECK_TICKS)
+	_wp_dist = d
+	_wp_ticks = 0
+	_wp_held_ticks = 0
+	if not poor or not held or world == null:
+		return
+	var blocker := _standing_blocker(next)
+	if blocker != null:
+		if detours < MAX_DETOURS and _detour.is_empty() and _movable_point(next):
+			var route := _route_around(blocker)
+			if not route.is_empty():
+				_start_detour(route, blocker)
+		return                                     # no reachable alternative: wait (D-134 decides)
+	if _corridor_clear(next):
+		_avoid_bypass = true
+
+
+## The avoidance clearance between this body and `other`: both avoidance radii.
+func _clearance_to(other: Avatar) -> float:
+	return radius + AVOID_MARGIN_M + other.radius + AVOID_MARGIN_M
+
+
+func _standing_blocker(point: Vector3) -> Avatar:
+	var best: Avatar = null
+	var best_d := INF
+	for id in world.avatars:
+		var o: Avatar = world.avatars[id]
+		if o == self or not is_instance_valid(o) or Vector2(o.velocity.x, o.velocity.z).length() > STANDING_SPEED:
+			continue
+		var d := Vector2(point.x - o.global_position.x, point.z - o.global_position.z).length()
+		if d + nav_agent.path_desired_distance < _clearance_to(o) and d < best_d:
+			best = o
+			best_d = d
+	return best
+
+
+## A path point that may be moved: not the path's last point, not near a link's end, not on a link.
+func _movable_point(point: Vector3) -> bool:
+	var path := nav_agent.get_current_navigation_path()
+	if path.is_empty() or Vector2(point.x - path[-1].x, point.z - path[-1].z).length() < 0.05:
+		return false
+	if world.link_at(point) != "":
+		return false
+	for link_id in world.registry.get("links", {}):
+		for high in [false, true]:
+			var e := world.link_end(String(link_id), high)
+			if Vector2(point.x - e.x, point.z - e.z).length() < DETOUR_LINK_END_M:
+				return false
+	return true
+
+
+## The reachable alternative: a short route round the standing body at the avoidance clearance. Twelve
+## points on that circle (every 30 degrees) are usable when each is on this body's navigation map, off every
+## link and clear of everyone else. Going round from where this body is (either way, through usable points
+## only), any usable point whose path on to the current target has no point a standing body makes
+## unreachable can end the route; the shortest route (round the circle, then on) wins. [] when none does.
+func _route_around(around: Avatar) -> Array:
+	var map := nav_agent.get_navigation_map()
+	var centre := Vector2(around.global_position.x, around.global_position.z)
+	var r := _clearance_to(around) + DETOUR_MARGIN_M
+	var ring := []                                 # Vector3 on the mesh, or null where unusable
+	for k in RING_POINTS:
+		var ang := TAU * k / RING_POINTS
+		var want := Vector3(centre.x + r * cos(ang), global_position.y, centre.y + r * sin(ang))
+		var on_mesh := NavigationServer3D.map_get_closest_point(map, want)
+		var usable := Vector2(on_mesh.x - want.x, on_mesh.z - want.z).length() <= 0.1 and world.link_at(on_mesh) == ""
+		if usable:
+			for id in world.avatars:
+				var o: Avatar = world.avatars[id]
+				if o != self and o != around and is_instance_valid(o) \
+						and Vector2(on_mesh.x - o.global_position.x, on_mesh.z - o.global_position.z).length() < _clearance_to(o):
+					usable = false
+					break
+		if usable:
+			ring.append(on_mesh)
+		else:
+			ring.append(null)
+	var mine := Vector2(global_position.x - centre.x, global_position.z - centre.y).angle()
+	var start := int(round(wrapf(mine, 0.0, TAU) / (TAU / RING_POINTS))) % RING_POINTS
+	var best := []
+	var best_len := INF
+	for step in [1, -1]:
+		var route := []
+		var arc := 0.0
+		var prev := global_position
+		for n in range(0, RING_POINTS):
+			var p = ring[posmod(start + step * n, RING_POINTS)]
+			if p == null:
+				break
+			if n > 0 or Vector2(p.x - prev.x, p.z - prev.z).length() > ARRIVE_DISTANCE_M:
+				route.append(p)
+				arc += Vector2(p.x - prev.x, p.z - prev.z).length()
+				prev = p
+			if route.is_empty() or arc >= best_len:
+				continue
+			var on := NavigationServer3D.map_get_path(map, p, nav_agent.target_position, true, nav_mask)
+			var onward := _path_length(on, nav_agent.target_position)
+			if not is_finite(onward) or arc + onward >= best_len or arc > DETOUR_MAX_PATH_M:
+				continue
+			var clear := true
+			for q in range(1, on.size() - 1):
+				if _standing_blocker(on[q]) != null:
+					clear = false
+					break
+			if clear:
+				best = route.duplicate()
+				best_len = arc + onward
+	return best
+
+
+## A path's length, or INF when it is empty or ends away from `to` (unreachable).
+func _path_length(path: PackedVector3Array, to: Vector3) -> float:
+	if path.is_empty() or Vector2(path[-1].x - to.x, path[-1].z - to.z).length() > 0.15:
+		return INF
+	var length := 0.0
+	for k in range(1, path.size()):
+		length += Vector2(path[k].x - path[k - 1].x, path[k].z - path[k - 1].z).length()
+	return length
+
+
+func _start_detour(route: Array, around: Avatar) -> void:
+	detours += 1
+	_detour = {"resume": nav_agent.target_position, "desired": nav_agent.target_desired_distance,
+		"around": around.avatar_id, "points": route.slice(1)}
+	var first: Vector3 = route[0]
+	print("DETOUR %s at (%.2f, %.2f) round %s, %d point(s) from (%.2f, %.2f), heading to (%.2f, %.2f, %.2f)" % [
+		avatar_id, global_position.x, global_position.z, around.avatar_id, route.size(), first.x, first.z, goal.x, goal.y, goal.z])
+	nav_agent.target_desired_distance = ARRIVE_DISTANCE_M
+	nav_agent.target_position = first
+	_wp = Vector3.INF
+	_reset_progress()
+
+
+func _end_detour() -> void:
+	var rest: Array = _detour["points"]
+	if not rest.is_empty():
+		nav_agent.target_position = rest.pop_front()   # the next point round
+		_wp = Vector3.INF
+		return
+	var resume: Vector3 = _detour["resume"]
+	nav_agent.target_desired_distance = float(_detour["desired"])
+	_detour = {}
+	nav_agent.target_position = resume
+	_wp = Vector3.INF
+	_reset_progress()
+
+
+## Nobody within avoidance clearance of the straight way from here to `point`.
+func _corridor_clear(point: Vector3) -> bool:
+	if world == null or not point.is_finite():
+		return false
+	var a := Vector2(global_position.x, global_position.z)
+	var b := Vector2(point.x, point.z)
+	for id in world.avatars:
+		var o: Avatar = world.avatars[id]
+		if o == self or not is_instance_valid(o):
+			continue
+		var c := Vector2(o.global_position.x, o.global_position.z)
+		var q := Geometry2D.get_closest_point_to_segment(c, a, b)
+		if q.distance_to(c) < _clearance_to(o):
+			return false
+	return true
 
 
 func _block() -> void:

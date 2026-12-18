@@ -17,9 +17,9 @@ EXPECTED = {
     "memory_item", "run_manifest", "journal_entry", "decision_record",
     # configs
     "scenario", "persona", "body", "map", "preset", "expression", "directive",
-    "model_catalog", "inference", "model_registry", "pulse", "permissions", "recipe", "replay_tape",
+    "model_catalog", "inference", "model_registry", "pulse", "permissions", "recipe", "replay_tape", "horizon",
     # records beside a run (G4c-2)
-    "rating",
+    "rating", "horizon_cut",
     # viewer records (G4a)
     "viewer_record",
     # shared definitions

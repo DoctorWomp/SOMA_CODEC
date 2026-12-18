@@ -23,8 +23,20 @@ cd G:\SOMA_CODEC
 ```
 
 ```powershell
-git fetch origin && git checkout claude/happy-einstein-qhaxez && git pull
+git checkout main
 ```
+
+```powershell
+git pull
+```
+
+```powershell
+git rev-parse --short HEAD
+```
+
+- [ ] It prints the reviewed SHA below, or a later main (G5b Part 0, D-152: a checklist names what it tests; never a build branch).
+
+**Reviewed SHA:** `339f632` (main with G5a merged, the independent review and FN-14).
 
 ```powershell
 uv sync --locked

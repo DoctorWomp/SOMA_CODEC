@@ -1,0 +1,40 @@
+# EVALUATOR FIXTURE (G5b B5; D-62's first experiment, steps 1 and 2). Never shown to any agent.
+# SB14_THREE_OBSERVERS: three Robot R bodies in a row facing the booth (partition_b, from (17, 13) to
+# (21, 13), 2 m high: blocks sight, not sound) and a visitor (visitor_p) behind it. Declares each
+# observer's sensor geometry (from its body config, checked against it), the event times, and what each
+# observer is expected to see and hear. tools/godot_check.py checks a stepped run's packets against it.
+scenario_id: SB14_THREE_OBSERVERS
+observers:
+  robot_legged:
+    body: legged_humanoid
+    pose: {x: 17.5, z: 11.2, yaw_rad: 3.1416}      # facing +z, the booth
+    sensors: {mount_height_m: 1.6, fov_deg: 120, visual_range_m: 20, acoustic_range_m: 10}
+  robot_wheeled:
+    body: wheeled_humanoid
+    pose: {x: 19.0, z: 11.2, yaw_rad: 3.1416}
+    sensors: {mount_height_m: 1.35, fov_deg: 120, visual_range_m: 20, acoustic_range_m: 10}
+  robot_quadruped:
+    body: quadruped
+    pose: {x: 20.5, z: 11.2, yaw_rad: 3.1416}
+    sensors: {mount_height_m: 0.55, fov_deg: 120, visual_range_m: 20, acoustic_range_m: 10}
+speaker: visitor_p
+events:
+  line_behind_booth: {at_ms: 3066, from: {x: 19.0, z: 13.6}, to: null}
+  walks_into_view: {from_ms: 6066, to: {x: 22.2, z: 12.4}}
+  line_to_wheeled: {at_ms: 16066, from: {x: 22.2, z: 12.4}, to: robot_wheeled}
+# What each observer's own packets should hold (its own attribution, including an unresolved one).
+# heard: the line reaches it; placed: tied to the visitor's track (else unplaced, with the reason given);
+# sees_by_ms: first OBSERVED presence of the visitor no later than this (null: never in this run).
+expected:
+  robot_legged:
+    line_behind_booth: {heard: true, placed: false, reason: THROUGH_WALL}
+    sees_by_ms: null                   # about 76 degrees off its facing at the visitor's spot: outside its 60-degree half view
+    line_to_wheeled: {heard: true, placed: false}
+  robot_wheeled:
+    line_behind_booth: {heard: true, placed: false, reason: THROUGH_WALL}
+    sees_by_ms: 10000
+    line_to_wheeled: {heard: true, placed: false}   # the visitor stands about 69 degrees off its facing by then
+  robot_quadruped:
+    line_behind_booth: {heard: true, placed: false, reason: THROUGH_WALL}
+    sees_by_ms: 10000
+    line_to_wheeled: {heard: true, placed: true}

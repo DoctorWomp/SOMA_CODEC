@@ -387,6 +387,9 @@ class Sidecar:
 
     async def _send_requests(self, ws: ServerConnection, requests: list[dict[str, Any]]) -> None:
         for request in requests:
+            runtime = self.runtimes.get(request.get("agent_id", ""))
+            if runtime is not None and getattr(runtime, "horizon", None) is not None:
+                runtime.horizon.on_sent(request)       # G5b (D-155): ANCHOR reads its own accepted requests
             await self._send(ws, "agent.action_request", request)
         self.write_records()
 

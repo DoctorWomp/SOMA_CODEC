@@ -555,7 +555,11 @@ def diagnose_folders(args: argparse.Namespace) -> list[Path]:
     folders = [resolve_run(f) for f in args.folders]
     if args.last:
         manifests = sorted(RUNS.glob("*/run_manifest.json"), key=lambda p: p.stat().st_mtime) if RUNS.is_dir() else []
-        folders += [m.parent.resolve() for m in manifests[-args.last:]]
+        picked = [m.parent.resolve() for m in manifests[-args.last:]]
+        folders += picked
+        # G5b Part 0 (D-151): --last N takes whatever ran last, which can mix unrelated runs; say which it took.
+        print(f"NOTE  --last {args.last} picked by time, not by batch: {' '.join(p.name for p in picked)}. "
+              "For a comparison, name the runs (tools/ab_runs.py prints them).")
     if not folders:
         folders = sorted(p for p in RESULTS.glob("run_*") if (p / "sidecar" / "decision_records.jsonl").is_file())
     seen, out = set(), []

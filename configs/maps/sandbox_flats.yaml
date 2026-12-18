@@ -77,3 +77,9 @@ spawn_points:
   - {spawn_id: spawn_walk_start, position: {x: 7.0, z: 15.0}, yaw_rad: -1.5708}
   - {spawn_id: spawn_walk_side, position: {x: 15.0, z: 12.0}, yaw_rad: 3.1416}
   - {spawn_id: spawn_walk_behind, position: {x: 3.5, z: 14.5}, yaw_rad: -1.5708}
+  # SB-14 (G5b, D-62's first experiment): three robot bodies in a row facing partition_b (the booth, +z),
+  # and a visitor hidden behind it.
+  - {spawn_id: spawn_booth_legged, position: {x: 17.5, z: 11.2}, yaw_rad: 3.1416}
+  - {spawn_id: spawn_booth_wheeled, position: {x: 19.0, z: 11.2}, yaw_rad: 3.1416}
+  - {spawn_id: spawn_booth_quadruped, position: {x: 20.5, z: 11.2}, yaw_rad: 3.1416}
+  - {spawn_id: spawn_booth_hidden, position: {x: 19.0, z: 13.6}, yaw_rad: 0.0}

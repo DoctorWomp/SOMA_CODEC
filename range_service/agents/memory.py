@@ -46,6 +46,9 @@ class AgentMemory:
     tags: dict[str, set[str]] = field(default_factory=dict)
     events: list[dict[str, Any]] = field(default_factory=list)   # releases, expiries (for logs)
     _seq: int = 0
+    # G5b (HS-30, D-157): where each item was formed (subject, situation, time), from the agent's HORIZON
+    # observer: fn(subject, now_ms) -> dict. None leaves items as before. Never rendered into a prompt.
+    formed_in_fn: Any = None
 
     # ---------- adding ----------
 
@@ -58,7 +61,7 @@ class AgentMemory:
             expires_at_ms: int | None = None, shared_by: str | None = None, source_event_id: str | None = None,
             audience: list[str] | tuple[str, ...] = (), commitment_state: str | None = None,
             tags: set[str] | None = None, supersedes: str | None = None,
-            memory_id: str | None = None) -> dict[str, Any]:
+            memory_id: str | None = None, subject: str | None = None) -> dict[str, Any]:
         if store not in STORES:
             raise MemoryRuleError(f"unknown store {store!r}")
         content: dict[str, Any] = {"text": text[:1000], "untrusted_text": untrusted}
@@ -83,6 +86,9 @@ class AgentMemory:
             "supersedes": supersedes,
             "content": content,
         }
+        if self.formed_in_fn is not None:
+            who = subject if subject is not None else (item["audience_present"][0] if len(item["audience_present"]) == 1 else None)
+            item["formed_in"] = self.formed_in_fn(who, now_ms)
         self.items.append(item)
         self.tags[item["memory_id"]] = set(tags or ())
         return item
@@ -95,6 +101,8 @@ class AgentMemory:
             self._seq -= 1
             return None
         item["memory_id"] = f"mem_{self.agent_id}_{self._seq:05d}"
+        if self.formed_in_fn is not None:
+            item["formed_in"] = self.formed_in_fn(speech_item.get("track_id") or item["shared_by"], item["observed_at_ms"])
         self.items.append(item)
         participants = {item["shared_by"]} if item["shared_by"] else set()
         self.tags[item["memory_id"]] = set(topics) | participants

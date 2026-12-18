@@ -157,6 +157,21 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-147 | The `tail` arm: Robot R's answers capped at 120 tokens with salvage; cuts counted; the guard stays off (C4) | PROPOSED (2026-12-05) |
 | D-148 | The live viewer feed takes only settled pulse events (C5) | PROPOSED (2026-12-05) |
 | D-149 | Addressing measures from evaluator truth: wrong-recipient replies, missed bids, "Me?" checks, re-greetings | PROPOSED (2026-12-05) |
+| D-150 | A run imports the Godot project first when its class cache is stale (Part 0) | PROPOSED (2026-12-17) |
+| D-151 | An A/B comparison is complete or it fails; explicit run ids (Part 0) | PROPOSED (2026-12-17) |
+| D-152 | Scripted input is checked before behaviour is scored; checklists start from main at a stated SHA (Part 0) | PROPOSED (2026-12-17) |
+| D-153 | The host repairs an approach that a standing body stalls: a short way round, or past an avoidance stall, bounded (FN-14, A3) | PROPOSED (2026-12-17) |
+| D-154 | `links_used` records a crossing once: on entering the link (A6) | PROPOSED (2026-12-17) |
+| D-155 | One passive HORIZON observer per agent; L0 ANCHOR from the host's own data (G5b B1) | PROPOSED (2026-12-17) |
+| D-156 | L8 TRAIL: per-lane buffers, W as config, the cut at each deadline, revisions kept (G5b B2, HS-12) | PROPOSED (2026-12-17) |
+| D-157 | `formed_in` on memory items and TRAIL's lines; situation boundaries expire with cause CONTEXT (G5b B4, HS-30) | PROPOSED (2026-12-17) |
+| D-158 | Each decision's cut is recorded and replays exactly (G5b B3) | PROPOSED (2026-12-17) |
+| D-159 | D-62's first experiment, steps 1 and 2: SB-14, its evaluator fixture, alone vs together, one stream perturbed (G5b B5) | PROPOSED (2026-12-17) |
+| D-160 | L1 HALO, L2 ECHO and L3 WAKE derived from TRAIL's records, in shadow (G5c C1) | PROPOSED (2026-12-17) |
+| D-161 | L4 FOCUS wake proposals in shadow, logged beside the live pulse's wakes (G5c C2) | PROPOSED (2026-12-17) |
+| D-162 | L5 CONTOUR v0: conversation groups from turn-taking and proximity, earshot, place, audience, lines, soft route preferences (G5c C3, HS-17) | PROPOSED (2026-12-17) |
+| D-163 | The layer viewer's HORIZON lanes fill in; HORIZON's cost measured against §6.3 (G5c C4) | PROPOSED (2026-12-17) |
+| D-164 | Conversational continuity with an established partner, opt-in (`--continuity partner`) (Part D) | PROPOSED (2026-12-17) |
 
 ---
 
@@ -1798,3 +1813,105 @@ No answer failed for an unknown target or a disallowed action. The causes:
 
 - `range_service/eval/addressing.py` reads the journal's true addressees (never an agent's view) and the focal agent's lines: **bids** (lines addressed to it) and **missed bids** (no line from it to that speaker within 8 s); **wrong-recipient replies** (a line to someone within 4 s of their line to a third person: it answered a line not for it); **"Me?" checks**, split by whether the line was for it; **re-greetings** (a greeting to someone it had greeted before). A line to "anyone nearby" is never a bid and answering it is never wrong. A reply to the wrong one of two people is not counted as such: from the journal it cannot be told from a reply to a wave or a kept promise; it shows as the other person's missed bid.
 - In `summary.json` (`addressing`: counts, times and avatar ids, no words) and `compare_runs.py` (with the arms and `identities`, D-143). Prompt tokens, p95 and timeouts come from the existing records (D-87).
+
+## D-150 — A run imports the Godot project first when its class cache is stale (Part 0)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- **Found (the G5a review, §4):** the owner's three December 6 timing runs failed before world creation with an undeclared `HonestSenses` (observer_filter.gd:255): G5a added that `class_name` script, and `run_scenario.py` and `ab_runs.py` launch Godot without an import (only `godot_check.py` imported).
+- **Rule:** before launching Godot, every run (`runner.run_scenario`, so `run_scenario.py`, `ab_runs.py`, the bake-off and the checks) compares the classes the scripts declare (name and path) with `.godot/global_script_class_cache.cfg`. When they differ, or there is no cache, it imports the project once (`range_service/eval/godot_import.py`) and checks again; if the import fails or leaves the cache stale it stops with a message naming `tools/godot_check.py`. Nothing is imported when the cache matches. `tools/ramp_cases.py` does the same.
+- **Tests:** `tests/test_godot_import.py`: a freshly added `class_name` in a scratch project fails to resolve before and runs after (with the real engine); a failed import raises a clear message; a run stops before Godot when the import fails.
+
+## D-151 — An A/B comparison is complete or it fails; explicit run ids (Part 0)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- **Found (the G5a review, §4):** `ab_runs.py` caught a failed run, carried on, left an empty arm out of the table and exited 0; a generic `diagnose --last N` can mix unrelated runs.
+- **Rule:** `ab_runs.py` prints the planned run ids up front (`<batch>_<NN>_<arm>`, each the run folder; `--batch NAME`), records every failed run with its reason and carries on, prints planned, completed and failed ids by arm, keeps the partial diagnostics, and **exits 1 when any arm lost a run** (an empty arm is listed as INCOMPLETE, never left out). It prints the `bakeoff.py diagnose` command naming exactly its runs. Per arm, D-87 in normal LIVE with NPCs: p95 below 4000 ms and fallback decisions at most 10% (MET, NOT MET, BORDERLINE within 10% of a limit: repeat, INCOMPLETE). `diagnose --last N` says which runs it picked.
+- **Tests:** `tests/test_ab_runs_complete.py`: a complete batch, a zero-of-three arm and a two-of-three arm.
+
+## D-152 — Scripted input is checked before behaviour is scored; checklists start from main at a stated SHA (Part 0)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- **Found (the G5a review, §2):** in two saved model runs the scripted phrase never appeared and no wave was recorded, so a zero count tested nothing; `G5a_OWNER_CHECKLIST.md` checked out the build branch.
+- **Rule:** a `--participant-script` run first confirms from its journal that each input happened (`range_service/eval/stimulus.py`): the line was emitted, the gesture performed, the walk reached its point (the person returned), the walk toward someone got nearer. Each step is PASS, FAIL, INCONCLUSIVE or NOT RUN; `summary.json` `participant.stimuli`; `run_scenario.py` prints it. A run whose input did not happen is invalid: its behaviour checks are INCONCLUSIVE, never FAIL. `godot_check.py` requires valid input for its SB-12 runs.
+- **What it found at once (FN-15):** in `sb12_step_away.jsonl` Visitor X's second and third walks away never happened (local avoidance held X between Robot R and Visitor Y). G5a's FN-12 counts came from one real excursion. The fixture now steps to Robot R's left; with all 10 checkable steps confirmed, `check.py`'s run gave `drop` 2 ids for X and 1 re-greeting (another run 3 and 2: LIVE timing varies), `reassociate` 1 id, 3 returns kept (0 wrongly) and 0 re-greetings.
+- **Checklists:** every owner checklist from G5a on starts with `git checkout main`, `git pull` and `git rev-parse --short HEAD` against the **Reviewed SHA** it states, and never checks out a build branch (`tests/test_owner_checklists.py`).
+
+## D-153 — The host repairs an approach that a standing body stalls: a short way round, or past an avoidance stall, bounded (FN-14, A3)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- **Found (FN-14, the review's probe, reproduced in the cloud):** a path point by the ramp's foot lay 0.46 m from a person standing at (15, 8.5); avoidance keeps Robot R about 1 m from them and the waypoint tolerance is 0.4 m, so it stalled until D-134's re-plan (top at 18.65 s against 11.6 s), or ended BLOCKED with the person 0.5 m further left.
+- **Rule (`avatar.gd`):** every 45 ticks while following a navigation path (not on a link's leg) a body checks its progress toward the path point it is heading for. Only when progress was under 0.10 m **and** local avoidance held it back for 80% of that window (much slower than it wanted, or turned well off its way; turning on the spot does not count):
+  - a standing body that makes that point unreachable (its distance plus the 0.4 m tolerance is under both avoidance radii): it goes round that body at the clearance, through points on that circle that are on its own navigation map, off every link and clear of everyone, to the first point whose path on has no point a standing body makes unreachable; the shortest such route (at most 4 m) wins; at most 2 per goal. A link's end and the path's last point are never moved: an occupied entrance still waits, re-plans and blocks (D-134), it never pushes;
+  - nothing within clearance of the straight way to that point: it follows its path without the avoidance velocity until someone comes within clearance of that way or the point changes.
+  Collision, capabilities, curbs and step-down limits are unchanged (move_and_slide, `_hold_edges`). Main's behaviour stays available for comparison (`Avatar.local_repair`, `tools/ramp_cases.py --no-repair`).
+- **Measured (`tools/ramp_cases.py`, 27 cases):** without the repair 7 cases stall or block (the probe's 5); with it every case is clean or, for the occupied entrance and a follower standing on the goal, waits without contact. X 0.5 m left now reaches the top at 19.25 s instead of BLOCKED; X at (15, 8.5) at 13.47 s instead of 18.65 s; no contact in any case.
+- **Journals:** with the defaults every scenario journal is main's except SB-06's, where Visitor Z, walking out past Robot R at 181 s, goes round it instead of being held by avoidance (it reaches the entrance 0.6 s sooner, nearest approach 1.02 m against 0.91 m, same end state).
+- **A5, a walkable ramp:** not built. It was to be adopted only if it beat A3 on the same tests; A3 leaves no case to beat. It stays a candidate condition if a later case needs it.
+
+## D-154 — `links_used` records a crossing once: on entering the link (A6)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- **Found (the review's probe):** with the entrance occupied, `links_used` listed the ramp twice with no crossing (G5a recorded a link when a leg started and when navigation reached the link's start).
+- **Rule:** a link is recorded when the body's centre enters its footprint, whoever moves it; a new goal mid-link continues the same crossing. Amends D-144.
+- **Tests:** the occupied-entrance cases list `[]`; `test_links_used_records_a_driven_link_g5a` still passes; no default journal changed for it.
+
+## D-155 — One passive HORIZON observer per agent; L0 ANCHOR from the host's own data (G5b B1)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- Every agent runtime gets a `HorizonObserver` (D-62: its own state, nothing shared), fed what its agent receives: its packets, the world's results for its own requests, the conversation state and the lines its agent counts as its interaction. It is **passive**: nothing it computes reaches the agent, a prompt or the world.
+- **L0 ANCHOR** at each decision: pose and its age, head yaw and pitch at acquisition (D-72), body and capabilities ("ramp only, no stairs", HS-22), the activity, current outputs (speaking, gesture, expression, from accepted requests) and **commanded vs actual motion**: an accepted MOVE_TO with under 0.15 m of progress for 2 s is `NO_PROGRESS`; the host's `self_motion` gives `BLOCKED` pointing at MOVE_BLOCKED (D-134). Missing values are null with a reason.
+
+## D-156 — L8 TRAIL: per-lane buffers, W as config, the cut at each deadline, revisions kept (G5b B2, HS-12)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- Lanes by item kind: halo (presence), echo (speech, its end, sounds), wake (gestures, expressions), text (signs), dialogue (lines of its interaction). W is `configs/horizon.yaml` `trail.window_ms` (5000; new config contract `horizon`).
+- **The cut (Temporal §2.3):** only evidence that had arrived by the deadline t0 and was observed in [t0 − W, t0] (the packet the decision is based on is in it); per lane the evidence per key (first and last observation id, revisions, validity), coverage (packets in the window; `UNKNOWN` / `NO_PACKET_IN_WINDOW`, never calm; `NONE_OBSERVED` with packets and nothing seen) and the ages of the newest and oldest evidence.
+- **Revisions:** an item with the same key (a track, an event) is a numbered revision (NEW, UPDATE, END; CONTEXT for an expiry); the order they arrived in is kept.
+
+## D-157 — `formed_in` on memory items and TRAIL's lines; situation boundaries expire with cause CONTEXT (G5b B4, HS-30)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- Every memory item gets `formed_in`: its subject (a track, or null), the situation then (conversation partner and state, the map zone of its own pose) and the time. Optional in `memory_item` (additive); never rendered into a prompt.
+- TRAIL marks a boundary when the conversation starts or ends or the zone changes; dialogue lines formed in the old situation expire with cause `CONTEXT` and are in no later cut. Tested in `tests/test_horizon_g5b.py`.
+
+## D-158 — Each decision's cut is recorded and replays exactly (G5b B3)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- `horizon/cuts.jsonl` (contract `horizon_cut`) and `horizon/inputs.jsonl` (every input by reference, in arrival order) per run. `tools/horizon_replay.py RUN [--concurrent]` rebuilds every cut from the journal (packets in OBSERVATION_DELIVERED, requests and results in ACTION_RESOLVED) and compares it with the record: evidence, coverage flags, ages and revision order must be identical. Evaluator-level (anonymous ids, the agent's own words): keep it local.
+
+## D-159 — D-62's first experiment, steps 1 and 2: SB-14, its evaluator fixture, alone vs together, one stream perturbed (G5b B5)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- `SB14_THREE_OBSERVERS` (adapted from SB-08): the legged humanoid, wheeled humanoid and quadruped facing the booth, a visitor behind it who speaks, walks into view and addresses the wheeled robot. `tests/fixtures/horizon/sb14_three_observers.yaml` declares the sensor geometry (checked against the body configs), the event times and what each observer should see and hear: all three hear the first line through the booth, unplaced; the quadruped and wheeled robot see the visitor by 10 s, the legged one never; only the quadruped places the last line.
+- **Step 1, alone; step 2, together:** each observer's stream replayed alone and all of them in one process give identical cuts and an identical snapshot after every packet; with each robot's stream perturbed in turn (its items dropped from 2 to 9 s), only its own outputs change. Step 3 (rendered LIVE with F3/N3) is on the owner's checklist.
+
+## D-160 — L1 HALO, L2 ECHO and L3 WAKE derived from TRAIL's records, in shadow (G5c C1)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- **HALO:** eight sectors round the body, `OCCUPIED` within 3.5 m, `CLEAR` inside the view cone, `UNKNOWN` (`NOT_COVERED`) outside it; the nearest person or null with a reason. **ECHO:** per sound, bearing, level and voice (A0; AO packets carry none: `NOT_IN_PACKET`), start and end (`NOT_ENDED_YET`), source candidates (the placed track, else people in view within 0.35 rad of its bearing, else `UNPLACED`); never whom a line was for, never its words. **WAKE:** speed, approach or departure over 1 s, gestures, and orientation from motion; a standing person's facing is `UNKNOWN` (`NO_FACING_IN_PACKETS`: the senses do not carry it). Full history for at most 8 tracks (§6.3).
+
+## D-161 — L4 FOCUS wake proposals in shadow, logged beside the live pulse's wakes (G5c C2)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- After every packet FOCUS may propose a wake with its reason and source: `SPEECH_ONSET` (placed within 6 m, or unplaced), `NEW_TRACK_NEAR` (3.5 m), `APPROACH` (within 2.5 m), `GESTURE_TOWARD`, `PARTNER_LOST` (3 s unseen), `SELF_STALLED` (ANCHOR), with a 5 s cooldown per reason and source. Each cut logs the proposals since the previous cut beside the live decision's triggers; `summary.json` `horizon.shadow_focus` counts agreed, missed and not-followed proposals per agent. The pulse still decides: no behaviour changes.
+
+## D-162 — L5 CONTOUR v0: conversation groups from turn-taking and proximity, earshot, place, audience, lines, soft route preferences (G5c C3, HS-17)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- Rule-based, CPU only, from each observer's tracks: people who took turns speaking within 20 s and stand within 3 m form a conversation group (`COMMIT` with two or more turns, else `LEAN`); the observer joins only its own partner. People standing within 2 m with no talk form a `LEAN` group (proximity and stillness); three or more standing in a line are a line of people (`LEAN`). Earshot is 3.5 m round a group; the observer is `PARTICIPANT`, `BYSTANDER` or `OUTSIDE`; the audience is everyone else within earshot. When its commanded route passes a group or crosses a line, a soft preference ("pass round, do not cut through") is logged and **not applied**: the host's navigation decides.
+- Facing is `UNKNOWN` (`NO_FACING_IN_PACKETS`): F-formations proper need it; the packets would have to carry it (a later senses decision).
+- **Checked against truth:** SB-06's Visitors Y and Z (they take turns) are a group in Robot R's cuts with Robot R a bystander; scripted groups in `tests/test_horizon_g5c.py`.
+
+## D-163 — The layer viewer's HORIZON lanes fill in; HORIZON's cost measured against §6.3 (G5c C4)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- Observer lane `horizon` in the viewer feed (one record per decision, the layers in words; live equals rebuilt; contract `viewer_record`); the layer viewer draws L0 to L5 and L8 per observer, labelled passive or shadow, and leaves L6 PRISM and L7 HAZE "not built (G5)". Bypass stays disabled (nothing perceives through the layers yet).
+- `summary.json` `horizon.cost`: each observer's per-packet update, this thread's CPU time, p95 and max, and 0 model calls; `godot_check.py` fails above 1 ms p95. Prompts are byte-identical to main (0 extra tokens).
+
+## D-164 — Conversational continuity with an established partner, opt-in (`--continuity partner`) (Part D)
+**Status:** PROPOSED (2026-12-17), G5b sprint 1.
+
+- Named condition, A0 only; `off` (the default) is the control, D-140's one decision. A heard line's words are kept for at most 20 s when they come from the conversation partner's own track (not a voice it could not place, not a track held as possibly someone else), it faces them now, there was an exchange within 10 s and no one else spoke within 3 s; otherwise the words reach the next decision only, as before. Facing alone never keeps words. The evaluator's addressee is never read.
+- Kept: the source, the words, why, the situation and the expiry, at most 3 lines; cleared at a partner change, an uncertain identity (the partner lost from view or back re-associated), the end of the interaction, or the timeout. Never memory, an episode card or retelling: the DECISION line shows them labelled "never repeat them to anyone else". Counting an exchange (D-139) is unchanged.
+- **Records:** `sidecar/continuity.jsonl` (each KEEP or NOT_KEPT with its reason, each clear) and `summary.json` `continuity`. Settings in `configs/horizon.yaml` `continuity`.
+- **Tests:** `tests/test_continuity.py` (a two-turn follow-up in both arms, a partner talking to someone else, a rear broadcast reaching exactly one decision, a lookalike return, an interaction boundary, a timeout); `godot_check.py` runs the owner's escort case on SB-12 LIVE with it on.
