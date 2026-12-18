@@ -126,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--continuity", default="off", choices=["off", "partner"],
                         help="G5b Part D (D-164): on A0, keep an established partner's words briefly (partner); off is "
                              "the control (A0's one decision)")
+    parser.add_argument("--foreground", default=None, metavar="AVATAR",
+                        help="G5b (D-159), D-62 step 3: this Robot R body (e.g. robot_wheeled in SB14) is model-driven")
     parser.add_argument("--focal-cap", type=int, default=None, metavar="TOKENS",
                         help="G5a C4 (D-147): Robot R's answer cap in tokens (default 200; the tail arm uses 120)")
     parser.add_argument("--godot-arg", action="append", default=[], metavar="ARG",
@@ -154,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
                       director_script=args.director_script, tape=args.tape,
                       senses=args.senses.upper(), npc_senses=args.npc_senses.upper(),
                       haze=[h for h in (args.haze or "").split(",") if h], tracks=args.tracks.upper(),
-                      continuity=args.continuity.upper(),
+                      continuity=args.continuity.upper(), foreground=args.foreground,
                       conditions=Conditions(args.focal_layout, args.focal_answer,
                                             None if args.gpu_guard is None else args.gpu_guard == "on", args.npc_cap,
                                             args.guard_hold, False if args.no_salvage else None,

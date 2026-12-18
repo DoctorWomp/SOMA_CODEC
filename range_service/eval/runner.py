@@ -151,6 +151,7 @@ class RunOptions:
     haze: list[str] = field(default_factory=list)   # G5a (D-142): the scenario's haze_conditions turned on, by name
     tracks: str = "DROP"               # G5a (D-143): DROP (main's 3 s drop-and-rename) or REASSOCIATE
     continuity: str = "OFF"            # G5b Part D (D-164): OFF (the control: A0's one decision) or PARTNER
+    foreground: str | None = None      # G5b B5 (D-159): this Robot R body is model-driven (LLM_AGENT) for D-62 step 3
 
 
 @dataclass
@@ -230,6 +231,8 @@ def senses_tag_bits(opts: RunOptions) -> list[str]:
     bits += [f"haze-{opts.haze[0]}"] if len(opts.haze) == 1 else [f"haze{len(opts.haze)}"] if opts.haze else []
     if opts.continuity == "PARTNER":
         bits.append("cont")
+    if opts.foreground:
+        bits.append(f"fg-{opts.foreground.replace('_', '-')}")
     return bits
 
 
@@ -274,6 +277,15 @@ def participant_scenario(scenario: dict[str, Any], opts: RunOptions) -> dict[str
     if opts.entry == "INCOGNITO":
         entry["spawn"] = INCOGNITO_SPAWN
     out["events"] = [e for e in out["events"] if e.get("actor") != opts.participant_as]
+    return out
+
+
+def foreground_scenario(scenario: dict[str, Any], avatar: str) -> dict[str, Any]:
+    """G5b B5 (D-159), D-62 step 3: one Robot R body of a multi-body scenario (SB-14) is driven by the
+    model (LLM_AGENT), the others keep their scripted policy; rotate it between runs."""
+    out = copy.deepcopy(scenario)
+    entry = out["cast"][avatar]
+    entry["controller"], entry["policy"], entry["pin_cognition"] = "LLM_AGENT", "LLM", True
     return out
 
 
@@ -357,6 +369,10 @@ def check_options(opts: RunOptions, cs: ConfigSet) -> dict[str, Any]:
         raise RunError("--senses and --npc-senses must be AO (oracle, the default) or A0 (honest)")
     if opts.tracks not in ("DROP", "REASSOCIATE"):
         raise RunError("--tracks must be drop (the default) or reassociate")
+    if opts.foreground is not None:
+        entry = scenario["cast"].get(opts.foreground)
+        if entry is None or entry.get("persona") != "robot_r" or entry.get("controller") in ("HUMAN_INPUT", "REPLAY_TAPE"):
+            raise RunError(f"--foreground: {opts.foreground!r} is not a Robot R body of {opts.scenario_id}")
     if opts.continuity not in ("OFF", "PARTNER"):
         raise RunError("--continuity must be off (the default, the control) or partner")
     if opts.continuity == "PARTNER" and opts.senses != "A0":
@@ -741,6 +757,8 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         print(f"NOTE  Godot project {imported}")
     if opts.seat == "PARTICIPANT":
         scenario = participant_scenario(scenario, opts)
+    if opts.foreground:
+        scenario = foreground_scenario(scenario, opts.foreground)
     tape = cs.items["tapes"][opts.tape] if opts.tape else None
     if tape is not None:
         from range_service.tapes import replay_scenario   # noqa: PLC0415

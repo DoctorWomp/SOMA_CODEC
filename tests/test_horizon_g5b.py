@@ -199,3 +199,16 @@ def test_replay_reproduces_every_cut_alone_and_together():
     assert compare(together["r2"].cuts, moved["r2"].cuts) != []
     for aid in ("r1", "r3"):
         assert compare(together[aid].cuts, moved[aid].cuts) == []
+
+
+def test_foreground_makes_one_robot_body_model_driven():
+    import pytest
+
+    from range_service.eval.runner import RunError, RunOptions, check_options, condition_tag, foreground_scenario
+    scen = CS.items["scenarios"]["SB14_THREE_OBSERVERS"]
+    fg = foreground_scenario(scen, "robot_wheeled")
+    assert fg["cast"]["robot_wheeled"]["controller"] == "LLM_AGENT" and fg["cast"]["robot_legged"]["controller"] == "SCRIPTED"
+    assert scen["cast"]["robot_wheeled"]["controller"] == "SCRIPTED"            # the config is not changed
+    assert condition_tag(RunOptions("SB14_THREE_OBSERVERS", "godot", foreground="robot_wheeled")) == "_fg-robot-wheeled"
+    with pytest.raises(RunError, match="not a Robot R body"):
+        check_options(RunOptions("SB14_THREE_OBSERVERS", "godot", foreground="visitor_p"), CS)
