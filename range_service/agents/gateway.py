@@ -86,6 +86,9 @@ class ModelRequest:
     # message, so a hybrid or sliding-window model can reuse it (llama-server makes its context
     # checkpoints at message starts). The prompt hash is the whole prompt's either way.
     prefix: str | None = None
+    # Sprint 2b: a streaming provider's progress (first_token_ms, tokens), read by the gateway even after a
+    # deadline cancelled the call. Never part of the prompt.
+    progress: dict[str, Any] | None = None
 
 
 @dataclass
@@ -470,6 +473,9 @@ class ModelGateway:
         queue_ms = 0
         from .scheduler import Dropped   # noqa: PLC0415
 
+        if getattr(self.provider, "stream", False):
+            request.progress = {"tokens": 0, "first_token_ms": None}
+
         try:
             async with asyncio.timeout(deadline_ms / 1000):
                 if self.scheduler is not None:
@@ -531,6 +537,11 @@ class ModelGateway:
             call["cut_at_cap"] = request.max_tokens       # G5a C4 (D-147): the engine stopped at this cap
         if self.activity is not None:
             call["other_server_busy_ms"] = self.activity.other_busy_ms(self.server or "?", started, time.perf_counter())
+        if request.progress is not None:
+            # Sprint 2b: how far the model got, also when the deadline cancelled it (time to the first token from
+            # the provider's start, so it excludes the queue; tokens streamed before the end or the cancellation).
+            call["stream"] = {"first_token_ms": request.progress.get("first_token_ms"),
+                              "tokens": int(request.progress.get("tokens", 0))}
         recent = self.recent_totals.setdefault(request.tier, [])
         recent.append(total_ms)
         del recent[:-8]

@@ -212,6 +212,70 @@ def robot_breakdown(records: list[dict[str, Any]], delivery: list[dict[str, Any]
     }
 
 
+TRIGGER_CLASSES = (("ADDRESSED_SPEECH", "addressed"), ("SPEECH", "speech"), ("PARTNER", "partner"),
+                   ("PULSE_REVIEW", "pulse_review"), ("WAKE", "wake"), ("RESULT", "result"))
+DEADLINE_STEPS_MS = (2000, 3000, 4000, 6000)
+
+
+def trigger_class(triggers: list[str] | None) -> str:
+    """One category per decision, from its first trigger: addressed speech, other speech, the partner (left,
+    arrived), a pulse review, a wake, an action result, or other."""
+    first = (triggers or ["OTHER"])[0]
+    return next((name for key, name in TRIGGER_CLASSES if key in first), "other")
+
+
+def inference_diagnosis(records: list[dict[str, Any]], agent_id: str = ROBOT) -> dict[str, Any]:
+    """Sprint 2b (measurement only): where the time went in an agent's model calls.
+
+    - **timeouts by kind**: a timed-out call that never produced a token was spent waiting for the prompt to be
+      processed (PREFILL_BOUND; queue time is apart), one that had produced tokens was cut while generating
+      (GENERATION_BOUND); without streaming the kind is UNKNOWN;
+    - **first token**: time to the first token (from the provider's start, so after the queue) for completed and
+      timed-out calls; tokens produced before a timeout;
+    - **by trigger**: per decision category, the decisions, the fallbacks, and the share whose first call
+      completed within 2, 3, 4 and 6 s (a completion curve, never a censored p95)."""
+    recs = [r for r in records if r.get("agent_id") == agent_id and r.get("model_calls")]
+    kinds = {"PREFILL_BOUND": 0, "GENERATION_BOUND": 0, "UNKNOWN": 0}
+    ttft_done, ttft_cut, tokens_cut = [], [], []
+    streamed = 0
+    by: dict[str, dict[str, Any]] = {}
+    for r in recs:
+        first = r["model_calls"][0]
+        cls = trigger_class(r.get("triggers"))
+        row = by.setdefault(cls, {"decisions": 0, "fallbacks": 0, "_done_ms": []})
+        row["decisions"] += 1
+        if r.get("fallback") and r["fallback"].get("reason") != "FN1_HELD":
+            row["fallbacks"] += 1
+        if first.get("outcome") == "VALID":
+            row["_done_ms"].append((first.get("timings") or {}).get("total_ms"))
+        for c in r["model_calls"]:
+            s = c.get("stream")
+            if s is not None:
+                streamed += 1
+            if c.get("outcome") == "TIMEOUT" and "dropped before reaching the model" not in str(c.get("error")):
+                if s is None:
+                    kinds["UNKNOWN"] += 1
+                elif s.get("tokens"):
+                    kinds["GENERATION_BOUND"] += 1
+                    tokens_cut.append(s["tokens"])
+                    if s.get("first_token_ms") is not None:
+                        ttft_cut.append(s["first_token_ms"])
+                else:
+                    kinds["PREFILL_BOUND"] += 1
+            elif s is not None and s.get("first_token_ms") is not None:
+                ttft_done.append(s["first_token_ms"])
+    for row in by.values():
+        done = [t for t in row.pop("_done_ms") if t is not None]
+        n = row["decisions"]
+        row["completed_by_ms"] = {str(d): round(sum(1 for t in done if t <= d) / n, 3) for d in DEADLINE_STEPS_MS} if n else {}
+    return {"calls_streamed": streamed, "timeouts_by_kind": kinds,
+            "first_token_ms": {"completed_p50": _pct(ttft_done, 0.5), "completed_p95": _pct(ttft_done, 0.95),
+                               "timed_out_p50": _pct(ttft_cut, 0.5)},
+            "tokens_before_timeout": {"n": len(tokens_cut), "p50": _pct(tokens_cut, 0.5),
+                                      "max": max(tokens_cut) if tokens_cut else None},
+            "by_trigger": dict(sorted(by.items()))}
+
+
 def npc_breakdown(records: list[dict[str, Any]], deadlines_ms: dict[str, int] | None = None,
                   agent_id: str = ROBOT) -> dict[str, Any]:
     """G4d (B2): the NPCs' model calls by tier (everyone but ``agent_id``): calls, timeouts and their
