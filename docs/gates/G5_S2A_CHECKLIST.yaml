@@ -8,10 +8,10 @@
 # person's: what to look at is listed in REVIEW.md. Under --allow-load the timing items are PROVISIONAL.
 checklist_id: G5_S2A
 title: "G5 sprint 2a: validation closed"
-reviewed_sha: 32f91d2
+reviewed_sha: 9e4917d
 
 preconditions:
-  at_sha: {kind: git_contains, sha: 32f91d2}
+  at_sha: {kind: git_contains, sha: 9e4917d}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
   display: {kind: display}
