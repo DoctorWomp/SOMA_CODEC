@@ -275,3 +275,22 @@ def test_a_repeated_step_expands_as_the_controller_expands_it():
     assert len(steps) == 22 and steps[0]["at_s"] == 8.5 and steps[-1]["at_s"] == 40.0
     assert all("every_s" not in s and "until_s" not in s for s in steps)
     assert expand_step({"at_s": 2.0, "op": "say", "text": "x"}) == [{"at_s": 2.0, "op": "say", "text": "x"}]
+
+
+def test_cue_progress_allows_one_packet_of_sampling():
+    """Sprint 2a: the controller said the cue at 1.0 m of progress (frame-exact); the packets 100 ms apart showed
+    0.94 m. A packet's worth is sampling, not a missing moment; 0.8 m is too short."""
+    def said_at(ms):
+        j = J()
+        for t in range(0, 20001, 100):
+            rx = 15.0 + max(0.0, (t - 6000) / 1000)
+            j.pose(t, "robot_r", rx, 10.0, yaw=-math.pi / 2)
+            j.pose(t, "visitor_x", rx - 2.0, 10.0)
+        j.add("SCENARIO_EVENT", ms, "visitor_x", {"event_type": "participant_cue", "actor_id": "visitor_x",
+                                                  "reason_code": "OK", "index": 1})
+        j.said(ms, "visitor_x", CUE["text"])
+        return st.stimulus_checks(j.journal(), [CUE], "visitor_x")["scenario"]["checks"][0]
+    near = said_at(6950)            # 0.9 m by the packets (the last one at 6.9 s)
+    assert near["status"] == "PASS" and near["progress_m"] == 0.9
+    short = said_at(6850)           # 0.8 m: the moment had not come
+    assert short["status"] == "FAIL"

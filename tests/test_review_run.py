@@ -84,7 +84,7 @@ def test_every_status_and_the_package(tmp_path, clean, monkeypatch):
     assert "results.json" in names and "REVIEW.md" in names and "evidence/good/summary.json" in names
     assert "anon_abcd1234" not in text and "secret words" not in text and "over here" not in text.lower()
     assert not any("prompts" in n for n in names)
-    assert json.loads((out / "results.json").read_text())["counts"]["PASS"] == 1
+    assert json.loads((out / "results.json").read_text(encoding="utf-8"))["counts"]["PASS"] == 1
 
 
 def test_a_failed_precondition_blocks_and_load_makes_timing_provisional(tmp_path, clean, monkeypatch):

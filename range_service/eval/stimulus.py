@@ -49,6 +49,7 @@ ARRIVE_SLACK_M = 0.3            # a walker stops about 0.2 m short of its point 
 CLAIM_MS = 300                  # a step's own request is resolved within this of its time
 CUE_BEHIND_RAD = 2.0            # as the participant controller (participant_controller.gd)
 CUE_TOLERANCE_RAD = 0.25        # packets are 100 ms apart: the head may have turned a little since
+CUE_PROGRESS_TOL_M = 0.15       # ... and the target may have moved up to a packet's worth (1.5 m/s x 100 ms) unseen
 STOP_SETTLE_MS = 500            # sprint 2a R2: a stopped body has come to rest this long after the stop ...
 STOP_STILL_M = 0.2              # ... and moves less than this over the next second
 ALREADY_STILL_M = 0.05          # a stop of a body that was not moving needs no YIELD
@@ -302,7 +303,10 @@ def _cue_geometry(journal: list[dict[str, Any]], step: dict[str, Any], cue: dict
     head = now["yaw_rad"] + now.get("head_yaw_rad", 0.0)
     off = abs((math.atan2(-dx, -dz) - head + math.pi) % (2 * math.pi) - math.pi)
     dist = math.hypot(dx, dz)
-    ok = progress >= float(when.get("min_progress_m", 1.0)) and going and off >= CUE_BEHIND_RAD - CUE_TOLERANCE_RAD \
+    # The controller decides on frame-exact positions; packets are 100 ms apart at both ends (sprint 2a: the guided
+    # AO escort's cue came at 1.0 m by the controller, 0.94 m by the packets).
+    ok = progress >= float(when.get("min_progress_m", 1.0)) - CUE_PROGRESS_TOL_M and going \
+        and off >= CUE_BEHIND_RAD - CUE_TOLERANCE_RAD \
         and dist <= float(when.get("max_m", 6.0)) + 0.3
     out.update(status=PASS if ok else FAIL, progress_m=round(progress, 2), going=going, behind_rad=round(off, 2),
                range_m=round(dist, 2), detail="the target was leading with the participant behind it" if ok
