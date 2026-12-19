@@ -191,7 +191,8 @@ def test_a_raw_move_no_longer_excuses_every_other_control():
     j = J()
     j.act(1000, "visitor_x", "MOVE_TO")
     j.act(2000, "visitor_x", "YIELD")
-    j.pose(5000, "visitor_x", 0, 0)
+    for t in range(0, 5100, 100):                      # poses through the stop's check (sprint 2a: at every sample)
+        j.pose(t, "visitor_x", 0, min(max(t - 1000, 0), 1000) / 1000)
     ok = stimulus_checks(j.journal(), RAW, "visitor_x")
     assert ok["valid"] and [c["op"] for c in ok["checks"]] == ["move", "stop"]
     j.said(3000, "visitor_x", "synthetic extra")
@@ -226,7 +227,7 @@ def test_a_stop_that_did_not_stop_the_body_fails():
     for t in range(1000, 5100, 100):
         j.pose(t, "visitor_x", 0, -t / 1000)
     r = stimulus_checks(j.journal(), RAW, "visitor_x")
-    assert not r["valid"] and "still moving" in r["checks"][1]["detail"]
+    assert not r["valid"] and "from where it settled" in r["checks"][1]["detail"]
 
 
 def test_a_stop_of_a_body_already_still_passes():
@@ -321,3 +322,50 @@ def test_going_means_moving_at_the_cue_not_over_half_a_second():
     assert slow["going"] and slow["status"] == "PASS"
     stopped = said(0.0, 0.0)
     assert not stopped["going"] and stopped["status"] == "FAIL"
+
+
+# ---------- The Sprint 2a Windows review's probes (S2a_Independent_Probes.py) ----------
+
+def _stop_case(excursion=False, extra_move=False):
+    who = "visitor_x"
+    j = J()
+    at = 1100 if extra_move else 2000
+    j.act(1000, who, "MOVE_TO")
+    j.act(at, who, "YIELD")
+    if extra_move:
+        j.act(1200, who, "MOVE_TO")
+    for t in range(0, 4100, 100):
+        x = max(0, min(t, at) - 1000) / 1000
+        if excursion:
+            x += max(0, 500 - abs(t - (at + 1000))) / 1000
+        j.pose(t, who, x, 0)
+    script = [{"op": "move", "at_s": 1.0, "forward": 1.0}, {"op": "stop", "at_s": at / 1000}]
+    return stimulus_checks(j.journal(), script, who)
+
+
+def test_a_stop_is_judged_on_every_sample_after_it_settled():
+    assert _stop_case()["valid"]
+    out_and_back = _stop_case(excursion=True)
+    assert not out_and_back["valid"] and "settled" in out_and_back["checks"][1]["detail"]
+
+
+def test_a_move_after_the_stop_belongs_to_no_step():
+    r = _stop_case(extra_move=True)
+    assert not r["valid"] and [(u["action"], u["at_ms"]) for u in r["unplanned"]] == [("MOVE_TO", 1200)]
+
+
+def test_a_stop_with_too_few_poses_after_it_is_inconclusive():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.act(2000, "visitor_x", "YIELD")
+    for t in (1000, 1500, 2000, 2600):
+        j.pose(t, "visitor_x", 0, 0)
+    j.pose(9000, "visitor_x", 0, 0)
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert r["checks"][1]["status"] == "INCONCLUSIVE"
+
+
+def test_the_cue_report_says_when_it_was_armed_and_when_it_fired():
+    g = _escort("OK")["scenario"]["checks"][0]
+    assert g["armed_at_s"] == 6.0 and g["fired_at_s"] == 9.0
+    assert _escort("NO_OPPORTUNITY")["scenario"]["checks"][0]["fired_at_s"] is None

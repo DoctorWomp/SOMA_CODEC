@@ -12,10 +12,11 @@ Two verdicts, kept apart:
   as far as its stop distance allowed when it started closer (sprint 2a R4), or was already within its stop distance and
   stayed there (a *hold*, reported as such: a hold is not a follow); moving away never passes on
   displacement alone; a cancelled MOVE_TO fails;
-- ``move`` (raw, sprint 2a R2): at least one MOVE_TO from its time until the next movement step; those
-  (its renewals) are its own, nothing else is;
-- ``stop`` (sprint 2a R2): its YIELD is in the journal, or the body was already still, and the body moves
-  less than 0.2 m over the second after it settled (0.5 s);
+- ``move`` (raw, sprint 2a R2): at least one MOVE_TO from its time, based on a tick before the next movement
+  step; those (its renewals) are its own, nothing else is;
+- ``stop`` (sprint 2a R2): its YIELD is in the journal, or the body was already still, and the body stays
+  within 0.2 m of where it settled (0.5 s on) over the next second, at every sample; too few samples is
+  INCONCLUSIVE;
 - **unplanned controls**: any MOVE_TO, YIELD, SPEAK or GESTURE of the participant that no step asked for
   fails the input (someone typed or pressed keys), with or without a raw move in the script;
   a ``participant_script_takeover`` makes it invalid.
@@ -55,6 +56,7 @@ CUE_PROGRESS_TOL_M = 0.15       # ... and the target may have moved up to a pack
 STOP_SETTLE_MS = 500            # sprint 2a R2: a stopped body has come to rest this long after the stop ...
 STOP_STILL_M = 0.2              # ... and moves less than this over the next second
 ALREADY_STILL_M = 0.05          # a stop of a body that was not moving needs no YIELD
+STOP_MIN_SAMPLES = 3            # poses needed after it settled to judge that it stayed
 
 
 MOVEMENT_OPS = ("move", "stop", "walk_to", "walk_toward")
@@ -90,6 +92,11 @@ def _pose_at(poses: list[tuple[int, dict[str, Any]]], t_ms: int) -> dict[str, An
         else:
             break
     return best
+
+
+def _based_on_ms(e: dict[str, Any]) -> float:
+    """When the world was in the state a request answered: its based_on tick (60 Hz) in ms."""
+    return float(e["payload"]["request"].get("based_on_tick_id", 0)) * 1000.0 / 60.0
 
 
 def _xz(p: dict[str, Any]) -> tuple[float, float]:
@@ -183,8 +190,11 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
             nxt = [int(round(float(s["at_s"]) * 1000)) for s in script
                    if s.get("op") in MOVEMENT_OPS and float(s["at_s"]) > float(step["at_s"])]
             until = min(nxt) if nxt else end_ms + 1
+            # Ownership ends at the next movement step, by the tick the request was based on (a request made before
+            # the next step but resolved a tick later is still this move's; one made after it is not). The Sprint 2a
+            # Windows review: a 300 ms minimum window let a move at 1.2 s pass under a stop at 1.1 s.
             own = [e for e in actions if e["seq"] not in claimed and e["payload"]["request"]["action"] == "MOVE_TO"
-                   and at <= e["sim_time_ms"] < max(until, at + CLAIM_MS)]
+                   and e["sim_time_ms"] >= at and _based_on_ms(e) < until]
             claimed.update(e["seq"] for e in own)
             if not own:
                 row.update(status=FAIL, detail="no MOVE_TO in the journal")
@@ -203,11 +213,15 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
                    if s.get("op") in MOVEMENT_OPS and float(s["at_s"]) > float(step["at_s"])]
             t1 = min([at + STOP_SETTLE_MS + 1000] + nxt)
             later = [(t, p) for t, p in mine if at + STOP_SETTLE_MS <= t <= t1]
-            drift = math.dist(_xz(later[0][1]), _xz(later[-1][1])) if len(later) >= 2 else None
+            # The largest excursion from the settled pose over every sample (the Sprint 2a Windows review: first
+            # against last let 0.5 m out and back pass).
+            drift = max(math.dist(_xz(later[0][1]), _xz(p)) for _, p in later) if len(later) >= STOP_MIN_SAMPLES else None
             if yielded is None and not still:
                 row.update(status=FAIL, detail="no stop (YIELD) in the journal and the body was moving")
             elif drift is not None and drift > STOP_STILL_M:
-                row.update(status=FAIL, detail=f"still moving {drift:.2f} m after the stop")
+                row.update(status=FAIL, detail=f"moved {drift:.2f} m from where it settled after the stop")
+            elif drift is None and t1 <= end_ms:
+                row.update(status=INCONCLUSIVE, detail=f"only {len(later)} pose(s) after the stop: too few to judge")
             else:
                 row.update(status=PASS, detail="stopped" if yielded is not None else "already still: nothing to stop")
         elif op == "walk_to":
@@ -289,11 +303,14 @@ def _cue_geometry(journal: list[dict[str, Any]], step: dict[str, Any], cue: dict
     behind it relative to its head direction, within max_m (D-167)."""
     when = step["when"]
     target = when.get("behind")
-    out: dict[str, Any] = {"cue_at_s": step["at_s"], "target": target}
+    # The Sprint 2a Windows review: arming and firing are two times (the guided report said 8.0 s, the cue fired
+    # at 11.383 s).
+    out: dict[str, Any] = {"armed_at_s": step["at_s"], "fired_at_s": None, "target": target}
     if cue is None or cue["payload"]["reason_code"] != "OK":
         out.update(status=INCONCLUSIVE, detail="no opportunity: the moment the script waits for never came")
         return out
     t = cue["sim_time_ms"]
+    out["fired_at_s"] = round(t / 1000, 3)
     tp, mp = _poses(journal, target), _poses(journal, avatar)
     start, now, before, me = _pose_at(tp, armed_ms), _pose_at(tp, t), _pose_at(tp, t - GOING_WINDOW_MS), _pose_at(mp, t)
     after = _pose_at(tp, t + GOING_WINDOW_MS)

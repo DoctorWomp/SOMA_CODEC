@@ -51,7 +51,18 @@ def test_a_measured_coarse_granularity_is_inconclusive_even_with_a_fine_nominal_
 
 
 def test_the_clock_is_calibrated_by_measurement():
-    from range_service.horizon.lanes import cpu_clock
+    """Any host: the measured step is positive, and the classification follows it (the Sprint 2a Windows review:
+    the step there is 15,625 us, so this test may not assume a fine clock; the fine case is the FINE fixture)."""
+    from range_service.horizon.lanes import COARSE_CLOCK_US, cpu_clock
     c = cpu_clock()
     assert c["effective_us"] is not None and c["effective_us"] > 0
-    assert c["effective_us"] < 100            # Linux's CLOCK_THREAD_CPUTIME_ID resolves microseconds
+    verdict = cost_summary([100] * 95 + [300] * 5, [150] * 100, clock=c)["cpu_status"]
+    assert verdict == ("INCONCLUSIVE" if c["effective_us"] > COARSE_CLOCK_US else "RESOLVED")
+
+
+def test_a_fine_measured_clock_resolves_microseconds():
+    """The deterministic fine-clock case the host-dependent assertion used to stand in for."""
+    c = cost_summary([100] * 95 + [300] * 5, [150] * 100, clock={**FINE, "effective_us": 0.4})
+    assert c["cpu_status"] == "RESOLVED" and c["p95_us"] == 300
+    coarse = cost_summary([100] * 95 + [300] * 5, [150] * 100, clock={**FINE, "effective_us": 15625.0})
+    assert coarse["cpu_status"] == "INCONCLUSIVE"
