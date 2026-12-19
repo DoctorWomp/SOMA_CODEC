@@ -10,10 +10,10 @@
 # --allow-load under the usual load, and compare the two packages.
 checklist_id: G5_S2B
 title: "G5 sprint 2b: inference and rendering diagnosis"
-reviewed_sha: 3854a15
+reviewed_sha: d117d02
 
 preconditions:
-  at_sha: {kind: git_contains, sha: 3854a15}
+  at_sha: {kind: git_contains, sha: d117d02}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
   llama: {kind: llama_ready, models: [F3, N3]}
