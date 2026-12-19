@@ -1,6 +1,6 @@
 # G5 sprint 2 plan: close validation, diagnose the bottleneck, PRISM in shadow, an embodiment track
 
-**Status:** PROPOSED (2026-12-19). Nothing here is built and no decision in it is approved. The owner approves the sprint boundaries and the decisions in §9 before any implementation starts.
+**Status:** PROPOSED (2026-12-19). **Sprint 2a approved by the owner (2026-12-19), with S2-1, S2-2, S2-5 and S2-8**; the owner's clarifications are in §10. Everything else waits for the owner.
 **Inputs:** the G5b2 independent Windows review ([G5b2_review/](G5b2_review/SOMA_G5b2_Independent_Review.md), with its `G5b2_Edge_Check.py`), main at `57d0a06` (PR #59 and the reference sheets of PR #60), [HORIZON_BUILD_STRATEGY.md](../HORIZON_BUILD_STRATEGY.md) §6 (PRISM v0), [RIG_PLAN.md](RIG_PLAN.md) (D-54), [ART_DIRECTION.md](../ART_DIRECTION.md).
 
 ## 1. Assessment of the review
@@ -48,7 +48,7 @@ So this is an **instrumentation and shutdown defect**, with a possible **real** 
    - A p95 of 4,000 to 4,004 ms is not a latency measurement: with over a third of decisions timing out, the 95th percentile **is** the deadline (censored data).
    - **Proposal:** stop reporting p95 for runs where more than 5% time out. Report the share completed by each deadline, and latency of completed calls only. Do not make default decisions on fewer than about 150 decisions per arm (§4.4).
 2. **"Fewer timeouts did not translate into fewer eligible fallbacks."** True, and expected. The 120-token cap converts some timeouts into truncations (3 lost to the cap, 12 timeouts, against 19 timeouts at 200). The cap only shortens generation. If the delay is mostly waiting for the GPU while the NPC server runs (85 to 90% overlap of timed-out time), the cap cannot help. This supports the review's own next step.
-3. **The regression since G3 deserves the first question, not the last.** D-87 was met at G3 (8% fallback, p95 3,941 ms). G4d measured 21% timeouts with two model-driven NPCs; this review measured 36% fallback under load. Something changed between them:
+3. **The regression since G3 deserves the first question, not the last.** D-87's approved target is p95 under 4 s with fallback decisions at most **5% for Robot R alone** and at most **10% with an NPC model**. G3 met it with F3 + N3 (a measured 8% fallback, p95 3,941 ms). G4d measured 21% timeouts with two model-driven NPCs; this review measured 36% fallback under load. Something changed between them:
    - model-driven NPCs (more inference);
    - prompt growth;
    - other applications' VRAM;
@@ -103,7 +103,7 @@ Each is a batch with planned run ids, at least 10 runs per arm (about 150 Robot 
 | # | Question | Arms | What it settles |
 |---|---|---|---|
 | X1 | How fast is Robot R with no contention? | `bakeoff.py offline` on the prompts these runs actually sent (replayed), F3 alone | TTFT, prefill and generation per prompt: the floor |
-| X2 | How much do NPCs cost Robot R? | SB-04 rendered: NPCs model-driven (default) vs Demo-policy NPCs (no NPC inference) | Contention, directly. If the fallback share falls to near G3's 8%, the bottleneck is shared-GPU scheduling, not Robot R's prompt |
+| X2 | How much do NPCs cost Robot R? | SB-04 rendered: NPCs model-driven (default) vs Demo-policy NPCs (no NPC inference) | Contention, directly. If the fallback share falls to within D-87's 10% (G3 measured 8%), the bottleneck is shared-GPU scheduling, not Robot R's prompt |
 | X3 | Does the load the review saw matter? | X2's default arm with a clean baseline vs with about 3 GB of other GPU memory held (a scripted allocator, not "whatever is open") | Memory pressure and spill |
 | X4 | What deadline would each category need? | One measurement-only arm with Robot R's deadline lifted to 12 s (the world never waits longer than its own pulse rules allow; journaled as `deadline_probe`) | The uncensored latency distribution, from which completion at 2, 3, 4, 6 and 8 s is read per trigger category |
 | X5 | Rendering's share | X2's default arm, headless vs rendered at 1080p | The render tax on inference (ART_DIRECTION §7) |
@@ -121,6 +121,7 @@ A proposal for per-category deadlines comes only after X4. It goes together with
 
 - p95 latency is reported only when at most 5% of decisions timed out. Otherwise report the completion share by deadline, and the latency of completed calls separately.
 - A default change needs at least 150 eligible decisions per arm, with a 95% interval on the difference that excludes zero. Every run in the batch must pass integrity v2.
+- **Intervals account for correlation within a run** (owner, 2026-12-19). Decisions in one run share a GPU state, a conversation and a load, so they are not independent. The unit of resampling is the run: a cluster bootstrap over runs (resample whole runs, with replacement, 2,000 times) for shares and differences. Results report the number of runs and decisions and the design effect, so a batch of a few long runs is not mistaken for many independent trials. With fewer than 5 runs per arm the interval is reported as INCONCLUSIVE.
 
 ### 4.5 Latency as part of BET (your first point)
 
@@ -269,7 +270,8 @@ It needs E1–E3 and PRISM Q-A passed. It is the integration milestone for sprin
   - `evidence/`: the summaries, the `ab_runs.py` tables, integrity tables, screenshots where the item asks for them, and logs trimmed to their last lines.
   - **Nothing private:** no prompts, transcripts, speech text, track ids or `horizon/` (a privacy filter checks every file before it is packed);
   - `review_package.zip` of the above, and a `REVIEW.md` table generated from `results.json`.
-- **BLOCKED** means a precondition failed: the step did not run and says why (for example "GPU baseline 2,962 MiB > 1,024"). `--allow-load` runs it anyway and marks every timing result PROVISIONAL. This replaces the review's narrative "provisional because..." with a status.
+- **BLOCKED** means a precondition failed: the step did not run and says why (for example "GPU baseline 2,962 MiB > 1,024").
+- **Running under load is supported** (owner, 2026-12-19): `--allow-load` runs the step anyway and marks every timing result **PROVISIONAL**, with the baseline it ran against recorded. A reviewer can validate everything except a clean-machine timing verdict without anyone closing applications. Functional results (integrity, stimulus, replay, journals) are unaffected by load and keep their PASS or FAIL. This replaces the review's narrative "provisional because..." with a status.
 - **Windowed items** run windowed with no human present; the takeover check (D-166) catches any accidental touch.
 - **OWNER items** are listed at the end with exactly what to look at and a place for the mark: subjective feel, the 1080p look, approvals.
 - **Re-runs are first-class:** `--only` re-runs failed items under a new batch name; results never overwrite.
@@ -299,14 +301,50 @@ New, to be numbered when written into DECISIONS.md:
 
 | # | Decision | Recommendation |
 |---|---|---|
-| S2-1 | Integrity v2: expected coverage, packet age at receipt, a drain handshake at the end of every run (an additive link message, minor version) | Approve before 2a |
-| S2-2 | The guided escort: Robot R's body follows a declared, journaled route in SB12_escort_guided while its mind stays the model. The scenario is marked "guided", so it never counts as Robot R choosing to lead. | Approve; the alternative (waiting for the model to lead) is what made the test inconclusive twice |
+| S2-1 | Integrity v2: expected coverage, packet age at receipt, a drain handshake at the end of every run (an additive link message, minor version) | **APPROVED** (owner, 2026-12-19) |
+| S2-2 | The guided escort: Robot R's body follows a declared, journaled route in SB12_escort_guided while its mind stays the model. The scenario is marked "guided", so it never counts as Robot R choosing to lead. | **APPROVED** (owner, 2026-12-19) |
 | S2-3 | Inference diagnosis conditions: streaming transport, Demo-policy NPCs, a deadline probe arm, GPU sampling. All measurement only. | Approve before 2b |
 | S2-4 | PRISM v0 Q-A in shadow: the hypothesis contract 1.1, the rules file, evaluator labels with an AMBIGUOUS class, the acceptance numbers in §5.5 | Approve before 2c; the numbers are a starting point you may change |
-| S2-5 | Reporting rules for timing (§4.4): no p95 when more than 5% time out; at least 150 decisions per arm for a default change | Approve |
+| S2-5 | Reporting rules for timing (§4.4): no p95 when more than 5% time out; at least 150 decisions per arm for a default change; intervals by run (cluster bootstrap) | **APPROVED** (owner, 2026-12-19) |
 | S2-6 | BET-ACK as a named condition; the fast acknowledgement made by rules, not the model | Approve the condition; whether it ever becomes a default is a later decision |
 | S2-7 | The embodiment track: amend RIG_PLAN (D-54) with E2–E7; the GESTURE vocabulary and hand shapes (a contract change); doors as a world feature with capability gating | Approve the track and E1 now; E2's vocabulary when its PR is ready |
-| S2-8 | Review workflow: YAML checklists, `review_run.py`, the BLOCKED status, the privacy filter on the review package | Approve |
-| S2-9 | D-87's target (8% fallback, p95 under 4 s) stays as it is until 2b explains the regression | Keep; no change |
+| S2-8 | Review workflow: YAML checklists, `review_run.py`, the BLOCKED status, PROVISIONAL under load, the privacy filter on the review package | **APPROVED** (owner, 2026-12-19) |
+| S2-9 | D-87's approved target stays as it is: p95 under 4 s, fallback decisions at most 5% for Robot R alone and at most 10% with an NPC model. 2b explains the regression against it; nothing in sprint 2 changes it. | Keep; no change (an earlier draft wrongly gave the target as 8%, which was G3's measured result) |
 
 Live defaults stay as they are throughout sprint 2: senses AO, tracks drop, the GPU guard off, Robot R's cap at 200, continuity off.
+
+## 10. The owner's clarifications (2026-12-19)
+
+### 10.1 Reference sheets are approximate
+
+All concept images, rig diagrams, articulation specifications and walk-cycle sheets are approximate visual references: artistic direction, intended function, proportions and movement character. Degrees of freedom, bone hierarchy, joint limits, gait timing, cadence and stride, IK and foot placement are engineering choices, made for functional correctness, believable movement, expressive capability and cost, keeping the intended look. §6.1's corrections are applied on that basis, not as objections to the sheets.
+
+### 10.2 Five times for every piece of evidence
+
+HORIZON increasingly reasons about trajectories and changing evidence, so the build keeps these apart wherever practical:
+
+| Time | Meaning | Where it lives (2a builds the first three's plumbing) |
+|---|---|---|
+| **Occurred** | When the event happened in the world (a speech onset, a gesture's start) | The world's event time: `started_at_ms` on speech (A0), the event's tick |
+| **Sensed** | When the observer's senses registered it (after range, HAZE's lateness) | The packet's `sim_time_ms` and each observation's own time |
+| **Available** | When the evidence reached the agent's mind | **New in 2a (R1):** the sidecar's receive time against the world's send time; packet age per packet |
+| **Decided** | When a decision was formed from it | The decision record's cut time (TRAIL, D-156) and the deadline |
+| **Executed** | When the resulting action took effect in the world | The ACTION_RESOLVED tick; an action's world duration |
+
+The gaps between them are measured, not assumed: occurred-to-available is perception plus transport; available-to-decided is deliberation; decided-to-executed is the gate and the body. The owner's example (a high five that has been withdrawn by the time Robot R decides) is the case where each answer was right at its own time: HORIZON asks what happened and what has changed since; PRISM asks what it meant and whether that reading still holds; BET asks whether the response is still appropriate now. A correct response at the wrong time can become an incorrect response, so every later layer gets these times, not just the latest snapshot.
+
+### 10.3 Gesture architecture: five things kept apart
+
+| Concept | What it is | Who knows it |
+|---|---|---|
+| **Hand shape** | The configuration of the fingers (open palm, fist, point) | World state; observable within range and light |
+| **Orientation** | Palm direction and wrist rotation | World state; observable from the right angles |
+| **Movement** | Trajectory, velocity, repetition (a wave is a movement with a hand shape) | World state over time; observable as a sequence |
+| **Context** | What came before, who is near, what the robot was doing | HORIZON's lanes (TRAIL, WAKE, CONTOUR) |
+| **Meaning** | The communicative intention | **The actor's intent is evaluator truth only.** PRISM infers meaning from the four observable layers and keeps it HELD_OPEN or UNKNOWN when they do not decide it |
+
+E2 builds shape and orientation, E3 makes shape, orientation and movement observable under honest sensing, and the gesture vocabulary (S2-7) names actions in these terms: a request to perform "OPEN_PALM, raised, toward X, held" rather than "STOP". The world event records the four physical layers; the scripted or model actor's intended meaning goes to the evaluator stream only.
+
+### 10.4 Defaults and the track
+
+The sprint structure stays as in §8; the embodiment track stays independently testable; live defaults stay as they are. D-137 to D-170 remain PROPOSED.
