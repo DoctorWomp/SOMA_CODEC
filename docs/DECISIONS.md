@@ -2046,7 +2046,7 @@ No answer failed for an unknown target or a disallowed action. The causes:
 ## D-178 — Movement checks at every sample and by request tick; the cue's armed and fired times; both halves of the end handshake (amends D-175, D-171)
 **Status:** PROPOSED (2026-12-19), the Sprint 2a review fixes.
 
-- **Stop:** judged on the largest excursion from the settled pose (0.5 s after the stop) over every sample of the next second, not first against last (the review: 0.5 m out and back passed); fewer than 3 samples is INCONCLUSIVE.
+- **Stop:** judged on the largest excursion from the settled pose (0.5 s after the stop) over every sample of the next second, not first against last (the review: 0.5 m out and back passed). With fewer than 3 samples the step still passes on its journaled YIELD (the input happened) and its `stayed` sub-check is INCONCLUSIVE: the G5b2 edge check expects a YIELD-confirmed stop with sparse poses to be valid input, the Sprint 2a review asks for missing coverage to be marked inconclusive, and the sub-check does both.
 - **Raw move:** owns the MOVE_TOs from its time whose request was based on a tick before the next movement step (the review: a 300 ms minimum let a move at 1.2 s pass under a stop at 1.1 s).
 - **The cue:** `armed_at_s` and `fired_at_s` (the review: the report said 8.0 s for a cue the journal delivered at 11.383 s).
 - **The end handshake:** `integrity.end_received` (the world's END reached the sidecar) and `end_acked_by_world` (Godot printed `LINK END ACKED`) are both required; `end_handshake` is their conjunction.

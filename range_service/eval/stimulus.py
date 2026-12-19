@@ -15,8 +15,8 @@ Two verdicts, kept apart:
 - ``move`` (raw, sprint 2a R2): at least one MOVE_TO from its time, based on a tick before the next movement
   step; those (its renewals) are its own, nothing else is;
 - ``stop`` (sprint 2a R2): its YIELD is in the journal, or the body was already still, and the body stays
-  within 0.2 m of where it settled (0.5 s on) over the next second, at every sample; too few samples is
-  INCONCLUSIVE;
+  within 0.2 m of where it settled (0.5 s on) over the next second, at every sample; with too few samples the
+  step passes on its YIELD and its ``stayed`` sub-check is INCONCLUSIVE (the input happened; staying is unjudged);
 - **unplanned controls**: any MOVE_TO, YIELD, SPEAK or GESTURE of the participant that no step asked for
   fails the input (someone typed or pressed keys), with or without a raw move in the script;
   a ``participant_script_takeover`` makes it invalid.
@@ -221,9 +221,13 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
             elif drift is not None and drift > STOP_STILL_M:
                 row.update(status=FAIL, detail=f"moved {drift:.2f} m from where it settled after the stop")
             elif drift is None and t1 <= end_ms:
-                row.update(status=INCONCLUSIVE, detail=f"only {len(later)} pose(s) after the stop: too few to judge")
+                # The input happened (its YIELD is journaled, or the body was already still); whether the body then
+                # stayed put cannot be judged from so few poses: that sub-check is INCONCLUSIVE, the step is not.
+                row.update(status=PASS, stayed=INCONCLUSIVE,
+                           detail=f"stopped; whether it stayed: only {len(later)} pose(s) after it, too few to judge")
             else:
-                row.update(status=PASS, detail="stopped" if yielded is not None else "already still: nothing to stop")
+                row.update(status=PASS, stayed=PASS if drift is not None else None,
+                           detail="stopped" if yielded is not None else "already still: nothing to stop")
         elif op == "walk_to":
             row["what"] = f"({step['x']}, {step['z']})"
             move = claim("MOVE_TO", at)

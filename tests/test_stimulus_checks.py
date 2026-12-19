@@ -354,7 +354,7 @@ def test_a_move_after_the_stop_belongs_to_no_step():
     assert not r["valid"] and [(u["action"], u["at_ms"]) for u in r["unplanned"]] == [("MOVE_TO", 1200)]
 
 
-def test_a_stop_with_too_few_poses_after_it_is_inconclusive():
+def test_a_stop_with_too_few_poses_after_it_leaves_staying_inconclusive():
     j = J()
     j.act(1000, "visitor_x", "MOVE_TO")
     j.act(2000, "visitor_x", "YIELD")
@@ -362,7 +362,9 @@ def test_a_stop_with_too_few_poses_after_it_is_inconclusive():
         j.pose(t, "visitor_x", 0, 0)
     j.pose(9000, "visitor_x", 0, 0)
     r = stimulus_checks(j.journal(), RAW, "visitor_x")
-    assert r["checks"][1]["status"] == "INCONCLUSIVE"
+    # The input happened (the YIELD is journaled): the step passes; whether the body stayed is INCONCLUSIVE
+    # (the G5b2 edge check's sparse journal and the Sprint 2a review's coverage rule, reconciled).
+    assert r["valid"] and r["checks"][1]["status"] == "PASS" and r["checks"][1]["stayed"] == "INCONCLUSIVE"
 
 
 def test_the_cue_report_says_when_it_was_armed_and_when_it_fired():
