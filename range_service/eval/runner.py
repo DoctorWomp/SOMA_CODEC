@@ -1094,6 +1094,13 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         summary["participant"]["agent_first_move_ms"] = agent_first_moves(journal, runtimes)
         summary["participant"]["guided"] = sorted({e["actor_id"] for e in journal if e["kind"] == "SCENARIO_EVENT"
                                                    and e["payload"].get("event_type") == "guided_route"})
+        # The Sprint 2a Windows review: the escort's phases, when the scenario names its goal (evaluator truth).
+        goal = (scenario.get("evaluator_only") or {}).get("escort_goal_zone")
+        area = next((z["area"] for z in cs.items["maps"][scenario["map"]]["zones"] if z["zone_id"] == goal), None)
+        if area is not None and "robot_r" in runtimes:
+            from range_service.eval.escort import escort_phases   # noqa: PLC0415
+            summary["participant"]["escort"] = dict(escort_phases(journal, pulse_rows, "robot_r", opts.participant_as,
+                                                                  area), goal_zone=goal)
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")
