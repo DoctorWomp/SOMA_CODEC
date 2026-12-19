@@ -144,3 +144,15 @@ def test_the_verdict_record_keeps_execution_performance_load_and_sample_apart():
     assert rec["load"] == {"other_programs_mib_max": 3247, "free_after_start_mib_min": 2237,
                            "baseline_mib_limit": ab_runs.BASELINE_MIB, "under_load": True}
     assert rec["sample"]["sufficient_for_a_default_change"] is False and rec["sample"]["interval"]["runs"] == 5
+
+
+def test_render_summary_sets_frames_beside_the_calls():
+    runs = [{"render": {"resolution": "1920x1080", "preset": "v0", "frames": {"p95_ms": p, "unfocused_share": u,
+                                                                               "vsync_mode": 1, "max_fps": 60},
+                        "frames_beside_calls": {"robot_r": {"in_calls": {"p95_ms": p + 4}, "between": {"p95_ms": p - 2}}}},
+             "integrity": {"agents": {"robot_r": {"packet_age_ms": {"p95": a}}}}}
+            for p, u, a in ((32.0, 0.0, 3.8), (31.9, 0.0, 4.2), (32.1, 0.25, 3.6))]
+    r = ab_runs.render_summary(runs)
+    assert r["frame_p95_ms_median"] == 32.0 and r["frame_p95_ms_max"] == 32.1 and r["packet_age_p95_ms_max"] == 4.2
+    assert r["unfocused_share_max"] == 0.25 and r["frame_p95_in_robot_calls_median"] == 36.0
+    assert r["frame_p95_between_robot_calls_median"] == 30.0 and len(r["render_settings"]) == 1

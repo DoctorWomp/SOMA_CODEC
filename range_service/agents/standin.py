@@ -47,6 +47,7 @@ class Behaviour:
     slot_words: dict[int, list[str]] = field(default_factory=dict)
     saved: dict[str, list[str]] = field(default_factory=dict)
     slot_actions: list[tuple[str, int, str]] = field(default_factory=list)
+    token_ms: int = 0                        # sprint 2b: with stream: true, the wait before each 4-character delta
     _next: int = 0
 
     def answer_for(self, body: dict[str, Any]) -> str:
@@ -140,6 +141,28 @@ async def _handle(b: Behaviour, reader: asyncio.StreamReader, writer: asyncio.St
                     cache_n += 1
                 if isinstance(slot, int) and slot >= 0:
                     b.slot_words[slot] = words
+            if body.get("stream"):
+                # Sprint 2b: llama-server's streamed reply: server-sent events over chunked transfer, one delta per
+                # token (here 4 characters), the last event with finish_reason and timings, then [DONE].
+                writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n"
+                             b"Connection: close\r\n\r\n")
+                pieces = [text[i:i + 4] for i in range(0, len(text), 4)]
+
+                def event(obj: Any) -> bytes:
+                    data = f"data: {obj if isinstance(obj, str) else json.dumps(obj)}\n\n".encode("utf-8")
+                    return f"{len(data):x}\r\n".encode("ascii") + data + b"\r\n"
+                for piece in pieces:
+                    if b.token_ms:
+                        await asyncio.sleep(b.token_ms / 1000)
+                    writer.write(event({"choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}]}))
+                    await writer.drain()
+                writer.write(event({"choices": [{"index": 0, "delta": {}, "finish_reason":
+                                                 "length" if b.mode == "truncate" else "stop"}],
+                                    "timings": {"cache_n": cache_n, "prompt_n": n_prompt - cache_n, "prompt_ms": 12.5,
+                                                "predicted_n": len(pieces), "predicted_ms": 40.0 + b.token_ms * len(pieces)},
+                                    "usage": {"prompt_tokens": n_prompt, "completion_tokens": len(pieces)}}))
+                writer.write(event("[DONE]") + b"0\r\n\r\n")
+                return
             writer.write(_reply(200, {
                 "choices": [{"index": 0, "finish_reason": "length" if b.mode == "truncate" else "stop",
                              "message": {"role": "assistant", "content": text}}],
