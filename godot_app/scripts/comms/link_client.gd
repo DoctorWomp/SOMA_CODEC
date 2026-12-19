@@ -31,8 +31,9 @@ const RETRY_MAX_MS := 8000
 const CONNECT_TIMEOUT_MS := 3000   # give up on a connection that never opens (Windows never reports a refused local port)
 const ENVELOPE_TYPES := ["world.observation", "horizon.delta_feature", "horizon.hypothesis", "agent.action_request",
 	"world.action_result", "comms.event", "director.intervention", "link.hello", "link.heartbeat", "link.step",
-	"director.request", "director.result"]
+	"director.request", "director.result", "link.end"]
 const STEP_TIMEOUT_MS := 15000
+const DRAIN_TIMEOUT_MS := 5000      # S2-1: how long the world waits at the end for the sidecar's link.end ACK
 
 var world: RangeWorld
 var port := 0
@@ -42,7 +43,10 @@ var run_mode := "LIVE"   # LIVE or STEPPED (D-48)
 var sidecar_ready := false   # the sidecar answered link.hello
 var waiting_step := -1   # stepped: the sample tick the world is held for, or -1
 var stats := {"sent": 0, "received": 0, "dropped": 0, "invalid": 0, "connects": 0, "disconnects": 0, "refused": 0,
-	"steps": 0, "step_timeouts": 0}
+	"steps": 0, "step_timeouts": 0, "send_failed": 0}
+var obs_sent := {}         # S2-1: world.observation packets handed to the socket, per agent
+var ended := false         # S2-1: link.end sent; no more samples go out
+var end_ack := {}          # the sidecar's link.end ACK payload, once it came
 var _step_started_ms := 0
 var _token := ""
 var _ws: WebSocketPeer
@@ -111,9 +115,14 @@ func _process(_delta: float) -> void:
 			if now - _last_heartbeat_ms >= HEARTBEAT_MS:
 				_last_heartbeat_ms = now
 				_enqueue(_envelope("link.heartbeat", {}))
+			# S2-1: a message leaves the queue only once the socket took it. A refused send (its buffer full
+			# while the sidecar is behind) stays first in line and is retried next frame; it used to be lost.
 			while not _queue.is_empty() and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
-				if _ws.send_text(_queue.pop_front()) == OK:
-					stats["sent"] += 1
+				if _ws.send_text(_queue[0]) != OK:
+					stats["send_failed"] += 1
+					break
+				_queue.pop_front()
+				stats["sent"] += 1
 			_check_step_timeout(now)
 		WebSocketPeer.STATE_CLOSED:
 			var code := _ws.get_close_code()
@@ -162,11 +171,12 @@ func _set_status(new_status: String, detail: String) -> void:
 
 
 func _on_sampled(tick: int, packets: Dictionary) -> void:
-	if status != "CONNECTED":
+	if status != "CONNECTED" or ended:
 		return
 	for agent_id in agents:
 		if packets.has(agent_id):
 			_enqueue(_envelope("world.observation", packets[agent_id]))
+			obs_sent[agent_id] = int(obs_sent.get(agent_id, 0)) + 1
 	if run_mode == "STEPPED" and sidecar_ready:
 		_enqueue(_envelope("link.step", {"sample_tick_id": tick, "phase": "SAMPLE_SENT"}))
 		waiting_step = tick
@@ -200,6 +210,26 @@ func _check_step_timeout(now: int) -> void:
 	world.release("step")
 
 
+## S2-1 (sprint 2a R1): end the run's link cleanly. Sends link.end END after everything queued (what was sent per
+## agent, what was dropped or refused) and waits until the sidecar's ACK arrives or DRAIN_TIMEOUT_MS passes, so
+## no packet still in the queue or the socket is lost when the process quits. Returns whether the ACK came.
+func drain(timeout_ms := DRAIN_TIMEOUT_MS) -> bool:
+	if ended:
+		return not end_ack.is_empty()
+	ended = true
+	if status != "CONNECTED":
+		return false
+	var counts := {}
+	for agent_id in agents:
+		counts[agent_id] = int(obs_sent.get(agent_id, 0))
+	_enqueue(_envelope("link.end", {"phase": "END", "sent": counts, "dropped": int(stats["dropped"]),
+		"send_failed": int(stats["send_failed"])}))
+	var deadline := Time.get_ticks_msec() + timeout_ms
+	while end_ack.is_empty() and status == "CONNECTED" and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	return not end_ack.is_empty()
+
+
 func _enqueue(text: String) -> void:
 	_queue.append(text)
 	while _queue.size() > MAX_QUEUE:
@@ -210,8 +240,10 @@ func _enqueue(text: String) -> void:
 func _envelope(kind: String, payload: Dictionary) -> String:
 	_seq += 1
 	var tick := world.clock.tick
+	# S2-1: sent_at_unix_ms is the wall clock when the message was made (for an observation, when it was sampled).
 	return JSON.stringify({"schema_version": "1.0", "message_id": "gd_%06d" % _seq, "type": kind, "tick_id": tick,
-		"sim_time_ms": SimClock.ms_at(tick), "source": "godot_world", "payload": payload}, "", true)
+		"sim_time_ms": SimClock.ms_at(tick), "source": "godot_world",
+		"sent_at_unix_ms": int(Time.get_unix_time_from_system() * 1000.0), "payload": payload}, "", true)
 
 
 ## A structural check of the envelope (the sidecar validates the full contracts); anything odd
@@ -244,5 +276,8 @@ func _on_message(raw: PackedByteArray) -> void:
 				world.release("step")
 		"link.heartbeat":
 			pass
+		"link.end":
+			if env["payload"].get("phase") == "ACK":
+				end_ack = env["payload"]
 		_:
 			pass   # valid but not for Godot: ignored

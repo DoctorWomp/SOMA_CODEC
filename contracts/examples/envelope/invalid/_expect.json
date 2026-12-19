@@ -9,5 +9,6 @@
   "wrong_version": "const",
   "link_step_bad_phase": "enum",
   "director_unknown_operation": "enum",
-  "director_refused_with_record": "type"
+  "director_refused_with_record": "type",
+  "link_end_bad_count": "minimum"
 }

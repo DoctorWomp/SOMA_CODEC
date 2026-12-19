@@ -78,6 +78,7 @@ const TESTS := [
 	"test_sensor_view_draws_the_packet",
 	"test_layer_viewer_from_fixture",
 	"test_horizon_snapshot_age_label_g5b",
+	"test_link_drains_before_the_end_s2a",
 	"test_evaluator_panel_only_for_the_evaluator",
 	"test_viewer_store_reads_a_growing_file",
 	"test_director_permissions_per_seat",
@@ -1598,6 +1599,38 @@ func test_link_end_to_end() -> String:
 		return "the world must tick once per frame whatever the link does (%d ticks, %d frames)" % [ticks_linked, frames["n"]]
 	if _frame_problem() != "":
 		return "the world must not wait for Python while linked: %s" % _frame_problem()
+	return ""
+
+
+## S2-1 (sprint 2a R1): at the end the world sends link.end with what it sent and waits for the sidecar's ACK,
+## so nothing queued is lost when the process quits; after it, no more samples go out.
+func test_link_drains_before_the_end_s2a() -> String:
+	if _link_port("RANGE_LINK_PORT") == 0:
+		return "no test sidecar: run the Godot tests through tools/godot_check.py"
+	var w := await _world(["legged_humanoid"])
+	await _place(w, [["robot_legged", "legged_humanoid", 15.0, 15.5, 0.0]])
+	w.start_run(7, artifacts_dir.path_join("link_drain.jsonl"))
+	var link := LinkClient.new()
+	add_child(link)
+	link.setup(w, _link_port("RANGE_LINK_PORT"), ["robot_legged"])
+	await _run_linked(60 * 20, func() -> bool: return link.is_connected_to_sidecar() and int(link.obs_sent.get("robot_legged", 0)) >= 20)
+	w.end_run()
+	var acked: bool = await link.drain()
+	var sent := int(link.obs_sent.get("robot_legged", 0))
+	await _ticks(30)
+	var after := int(link.obs_sent.get("robot_legged", 0))
+	var ack := link.end_ack.duplicate()
+	link.queue_free()
+	if not acked:
+		return "no link.end ACK within %d ms (status %s, stats %s)" % [LinkClient.DRAIN_TIMEOUT_MS, link.status, link.stats]
+	# The test sidecar serves every Godot test, so its count includes earlier tests' packets: at least this one's.
+	var got := int(ack.get("received", {}).get("robot_legged", -1))
+	if sent <= 0 or got < sent:
+		return "the ACK should count at least what this client sent (%d received, %d sent)" % [got, sent]
+	if after != sent:
+		return "no sample may go out after link.end (%d then %d)" % [sent, after]
+	if link.stats["send_failed"] != 0 or link.stats["dropped"] != 0:
+		return "nothing should be refused or dropped on an idle link: %s" % [link.stats]
 	return ""
 
 

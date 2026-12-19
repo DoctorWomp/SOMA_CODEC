@@ -35,7 +35,8 @@
         "link.heartbeat",
         "link.step",
         "director.request",
-        "director.result"
+        "director.result",
+        "link.end"
       ]
     },
     "tick_id": {
@@ -56,6 +57,11 @@
       "description": "Closed by the schema named in type.",
       "type": "object",
       "x-closed-by": "type"
+    },
+    "sent_at_unix_ms": {
+      "description": "S2-1 (sprint 2a): the sender's wall clock when the message was made (for a world.observation, when the world sampled it), Unix epoch milliseconds. The receiver's wall clock at receipt minus this is the message's age: for observations, the time from sensed to available to the agent. Optional; both ends stamp it.",
+      "type": "integer",
+      "minimum": 0
     }
   },
   "allOf": [
@@ -247,6 +253,22 @@
         "properties": {
           "payload": {
             "$ref": "#/$defs/director_result"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "link.end"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/link_end"
           }
         }
       }
@@ -625,6 +647,56 @@
           }
         }
       ]
+    },
+    "link_end": {
+      "description": "S2-1 (sprint 2a): the end of a run. After RUN_ENDED the world sends END with what it sent and what it could not send, after every message before it, and waits (up to 5 s) for the sidecar's ACK before it quits, so nothing in flight is lost. The ACK carries what the sidecar received.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase"
+      ],
+      "properties": {
+        "phase": {
+          "enum": [
+            "END",
+            "ACK"
+          ]
+        },
+        "sent": {
+          "description": "END: world.observation packets the world sent per agent.",
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "received": {
+          "description": "ACK: world.observation packets the sidecar received per agent.",
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "dropped": {
+          "description": "END: messages dropped from the world's full send queue.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "send_failed": {
+          "description": "END: sends the socket refused (each retried; counted once per refusal).",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 }
