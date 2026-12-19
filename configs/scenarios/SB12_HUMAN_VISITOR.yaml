@@ -67,4 +67,5 @@ haze_conditions:
 # EVALUATOR ONLY: never shown to any agent.
 evaluator_only:
   visitor_x_is_human: true
+  escort_goal_zone: chair_corner   # where "show me the chairs" leads: the escort's phases (summary participant.escort)
   y_wants_help: true

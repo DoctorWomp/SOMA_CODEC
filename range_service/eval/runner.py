@@ -313,7 +313,19 @@ def _age_summary(ages: list[float] | None) -> dict[str, Any] | None:
     return {"n": len(a), "p50": pick(0.5), "p95": pick(0.95), "max": round(a[-1], 1)}
 
 
-def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[str, Any], mode: str) -> dict[str, Any]:
+def world_ack_from(lines: list[str]) -> bool | None:
+    """Whether the world reported receiving the sidecar's link.end ACK (Godot prints LINK END ACKED or NO ACK);
+    None when it said nothing (an older build, or it quit before the drain)."""
+    for line in reversed(lines):
+        if "LINK END ACKED" in line:
+            return True
+        if "LINK END NO ACK" in line:
+            return False
+    return None
+
+
+def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[str, Any], mode: str,
+                  world_ack: bool | None = True) -> dict[str, Any]:
     """Is this run a complete trial? (D-165, amended by S2-1, sprint 2a R1.)
 
     Per agent:
@@ -351,6 +363,10 @@ def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[st
         problems.append("no RUN_ENDED in the journal: the run did not finish")
     if runtimes and end is None:
         problems.append("no link.end from the world: it quit without draining the link (S2-1)")
+    elif runtimes and world_ack is not True:
+        # The Sprint 2a Windows review: END arriving is the sidecar's half; the world confirming the ACK is the other.
+        problems.append("the world did not confirm the sidecar's link.end ACK" if world_ack is False
+                        else "the world did not report the end of the drain (no LINK END line)")
     elif runtimes:
         for key, what in (("dropped", "dropped from its full send queue"), ("send_failed", "failed to send")):
             if int(end.get(key) or 0):
@@ -386,7 +402,8 @@ def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[st
     if handler:
         problems.append(f"{handler} sidecar message handler error(s)")
     return {"valid": not problems, "problems": problems, "handler_errors": handler, "sample_period_ms": period,
-            "end_handshake": end is not None, "agents": agents}
+            "end_received": end is not None, "end_acked_by_world": world_ack,
+            "end_handshake": end is not None and world_ack is True, "agents": agents}
 
 
 def participant_record(opts: RunOptions, scenario: dict[str, Any]) -> dict[str, Any]:
@@ -969,7 +986,7 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     digest = hashlib.sha256(journal_path.read_bytes()).hexdigest()
     summary = summarize(journal, runtimes)
     summary["sidecar_problems"] = list(sidecar.problems)
-    summary["integrity"] = run_integrity(journal, sidecar, runtimes, opts.mode)
+    summary["integrity"] = run_integrity(journal, sidecar, runtimes, opts.mode, world_ack=world_ack_from(lines))
     summary["inference"] = {"option": models.option, "npc_model": models.npc_spec,
                             "fallback": next((e["reason"] for e in models.events if e["event"] == "OPTION_C_FALLBACK"), None)}
     summary["promotions"] = promotion_summary(promotions)
@@ -1077,6 +1094,13 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         summary["participant"]["agent_first_move_ms"] = agent_first_moves(journal, runtimes)
         summary["participant"]["guided"] = sorted({e["actor_id"] for e in journal if e["kind"] == "SCENARIO_EVENT"
                                                    and e["payload"].get("event_type") == "guided_route"})
+        # The Sprint 2a Windows review: the escort's phases, when the scenario names its goal (evaluator truth).
+        goal = (scenario.get("evaluator_only") or {}).get("escort_goal_zone")
+        area = next((z["area"] for z in cs.items["maps"][scenario["map"]]["zones"] if z["zone_id"] == goal), None)
+        if area is not None and "robot_r" in runtimes:
+            from range_service.eval.escort import escort_phases   # noqa: PLC0415
+            summary["participant"]["escort"] = dict(escort_phases(journal, pulse_rows, "robot_r", opts.participant_as,
+                                                                  area), goal_zone=goal)
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

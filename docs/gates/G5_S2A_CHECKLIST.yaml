@@ -8,10 +8,10 @@
 # person's: what to look at is listed in REVIEW.md. Under --allow-load the timing items are PROVISIONAL.
 checklist_id: G5_S2A
 title: "G5 sprint 2a: validation closed"
-reviewed_sha: fb73468
+reviewed_sha: 9e4917d
 
 preconditions:
-  at_sha: {kind: git_contains, sha: fb73468}
+  at_sha: {kind: git_contains, sha: 9e4917d}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
   display: {kind: display}
@@ -128,7 +128,10 @@ items:
       - {path: integrity.valid, eq: true}
       - {path: participant.stimuli.valid, eq: true}
       - {path: participant.guided, eq: []}
-    report: [participant.agent_first_move_ms.robot_r, participant.stimuli.holds]
+    report: [participant.agent_first_move_ms.robot_r, participant.stimuli.holds, participant.escort.initiated_ms,
+             participant.escort.leader_arrived_ms, participant.escort.follower_arrived_ms, participant.escort.together_ms,
+             participant.escort.recognized_ms, participant.escort.after, participant.escort.escort_events,
+             participant.escort.moves_by_source]
 
   - id: horizon_cost
     kind: AUTO
@@ -147,13 +150,18 @@ items:
 
   - id: timing_baseline
     kind: AUTO
-    title: "D-87 baseline, SB-04 rendered with F3 + N3, 5 runs (S2-5 intervals by run)"
+    title: "D-87 baseline, SB-04 rendered with F3 + N3, 5 runs: PASS means the batch ran; D-87 is reported beside it"
     requires: [at_sha, godot, llama, gpu]
     timing: true
     command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "default", "--runs", "5", "--batch", "s2a_base_{stamp}"]
     timeout_s: 3600
     accept: [{exit: 0}]
-    collect: ["results/ab/s2a_base_{stamp}.md"]
+    collect: ["results/ab/s2a_base_{stamp}.json", "results/ab/s2a_base_{stamp}.md"]
+    report_from: "results/ab/s2a_base_{stamp}.json"
+    report: [arms.default.performance.verdict_code, arms.default.performance.fallback_decisions,
+             arms.default.performance.eligible_decisions, arms.default.performance.p95_censored,
+             arms.default.load.under_load, arms.default.sample.sufficient_for_a_default_change,
+             arms.default.sample.interval]
 
   - id: look_age_label
     kind: OWNER

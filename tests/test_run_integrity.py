@@ -236,3 +236,15 @@ def test_packet_age_at_receipt_is_summarised_not_judged():
     a = r["agents"]["visitor_x"]["packet_age_ms"]
     assert r["valid"] and a["n"] == 100 and a["p50"] == 2.0 and a["p95"] == 1200.0 and a["max"] == 1200.0
     assert run_integrity(_journal("visitor_x", T), _sidecar("visitor_x", T), _rt(), "LIVE")["agents"]["visitor_x"]["packet_age_ms"] is None
+
+
+def test_the_handshake_needs_both_halves():
+    """The Sprint 2a Windows review: END arriving at the sidecar is not the world confirming the ACK."""
+    ok = run_integrity(_journal("visitor_x", T), _sidecar("visitor_x", T), _rt(), "LIVE", world_ack=True)
+    assert ok["valid"] and ok["end_received"] and ok["end_acked_by_world"] and ok["end_handshake"]
+    for ack in (False, None):
+        r = run_integrity(_journal("visitor_x", T), _sidecar("visitor_x", T), _rt(), "LIVE", world_ack=ack)
+        assert not r["valid"] and r["end_received"] and not r["end_handshake"]
+    from range_service.eval.runner import world_ack_from
+    assert world_ack_from(["x", "LINK END ACKED sent=[] dropped=0 send_failed=0"]) is True
+    assert world_ack_from(["LINK END NO ACK sent=[]"]) is False and world_ack_from(["SCENARIO DONE"]) is None

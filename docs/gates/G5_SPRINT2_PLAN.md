@@ -373,3 +373,23 @@ Built as approved (S2-1, S2-2, S2-5, S2-8). Decisions **D-171 to D-174** record 
 **Defaults:** unchanged. The 18 default setups (SB-04 demo, fake, `director_tour`, `show_me_stay`, A0; SB-05; SB-06 demo and fake; SB-07; SB-08; SB-09; SB-10; SB-11 demo, fake and `sign_booth_c`; SB-12 tape AO and A0) give journals byte-identical to main's, and the ten re-run here give identical `prompts.jsonl`. The SB-12 escort's scripted runs differ by design (new fixtures and scenario).
 
 **For the reviewer:** `uv run python tools/review_run.py docs/gates/G5_S2A_CHECKLIST.yaml` (with `--allow-load` if the GPU is busy).
+
+## 12. The Sprint 2a Windows review and its fixes (2026-12-19)
+
+Codex ran the merged checklist on the owner's PC with `--allow-load` ([S2a_review/](S2a_review/SOMA_Sprint_2a_Windows_Review.md)). Its probe `S2a_Independent_Probes.py` reported **4 unexpected verdicts** on main `3c9a3d8`; all four reproduced in the cloud, and the probe now passes in the suite.
+
+| Finding | Kind | Fix | Decision |
+|---|---|---|---|
+| 11 scripted lines and the Windows path in a package that passed the filter | Instrumentation (privacy) | Typed values only; logs and text local; the archive audited and refused on a leak | D-177, FN-21 |
+| `test_horizon_cost_clock.py` asserted a step under 100 us on every host | Test | Asserts the classification matches the measured step | D-178 |
+| A stop passed a 0.5 m excursion; a move after a stop passed | Instrumentation | Every sample after settling; ownership by request tick | D-178 |
+| The cue's report gave its arming time; END receipt counted as the handshake | Instrumentation | `armed_at_s` and `fired_at_s`; `end_received` and `end_acked_by_world` | D-178 |
+| 21/209 passed a 10% limit; a headline p95 printed while censored; timing PASS read as D-87 | Reporting | Exact counts; censored everywhere; a typed record with execution, performance, load and sample apart | D-179 |
+| Robot R's 14 moves after arriving | Not settled | Measured: the escort's phases and every move by source | D-180, FN-22 |
+
+**Where I differ from the review, or add:**
+- **The frame target.** Frame p95 of 31.9 to 32.1 ms with a 60 FPS cap and v-sync is one missed v-sync in every 20 frames or more (33.3 ms frames), not a uniform slowdown. Candidates, each now measured beside the timings (sprint 2b): the window losing focus (`unfocused_share`), the GPU busy with both models (frame p95 inside against between Robot R's calls; `util_pct`), and the 3.2 GB of other programs. The review rightly says one loaded batch cannot attribute it.
+- **The natural escort.** With the fake model the escort stalls 4 m out because the follower walks out of Robot R's sight and its track is dropped (FN-22). That may also explain F3's 14 later moves (a re-acquired visitor re-led), but it is a hypothesis until the owner's next run reports the escort events and the moves by source. I would not change the escort rule before that.
+- **The faced-partner positive control for continuity.** Agreed, not yet built: it needs a scene where the partner speaks while Robot R faces them, a marker tied to one line through its event id, a later eligible decision, and a clearing boundary. I propose it with PRISM's corpus (2c), where the same scenes serve Q-A.
+
+**Sprint 2b** (measurement only, built after these fixes): see `G5_S2B_CHECKLIST.yaml` and D-181.

@@ -390,7 +390,7 @@ def test_fallback_share_divides_by_eligible_decisions_not_calls_d169():
     spec.loader.exec_module(ab)
     # 10 decisions, 1 fell back, 4 repair calls: 1/10, not 1/14.
     assert ab.fallback_share({"calls": 14, "decisions": 10, "fallbacks": 1}) == 0.1
-    assert ab.fallback_share({"calls": 14, "fallbacks": 1}) == round(1 / 14, 3)      # an old row: calls
+    assert ab.fallback_share({"calls": 14, "fallbacks": 1}) == 1 / 14                # an old row: calls (exact)
 
 
 def test_the_tail_arm_caps_robot_r_only():

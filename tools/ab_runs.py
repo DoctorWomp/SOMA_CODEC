@@ -113,8 +113,9 @@ def lines(rows: list[dict]) -> list[str]:
         lost = ", ".join(f"{k} {v}" for k, v in (r.get("cut_lost") or {}).items()) or "–"
         co = r.get("cut_outcomes") or {}
         outs = " / ".join(f(co.get(k)) for k in ("VALID_INTACT", "VALID_SALVAGED", "INVALID", "OTHER")) if co else "–"
+        p95 = f"censored ({pct(r['timeout_share'])} timed out)" if p95_censored(r) else f(r['total_ms_p95'])
         out.append(f"| {r['arm']} | {r['runs']} | {r['calls']} | {r['timeouts']} ({pct(r['timeout_share'])}) | "
-                   f"{f(r['total_ms_p95'])} | {f(r['generated_tokens_p50'])} / {f(r['generated_tokens_max'])} | "
+                   f"{p95} | {f(r.get('generated_tokens_p50'))} / {f(r.get('generated_tokens_max'))} | "
                    f"{f(r.get('cut_at_cap'))} ({f(r.get('cut_salvaged'))}) | {outs} | {lost} | {f(r.get('fallbacks'))} | "
                    f"{npc} | {f(r['vram']['other_programs_mib_max'])} | "
                    f"{f(r['vram']['free_after_start_mib_min'])} | {r['vram_warnings']} |")
@@ -124,7 +125,8 @@ def lines(rows: list[dict]) -> list[str]:
 def fallback_share(row: dict) -> float | None:
     """Fallback decisions over eligible decisions (D-169: a repair call never dilutes it; FN1_HELD is no fallback)."""
     n = row.get("decisions") if row.get("decisions") is not None else row.get("calls")
-    return round(row["fallbacks"] / n, 3) if n and row.get("fallbacks") is not None else None
+    # The Sprint 2a Windows review: never round before comparing (21/209 is above 10%); round only for display.
+    return row["fallbacks"] / n if n and row.get("fallbacks") is not None else None
 
 
 def d87_limit(row: dict) -> float:
@@ -198,6 +200,41 @@ def d87_verdict(row: dict, complete: bool) -> str:
     if near:
         return "BORDERLINE (MET, repeat)" if met else "BORDERLINE (NOT MET, repeat)"
     return "MET" if met else "NOT MET"
+
+
+BASELINE_MIB = 1024           # the checklists' clean-baseline limit: other programs' GPU memory before the servers
+
+
+def verdict_code(verdict: str) -> str:
+    """The verdict as one code (for typed exports): MET, NOT_MET, NOT_MET_CENSORED, BORDERLINE_MET,
+    BORDERLINE_NOT_MET, INCOMPLETE or INCONCLUSIVE."""
+    if verdict.startswith("BORDERLINE"):
+        return "BORDERLINE_MET" if "(MET" in verdict else "BORDERLINE_NOT_MET"
+    if verdict.startswith("NOT MET"):
+        return "NOT_MET_CENSORED" if "censored" in verdict else "NOT_MET"
+    return verdict.split(" ")[0]
+
+
+def verdict_record(row: dict, complete: bool, planned: int) -> dict:
+    """One arm as typed fields (the Sprint 2a Windows review): did the batch run (execution), did it meet D-87
+    (performance), on what machine state (load), and can it support a decision (sample). A checklist PASS means
+    execution only; the D-87 verdict is reported beside it, never folded into it."""
+    share = fallback_share(row)
+    ci = cluster_interval(row.get("per_run") or [])
+    others = (row.get("vram") or {}).get("other_programs_mib_max")
+    runs = len(row.get("per_run") or [])
+    return {
+        "execution": {"complete": complete, "runs_planned": planned, "runs_completed": row.get("runs", runs)},
+        "performance": {"verdict": d87_verdict(row, complete), "verdict_code": verdict_code(d87_verdict(row, complete)),
+                        "fallback_decisions": row.get("fallbacks"),
+                        "eligible_decisions": row.get("decisions"), "share": share, "limit": d87_limit(row),
+                        "p95_ms": None if p95_censored(row) else row.get("total_ms_p95"),
+                        "p95_censored": p95_censored(row), "timeouts": row.get("timeouts"), "calls": row.get("calls")},
+        "load": {"other_programs_mib_max": others, "free_after_start_mib_min": (row.get("vram") or {}).get("free_after_start_mib_min"),
+                 "baseline_mib_limit": BASELINE_MIB, "under_load": None if others is None else others > BASELINE_MIB},
+        "sample": {"runs": runs, "decisions": row.get("decisions"), "interval": ci,
+                   "sufficient_for_a_default_change": bool(ci) and (row.get("decisions") or 0) >= MIN_DECISIONS},
+    }
 
 
 def ledger_lines(batch: str, planned: list[tuple[str, str]], done: dict[str, Path], failed: dict[str, str]) -> list[str]:
@@ -331,9 +368,24 @@ def main(argv: list[str] | None = None) -> int:
     out = REPO / "results" / "ab" / f"{batch}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(text) + "\n", encoding="utf-8")
+    rec = batch_record(batch, planned, done, failed)
+    out.with_suffix(".json").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print("\n" + "\n".join(text))
-    print(f"\nWritten: {out} (paste it back).")
+    print(f"\nWritten: {out} and {out.with_suffix('.json').name} (the verdicts as typed fields).")
     return code
+
+
+def batch_record(batch: str, planned: list[tuple[str, str]], done: dict[str, Path], failed: dict[str, str]) -> dict:
+    """The batch's verdicts as typed fields per arm (verdict_record), for tools/review_run.py and reviewers."""
+    folders = {arm: [done[rid] for a, rid in planned if a == arm and rid in done] for arm in dict.fromkeys(a for a, _ in planned)}
+    rows = {r["arm"]: r for r in arm_rows(folders)}
+    arms = {}
+    for arm in folders:
+        n = sum(1 for a, _ in planned if a == arm)
+        complete = all(rid in done for a, rid in planned if a == arm)
+        arms[arm] = (verdict_record(rows[arm], complete, n) if arm in rows
+                     else {"execution": {"complete": False, "runs_planned": n, "runs_completed": 0}})
+    return {"batch": batch, "failed_runs": len(failed), "arms": arms}
 
 
 if __name__ == "__main__":
