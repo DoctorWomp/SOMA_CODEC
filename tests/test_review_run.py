@@ -81,7 +81,7 @@ def test_every_status_and_the_package(tmp_path, clean, monkeypatch):
     with zipfile.ZipFile(out / "review_package.zip") as z:
         names = z.namelist()
         text = "".join(z.read(n).decode("utf-8", "replace") for n in names)
-    assert "results.json" in names and "REVIEW.md" in names and "evidence/good/summary.json" in names
+    assert "results.json" in names and "REVIEW.md" in names and "evidence/good/facts.json" in names
     assert "anon_abcd1234" not in text and "secret words" not in text and "over here" not in text.lower()
     assert not any("prompts" in n for n in names)
     assert json.loads((out / "results.json").read_text(encoding="utf-8"))["counts"]["PASS"] == 1
@@ -106,13 +106,18 @@ def test_a_failed_precondition_blocks_and_load_makes_timing_provisional(tmp_path
 
 
 def test_the_privacy_filter_refuses_private_files_and_track_ids(tmp_path):
-    (tmp_path / "evidence").mkdir()
+    """Only the allowlist is packed: a prompts file or a text note is never packable; a packable JSON with a
+    track id, or free text, is refused."""
+    (tmp_path / "evidence" / "x").mkdir(parents=True)
     (tmp_path / "evidence" / "prompts.jsonl").write_text("{}", encoding="utf-8")
-    (tmp_path / "evidence" / "note.txt").write_text("seen anon_zz99zz99", encoding="utf-8")
-    (tmp_path / "evidence" / "ok.json").write_text('{"p95": 3}', encoding="utf-8")
+    (tmp_path / "evidence" / "x" / "note.txt").write_text("seen anon_zz99zz99", encoding="utf-8")
+    (tmp_path / "evidence" / "x" / "ok.json").write_text('{"p95": 3}', encoding="utf-8")
+    assert not rr.packable(Path("evidence/prompts.jsonl")) and not rr.packable(Path("evidence/x/note.txt"))
+    assert rr.privacy_problems(tmp_path) == []
+    (tmp_path / "evidence" / "x" / "bad.json").write_text('{"who": "anon_zz99zz99", "line": 1, "s": "two words"}',
+                                                          encoding="utf-8")
     problems = rr.privacy_problems(tmp_path)
-    assert any("prompts.jsonl" in p for p in problems) and any("note.txt" in p for p in problems)
-    assert not any("ok.json" in p for p in problems)
+    assert any("track id" in p for p in problems) and any("free text" in p for p in problems)
 
 
 def test_the_sprint_2a_checklist_is_valid():
@@ -132,3 +137,54 @@ def test_llama_ready_says_why_it_cannot_run_here(monkeypatch):
     import tools.install_llama as il
     monkeypatch.setattr(il, "installed_binary", lambda: None)
     assert "llama-server" in rr.llama_missing(["F3"])
+
+
+# ---------- The Sprint 2a Windows review: only typed values leave (canaries) ----------
+
+CANARY = "CANARYPHRASE"
+
+
+def test_no_free_text_leaves_in_the_package(tmp_path, clean, monkeypatch):
+    """The review found 11 scripted lines and the user's Windows path in a package that passed the old filter.
+    Canaries in a nested summary field, stdout, stderr, a collected Markdown file and a local path: none may reach
+    the zip; counts, codes and the criteria's typed values still do."""
+    monkeypatch.setattr(rr, "REPO", tmp_path)
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "results").mkdir()
+    (tmp_path / "results" / "table.md").write_text(f"| a | {CANARY} in a table |", encoding="utf-8")
+    (tmp_path / "results" / "verdict.json").write_text(json.dumps({"verdict": "NOT_MET", "note": f"{CANARY} words",
+                                                                    "share": 0.16}), encoding="utf-8")
+    summary = {"integrity": {"valid": True},
+               "participant": {"stimuli": {"checks": [{"op": "say", "what": f"Sorry, {CANARY} over here", "status": "PASS"}]}},
+               "run_dir": "C:\\Users\\someone\\SOMA_CODEC\\runs\\x", "where": "/home/someone/runs/x", "n": 3}
+    body = ("import json,os,sys;d=sys.argv[1];os.makedirs(d,exist_ok=True);"
+            f"open(d+'/summary.json','w').write({json.dumps(json.dumps(summary))});"
+            f"print('SPEECH_EMITTED {CANARY}');print('{CANARY} err',file=sys.stderr)")
+    items = [{"id": "run1", "kind": "AUTO", "title": "a run", "run": True, "command": ["{python}", "-c", body, "{run_dir}"],
+              "accept": [{"path": "integrity.valid", "eq": True}, {"path": "participant.stimuli.checks", "exists": True}],
+              "report": ["participant.stimuli.checks", "n", "run_dir"], "collect": ["results/*"]}]
+    out, doc = rr.run_checklist(_checklist(items), None, False, tmp_path / "review", stamp="c1")
+    assert doc["items"][0]["status"] == "PASS"
+    with zipfile.ZipFile(out / "review_package.zip") as z:
+        text = "".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
+        names = z.namelist()
+    assert CANARY not in text and "someone" not in text and "Users" not in text
+    assert not any(n.endswith((".md", ".txt", ".log")) and n != "REVIEW.md" for n in names)
+    facts = json.loads(z_read(out, "evidence/run1/facts.json"))
+    assert facts["n"] == 3 and facts["integrity"]["valid"] is True
+    assert json.loads(z_read(out, "evidence/run1/verdict.json"))["verdict"] == "NOT_MET"
+    # The raw log stays local, next to the package, never in it.
+    assert CANARY in (out / "local" / "run1.log").read_text(encoding="utf-8")
+
+
+def z_read(out, name):
+    with zipfile.ZipFile(out / "review_package.zip") as z:
+        return z.read(name).decode("utf-8")
+
+
+def test_the_final_archive_is_audited_and_refused_on_a_leak(tmp_path):
+    (tmp_path / "evidence" / "a").mkdir(parents=True)
+    (tmp_path / "results.json").write_text('{"ok": true}', encoding="utf-8")
+    (tmp_path / "evidence" / "a" / "facts.json").write_text('{"where": "C:\\\\Users\\\\x\\\\run"}', encoding="utf-8")
+    assert rr.privacy_problems(tmp_path) and rr.pack_audited(tmp_path) is None
+    assert not (tmp_path / "review_package.zip").exists()

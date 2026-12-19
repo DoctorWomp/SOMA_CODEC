@@ -68,6 +68,12 @@ ID = re.compile(r"^[A-Za-z0-9_]{1,64}$")
 PRECONDITION_KINDS = ("git_contains", "git_clean", "godot_found", "display", "command_ok", "gpu_baseline", "llama_ready")
 OPS = ("eq", "ne", "in", "lt", "le", "gt", "ge", "exists")
 TRACK = re.compile(r"\banon_[a-z0-9]{4,32}\b")
+# The Sprint 2a Windows review: a string leaves only as a single code-like token (no spaces, no slashes, not a
+# track id); anything else is withheld. Absolute paths (Windows or POSIX) are scrubbed from the runner's own text.
+TOKEN = re.compile(r"^[A-Za-z0-9_.:+\-]{0,64}$")
+ABS_PATH = re.compile(r"([A-Za-z]:[\\/][^\s\"']*|(?<![\w.])/(?:home|Users|root|tmp|mnt|var|private)/[^\s\"']*)")
+WITHHELD = "<withheld>"
+PACKED = ("results.json", "environment.json", "REVIEW.md")
 PRIVATE_KEYS = {"line", "reply", "text", "prompt", "prompts", "words", "transcript", "memory", "raw", "answer", "said"}
 PRIVATE_NAMES = ("prompts", "transcript", "agent_memory", "horizon", "sidecar_received", "sidecar_sent",
                  "journal", "decision_records", "cuts", "inputs", "ratings")
@@ -319,6 +325,25 @@ def evaluate(c: dict[str, Any], exit_code: int | None, summary: dict[str, Any] |
 
 # ---------- privacy ----------
 
+def typed(obj: Any) -> Any:
+    """What may leave: numbers, booleans, nulls, and strings that are a single code-like token (PASS, robot_r,
+    RESOLVED, 0.94); every other string, every track id and every path is withheld; private keys are dropped."""
+    if isinstance(obj, dict):
+        return {str(k): typed(v) for k, v in obj.items()
+                if str(k).lower() not in PRIVATE_KEYS and str(k).lower() != "what" and TOKEN.match(str(k))}
+    if isinstance(obj, (list, tuple)):
+        return [typed(v) for v in obj]
+    if obj is None or isinstance(obj, (bool, int, float)):
+        return obj
+    s = str(obj)
+    return s if TOKEN.match(s) and not TRACK.search(s) else WITHHELD
+
+
+def scrub(text: str) -> str:
+    """The runner's own words (reasons, environment) with any absolute path and track id taken out."""
+    return TRACK.sub("anon_…", ABS_PATH.sub("<path>", text))
+
+
 def redact(obj: Any) -> Any:
     """Track ids out, long strings cut, private keys dropped (the reviewer gets counts and codes, not words)."""
     if isinstance(obj, dict):
@@ -339,13 +364,23 @@ def private_file(path: Path) -> bool:
             or path.suffix.lower() in (".gguf", ".wav"))
 
 
+def packable(rel: Path) -> bool:
+    """The package's allowlist: the three top-level files and typed JSON under evidence/<item>/."""
+    if rel.as_posix() in PACKED:
+        return True
+    return len(rel.parts) == 3 and rel.parts[0] == "evidence" and rel.suffix == ".json"
+
+
 def privacy_problems(root: Path) -> list[str]:
-    """Anything in the package that should not leave: private file names, or a track id in any text file."""
+    """Anything among the files that would be packed that should not leave: a private file name, a track id or an
+    absolute path in any text, or (sprint 2a fix) a JSON string under evidence/ that is not a typed token."""
     out = []
     for f in sorted(root.rglob("*")):
         if not f.is_file():
             continue
         rel = f.relative_to(root)
+        if not packable(rel):
+            continue
         if private_file(rel):
             out.append(f"{rel}: a private file")
             continue
@@ -355,6 +390,14 @@ def privacy_problems(root: Path) -> list[str]:
             continue
         if TRACK.search(text):
             out.append(f"{rel}: holds a track id")
+        if ABS_PATH.search(text):
+            out.append(f"{rel}: holds a local path")
+        if rel.parts[0] == "evidence":
+            try:
+                if typed(json.loads(text)) != json.loads(text):
+                    out.append(f"{rel}: holds free text")
+            except ValueError:
+                out.append(f"{rel}: not JSON")
     return out
 
 
@@ -368,7 +411,7 @@ def _fill(s: str, values: dict[str, str]) -> str:
     return s
 
 
-def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path) -> dict[str, Any]:
+def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path, local: Path | None = None) -> dict[str, Any]:
     cmd = [_fill(str(x), values) for x in it["command"]]
     run_dir = Path(values["run_dir"]) if it.get("run") else None
     started = _dt.datetime.now()
@@ -382,31 +425,35 @@ def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path) -> dict
         code, out = None, f"could not start: {exc}"
     seconds = round((_dt.datetime.now() - started).total_seconds(), 1)
     evidence.mkdir(parents=True, exist_ok=True)
-    tail = [redact(x) for x in out.strip().splitlines()[-LOG_LINES:]]
-    (evidence / "log_tail.txt").write_text("\n".join(tail) + "\n", encoding="utf-8")
+    # The Sprint 2a Windows review: the log, collected text files and anything not typed stay local (next to the
+    # package, never in it); the evidence holds typed facts only.
+    local = local if local is not None else evidence / "_local"
+    local.mkdir(parents=True, exist_ok=True)
+    lines = out.strip().splitlines()
+    (local / f"{evidence.name}.log").write_text("\n".join(lines[-LOG_LINES:]) + "\n", encoding="utf-8")
+    (evidence / "log_tail.txt").write_text(f"the log stays local ({len(lines)} lines); it is never packed\n", encoding="utf-8")
     summary = None
     if run_dir is not None and (run_dir / "summary.json").is_file():
         summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
-        (evidence / "summary.json").write_text(json.dumps(redact(summary), indent=1, sort_keys=True), encoding="utf-8")
+        (evidence / "facts.json").write_text(json.dumps(typed(summary), indent=1, sort_keys=True), encoding="utf-8")
     for pattern in it.get("collect") or []:
         for f in sorted(REPO.glob(_fill(pattern, values))):
-            if f.is_file() and not private_file(f.relative_to(REPO)):
-                dest = evidence / f.name
-                if f.suffix == ".json":
-                    dest.write_text(json.dumps(redact(json.loads(f.read_text(encoding="utf-8"))), indent=1), encoding="utf-8")
-                elif f.suffix in (".md", ".txt", ".csv"):
-                    dest.write_text(TRACK.sub("anon_…", f.read_text(encoding="utf-8")), encoding="utf-8")
-                elif f.suffix == ".png":
-                    shutil.copyfile(f, dest)
+            if not f.is_file() or private_file(f.relative_to(REPO)):
+                continue
+            if f.suffix == ".json":
+                (evidence / f.name).write_text(json.dumps(typed(json.loads(f.read_text(encoding="utf-8"))), indent=1,
+                                                          sort_keys=True), encoding="utf-8")
+            else:
+                shutil.copyfile(f, local / f"{evidence.name}__{f.name}")       # text and tables: local only
     checks = []
     for c in it.get("accept") or []:
         ok, value, what = evaluate(c, code, summary, run_dir)
-        checks.append({"criterion": what, "value": redact(value), "holds": ok})
+        checks.append({"criterion": scrub(what), "value": typed(value), "holds": ok})
     inconclusive = []
     for c in it.get("inconclusive_if") or []:
         ok, value, what = evaluate(c, code, summary, run_dir)
         if ok:
-            inconclusive.append({"criterion": what, "value": redact(value)})
+            inconclusive.append({"criterion": scrub(what), "value": typed(value)})
     if run_dir is not None and summary is None:
         status, reason = FAIL, "the run wrote no summary.json"
     elif inconclusive:
@@ -419,8 +466,8 @@ def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path) -> dict
     report = {}
     for path in it.get("report") or []:
         found, value = lookup(summary or {}, path)
-        report[path] = redact(value) if found else None
-    return {"status": status, "reason": reason, "exit": code, "seconds": seconds, "checks": checks, "report": report,
+        report[path] = typed(value) if found else None
+    return {"status": status, "reason": scrub(reason), "exit": code, "seconds": seconds, "checks": checks, "report": report,
             "run_dir": str(run_dir.relative_to(REPO)) if run_dir is not None and run_dir.is_relative_to(REPO) else None}
 
 
@@ -460,7 +507,7 @@ def run_checklist(data: dict[str, Any], only: list[str] | None, allow_load: bool
         values = {"run_dir": str((REPO / "runs" / f"review_{data['checklist_id']}_{it['id']}_{stamp}").resolve()),
                   "stamp": stamp, "review_dir": str(review_dir)}
         print(f"  ...      {it['id']}: {it['title']}", flush=True)
-        row.update(run_item(it, values, review_dir / "evidence" / it["id"]))
+        row.update(run_item(it, values, review_dir / "evidence" / it["id"], review_dir / "local"))
         if it.get("timing") and load is not None:
             row["provisional"] = True
             row["provisional_reason"] = f"run under GPU load (baseline {load} MiB)"
@@ -472,16 +519,22 @@ def run_checklist(data: dict[str, Any], only: list[str] | None, allow_load: bool
            "head_sha": env["sha"], "stamp": stamp, "allow_load": allow_load, "counts": counts,
            "preconditions": {k: {kk: vv for kk, vv in v.items() if kk != "load"} for k, v in cache.items()},
            "items": results}
-    (review_dir / "results.json").write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
-    (review_dir / "environment.json").write_text(json.dumps(env, indent=1, sort_keys=True), encoding="utf-8")
-    (review_dir / "REVIEW.md").write_text(review_md(doc, env), encoding="utf-8")
+    # The runner's own words can still carry a path (an exception, a precondition's command): scrubbed on the way out.
+    (review_dir / "results.json").write_text(scrub(json.dumps(doc, indent=1, sort_keys=True)), encoding="utf-8")
+    (review_dir / "environment.json").write_text(scrub(json.dumps(env, indent=1, sort_keys=True)), encoding="utf-8")
+    (review_dir / "REVIEW.md").write_text(scrub(review_md(doc, env)), encoding="utf-8")
+    if pack_audited(review_dir) is None:
+        print(f"  the package was NOT made: see {review_dir / 'PRIVACY_REFUSED.txt'}")
+    return review_dir, doc
+
+
+def pack_audited(review_dir: Path) -> Path | None:
+    """Audit what would be packed; refuse (no zip, PRIVACY_REFUSED.txt) on any problem."""
     problems = privacy_problems(review_dir)
     if problems:
         (review_dir / "PRIVACY_REFUSED.txt").write_text("\n".join(problems) + "\n", encoding="utf-8")
-        print(f"  the package was NOT made: {len(problems)} privacy problem(s), first: {problems[0]}")
-    else:
-        pack(review_dir)
-    return review_dir, doc
+        return None
+    return pack(review_dir)
 
 
 def review_md(doc: dict[str, Any], env: dict[str, Any]) -> str:
@@ -510,7 +563,7 @@ def pack(review_dir: Path) -> Path:
     zpath = review_dir / "review_package.zip"
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(review_dir.rglob("*")):
-            if f.is_file() and f != zpath:
+            if f.is_file() and f != zpath and packable(f.relative_to(review_dir)):
                 z.write(f, f.relative_to(review_dir))
     return zpath
 

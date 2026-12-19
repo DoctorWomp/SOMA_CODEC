@@ -144,7 +144,7 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
             checks.append(row)
             continue
         if op == "say" and step.get("when"):
-            row["what"] = step["text"]
+            row["what"] = f"a line of {len(step['text'])} characters"  # the words stay in the journal (Sprint 2a review)
             cue = cues[cue_steps.index(step)] if cue_steps.index(step) < len(cues) else None
             if cue is None:
                 row.update(status=INCONCLUSIVE, detail="the cue was never decided (the run ended first?)")
@@ -160,7 +160,7 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
                            if hit else "the cue fired but no line reached the world")
             scenario.append(_cue_geometry(journal, step, cue, at, avatar))
         elif op == "say":
-            row["what"] = step["text"]
+            row["what"] = f"a line of {len(step['text'])} characters"  # the words stay in the journal (Sprint 2a review)
             hit = [e for e in speech if e["seq"] not in used and e["payload"]["text"] == step["text"]
                    and at <= e["sim_time_ms"] <= at + SAY_WINDOW_MS]
             if hit:
