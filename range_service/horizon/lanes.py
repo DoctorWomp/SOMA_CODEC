@@ -399,9 +399,32 @@ def _p95(s: list[int]) -> int:
     return s[min(len(s) - 1, int(0.95 * len(s)))]
 
 
+_EFFECTIVE_US: list[float | None] = []
+
+
+def _effective_granularity_us(trials: int = 5, budget_s: float = 0.25) -> float | None:
+    """Sprint 2a R3: the thread clock's real step, measured: spin until thread_time_ns changes, a few times, and
+    keep the smallest step. Python reports Windows' thread clock as 0.1 us, but it moves in ~15.6 ms ticks; the
+    nominal unit cannot establish the precision (the G5b2 review). None when it never moved within the budget."""
+    steps = []
+    per = budget_s / trials
+    for _ in range(trials):
+        t0 = time.thread_time_ns()
+        t1 = t0
+        start = time.perf_counter()
+        while t1 == t0 and time.perf_counter() - start < per:
+            t1 = time.thread_time_ns()
+        if t1 != t0:
+            steps.append(t1 - t0)
+    return round(min(steps) / 1000, 3) if steps else None
+
+
 def cpu_clock() -> dict[str, Any]:
     info = time.get_clock_info("thread_time")
-    return {"name": "thread_time", "implementation": info.implementation, "resolution_us": info.resolution * 1e6}
+    if not _EFFECTIVE_US:
+        _EFFECTIVE_US.append(_effective_granularity_us())   # once per process
+    return {"name": "thread_time", "implementation": info.implementation, "resolution_us": info.resolution * 1e6,
+            "effective_us": _EFFECTIVE_US[0]}
 
 
 def cost_summary(us: list[int], wall_us: list[int] | None = None,
@@ -421,11 +444,21 @@ def cost_summary(us: list[int], wall_us: list[int] | None = None,
     out.update(p95_us=_p95(s), max_us=s[-1])
     zeros = sum(1 for v in s if v == 0)
     quantised = zeros * 2 >= len(s) and all(v == 0 or v >= QUANTUM_US for v in s) and s[-1] > 0
-    if clock["resolution_us"] > COARSE_CLOCK_US or quantised:
+    effective = clock.get("effective_us", "not measured")
+    # Sprint 2a R3: the measured step decides, not the nominal unit; a clock never seen to move is unresolved.
+    coarse = clock["resolution_us"] > COARSE_CLOCK_US or effective is None or (
+        isinstance(effective, (int, float)) and effective > COARSE_CLOCK_US)
+    reason = None
+    if s[-1] == 0:
+        reason = f"every one of {len(s)} CPU samples read 0: the clock never resolved an update"
+    elif quantised:
+        reason = "the CPU samples are 0 or a whole tick: the clock moves in ticks"
+    elif coarse:
+        reason = (f"the CPU clock's step is {effective if isinstance(effective, (int, float)) else 'unknown'} us "
+                  f"(nominal {clock['resolution_us']} us), coarser than {COARSE_CLOCK_US} us")
+    if reason is not None:
         out["cpu_status"] = "INCONCLUSIVE"
-        out["cpu_reason"] = (f"the CPU clock ({clock['implementation']}) resolves "
-                             f"{'about a tick' if quantised else str(round(clock['resolution_us'])) + ' us'}: "
-                             "read the elapsed p95 instead")
+        out["cpu_reason"] = f"{reason} ({clock['implementation']}): read the elapsed p95 instead"
     else:
         out["cpu_status"] = "RESOLVED"
     return out

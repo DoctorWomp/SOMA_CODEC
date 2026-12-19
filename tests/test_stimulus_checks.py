@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 
 from range_service.eval import stimulus as st
+from range_service.eval.stimulus import stimulus_checks
 
 FIXTURES = Path(__file__).resolve().parent.parent / "godot_app" / "tests" / "fixtures" / "participant"
 
@@ -179,3 +180,68 @@ def test_the_committed_fixtures_parse():
     assert not any(s.get("when") for s in st.load_script(FIXTURES / "sb12_over_here_fixed_time.jsonl"))
     away = [s for s in st.load_script(FIXTURES / "sb12_step_away.jsonl") if s["op"] == "gesture"]
     assert len(away) == 4
+
+
+# ---------- Sprint 2a R2: raw move and stop (the G5b2 review's edge cases) ----------
+
+RAW = [{"op": "move", "at_s": 1.0, "forward": 1.0}, {"op": "stop", "at_s": 2.0}]
+
+
+def test_a_raw_move_no_longer_excuses_every_other_control():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.act(2000, "visitor_x", "YIELD")
+    j.pose(5000, "visitor_x", 0, 0)
+    ok = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert ok["valid"] and [c["op"] for c in ok["checks"]] == ["move", "stop"]
+    j.said(3000, "visitor_x", "synthetic extra")
+    bad = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert not bad["valid"] and [u["action"] for u in bad["unplanned"]] == ["SPEAK"]
+
+
+def test_a_raw_move_claims_only_its_own_window():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.act(1500, "visitor_x", "MOVE_TO")      # a renewal inside the window: the move's own
+    j.act(2000, "visitor_x", "YIELD")
+    j.act(4000, "visitor_x", "MOVE_TO")      # after the stop: nobody asked for it
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert not r["valid"] and [(u["action"], u["at_ms"]) for u in r["unplanned"]] == [("MOVE_TO", 4000)]
+
+
+def test_a_stop_needs_a_yield_or_a_body_already_still():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    for t in range(1000, 5100, 100):
+        j.pose(t, "visitor_x", 0, -t / 1000)          # still walking after the stop
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    stop = r["checks"][1]
+    assert not r["valid"] and stop["status"] == "FAIL" and "no stop" in stop["detail"]
+
+
+def test_a_stop_that_did_not_stop_the_body_fails():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.act(2000, "visitor_x", "YIELD")
+    for t in range(1000, 5100, 100):
+        j.pose(t, "visitor_x", 0, -t / 1000)
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert not r["valid"] and "still moving" in r["checks"][1]["detail"]
+
+
+def test_a_stop_of_a_body_already_still_passes():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    for t in range(1000, 1600, 100):
+        j.pose(t, "visitor_x", 0, -(t - 1000) / 1000)
+    for t in range(1600, 5100, 100):
+        j.pose(t, "visitor_x", 0, -0.5)               # arrived before the stop step
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert r["valid"] and "already still" in r["checks"][1]["detail"]
+
+
+def test_a_raw_move_with_no_move_to_fails():
+    j = J()
+    j.pose(5000, "visitor_x", 0, 0)
+    r = stimulus_checks(j.journal(), RAW[:1], "visitor_x")
+    assert not r["valid"] and r["checks"][0]["status"] == "FAIL"

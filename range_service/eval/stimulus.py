@@ -12,8 +12,13 @@ Two verdicts, kept apart:
   or was already within its stop distance and
   stayed there (a *hold*, reported as such: a hold is not a follow); moving away never passes on
   displacement alone; a cancelled MOVE_TO fails;
+- ``move`` (raw, sprint 2a R2): at least one MOVE_TO from its time until the next movement step; those
+  (its renewals) are its own, nothing else is;
+- ``stop`` (sprint 2a R2): its YIELD is in the journal, or the body was already still, and the body moves
+  less than 0.2 m over the second after it settled (0.5 s);
 - **unplanned controls**: any MOVE_TO, YIELD, SPEAK or GESTURE of the participant that no step asked for
-  fails the input (someone typed or pressed keys); a ``participant_script_takeover`` makes it invalid.
+  fails the input (someone typed or pressed keys), with or without a raw move in the script;
+  a ``participant_script_takeover`` makes it invalid.
 
 **Scenario:** did the moment the script is about happen? A cue step with ``when`` (D-167) is said only
 when its evidence holds (the participant controller decides from the world): ``participant_cue`` OK, then
@@ -43,6 +48,12 @@ TOWARD_PROGRESS_M = 0.3
 CLAIM_MS = 300                  # a step's own request is resolved within this of its time
 CUE_BEHIND_RAD = 2.0            # as the participant controller (participant_controller.gd)
 CUE_TOLERANCE_RAD = 0.25        # packets are 100 ms apart: the head may have turned a little since
+STOP_SETTLE_MS = 500            # sprint 2a R2: a stopped body has come to rest this long after the stop ...
+STOP_STILL_M = 0.2              # ... and moves less than this over the next second
+ALREADY_STILL_M = 0.05          # a stop of a body that was not moving needs no YIELD
+
+
+MOVEMENT_OPS = ("move", "stop", "walk_to", "walk_toward")
 
 
 def load_script(path: Path) -> list[dict[str, Any]]:
@@ -108,7 +119,7 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
 
     for step in script:
         op = step.get("op")
-        if op not in ("say", "gesture", "walk_to", "walk_toward", "stop"):
+        if op not in ("say", "gesture", "walk_to", "walk_toward", "stop", "move"):
             continue
         at = int(round(float(step["at_s"]) * 1000))
         row: dict[str, Any] = {"at_s": step["at_s"], "op": op}
@@ -149,10 +160,40 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
                 used.add(hit[0]["seq"])
                 claim("GESTURE", at)
             row.update(status=PASS if hit else FAIL, detail="gesture performed" if hit else "no gesture in the journal")
+        elif op == "move":
+            # Sprint 2a R2: a raw move owns the MOVE_TOs from its time until the next movement step (its renewals),
+            # and nothing else: the old blanket exemption hid every unplanned control in a script with a move.
+            row["what"] = f"forward {step.get('forward', 1.0)}, right {step.get('right', 0.0)}"
+            nxt = [int(round(float(s["at_s"]) * 1000)) for s in script
+                   if s.get("op") in MOVEMENT_OPS and float(s["at_s"]) > float(step["at_s"])]
+            until = min(nxt) if nxt else end_ms + 1
+            own = [e for e in actions if e["seq"] not in claimed and e["payload"]["request"]["action"] == "MOVE_TO"
+                   and at <= e["sim_time_ms"] < max(until, at + CLAIM_MS)]
+            claimed.update(e["seq"] for e in own)
+            if not own:
+                row.update(status=FAIL, detail="no MOVE_TO in the journal")
+            elif cancelled(own[0]):
+                row.update(status=FAIL, detail="its MOVE_TO was cancelled the same tick (YIELD)")
+            else:
+                row.update(status=PASS, detail=f"{len(own)} MOVE_TO")
         elif op == "stop":
+            # Sprint 2a R2: a stop is checked, not assumed: its YIELD is in the journal (or the body was already
+            # still), and the body has come to rest STOP_SETTLE_MS later.
             row["what"] = "stop"
-            claim("YIELD", at)
-            row.update(status=PASS, detail="stop")
+            yielded = claim("YIELD", at)
+            before, now = _pose_at(mine, at - STOP_SETTLE_MS), _pose_at(mine, at)
+            still = before is not None and now is not None and math.dist(_xz(before), _xz(now)) < ALREADY_STILL_M
+            nxt = [int(round(float(s["at_s"]) * 1000)) for s in script
+                   if s.get("op") in MOVEMENT_OPS and float(s["at_s"]) > float(step["at_s"])]
+            t1 = min([at + STOP_SETTLE_MS + 1000] + nxt)
+            later = [(t, p) for t, p in mine if at + STOP_SETTLE_MS <= t <= t1]
+            drift = math.dist(_xz(later[0][1]), _xz(later[-1][1])) if len(later) >= 2 else None
+            if yielded is None and not still:
+                row.update(status=FAIL, detail="no stop (YIELD) in the journal and the body was moving")
+            elif drift is not None and drift > STOP_STILL_M:
+                row.update(status=FAIL, detail=f"still moving {drift:.2f} m after the stop")
+            else:
+                row.update(status=PASS, detail="stopped" if yielded is not None else "already still: nothing to stop")
         elif op == "walk_to":
             row["what"] = f"({step['x']}, {step['z']})"
             move = claim("MOVE_TO", at)
@@ -194,7 +235,7 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
                     row.update(status=FAIL, detail=f"walked {toward:.2f} m toward it ({d0:.2f} m -> {d1:.2f} m)")
         checks.append(row)
     unplanned = [{"at_ms": e["sim_time_ms"], "action": e["payload"]["request"]["action"]} for e in actions
-                 if e["seq"] not in claimed and not any(s.get("op") == "move" for s in script)]
+                 if e["seq"] not in claimed]
     counts = {s: sum(1 for c in checks if c["status"] == s) for s in (PASS, FAIL, INCONCLUSIVE, NOT_RUN)}
     bad = [c for c in checks if c["status"] != PASS]
     reason = None
