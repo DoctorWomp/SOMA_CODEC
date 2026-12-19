@@ -119,6 +119,8 @@ func _ready() -> void:
 	world.posing_enabled = posing
 	world.presence_override = presence_amplitude
 	add_child(world)
+	if frame_stats != null:
+		frame_stats.world = world          # sprint 2b: frames beside model calls
 	if not world.build(MAP_ID, DemoRoutes.body_ids()):
 		push_error("main: could not build %s; see the errors above" % MAP_ID)
 		return

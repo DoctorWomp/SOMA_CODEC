@@ -716,7 +716,9 @@ def scenario_summary(rows: list[dict]) -> list[dict]:
                     "cut_at_cap": robot["cut_at_cap"], "cut_salvaged": robot["cut_salvaged"], "cut_lost": robot["cut_lost"],
                     "fallbacks": robot["fallbacks"],
                     # The Windows review (D-169): cap hits split by outcome; fallbacks counted per eligible decision.
-                    "cut_outcomes": robot.get("cut_outcomes"), "decisions": robot["decisions"] - robot["held_by_fn1"]})
+                    "cut_outcomes": robot.get("cut_outcomes"), "decisions": robot["decisions"] - robot["held_by_fn1"],
+                    # Sprint 2b (measurement only): timeouts by kind, first token, completion by trigger.
+                    "diagnosis": live_diag.inference_diagnosis(records)})
     return out
 
 

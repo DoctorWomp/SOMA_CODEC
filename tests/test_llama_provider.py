@@ -271,3 +271,33 @@ def test_stand_in_command_line_needs_a_key(monkeypatch, capsys):
     monkeypatch.setenv(standin.KEY_ENV, "short")
     assert standin.main([]) == 2
     assert os.environ[standin.KEY_ENV] == "short"
+
+
+# ---------- Sprint 2b: streaming, for time to first token and tokens before a cancellation ----------
+
+def test_a_streamed_answer_is_the_same_answer_with_its_first_token_timed(stand_in):
+    s = stand_in()
+    plain = decide(ModelGateway(LlamaProvider.attach(s.port, s.key, warm_up=False)))
+    provider = LlamaProvider.attach(s.port, s.key, warm_up=False)
+    provider.stream = True
+    streamed = decide(ModelGateway(provider))
+    assert streamed.actions == plain.actions and streamed.fallback is None
+    call = streamed.model_calls[0]
+    assert call["outcome"] == "VALID" and call["stream"]["first_token_ms"] is not None
+    assert call["stream"]["tokens"] == call["generated_tokens"] > 1
+    assert call["timings"]["prefill_ms"] == round(12.5)            # the last event's timings, as without streaming
+    assert s.b.requests[-1]["stream"] is True and "stream" not in s.b.requests[0]
+    assert "stream" not in plain.model_calls[0]                     # off by default: the record is main's
+
+
+def test_a_cancelled_streamed_call_says_how_far_it_got(stand_in):
+    """The Sprint 2a Windows review: timed-out calls lacked a generated-token count. Streaming keeps it."""
+    s = stand_in()
+    s.b.token_ms = 60                                   # each 4-character delta 60 ms apart
+    provider = LlamaProvider.attach(s.port, s.key, warm_up=False)
+    provider.stream = True
+    gw = ModelGateway(provider, deadlines_ms={"FOCAL": 400})
+    result = decide(gw)
+    call = result.model_calls[0]
+    assert call["outcome"] == "TIMEOUT" and result.fallback is not None
+    assert call["stream"]["first_token_ms"] is not None and 2 <= call["stream"]["tokens"] <= 8

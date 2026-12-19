@@ -15,6 +15,9 @@ var frame_ms: PackedFloat32Array = PackedFloat32Array()
 var dropped := 0
 var video_mem_peak_bytes := 0.0
 var extra: Dictionary = {}          # G4a: the viewer's state for the run (open time, draws)
+var world: RangeWorld               # sprint 2b: each frame's sim time, to set frames beside model calls
+var frame_sim_ms: PackedInt32Array = PackedInt32Array()
+var unfocused_frames := 0           # sprint 2b: frames while the window had no focus (Windows may throttle them)
 var _last_usec := 0
 var _next_sample_usec := 0
 
@@ -27,10 +30,14 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	frame_ms.append(float(now - _last_usec) / 1000.0)
+	frame_sim_ms.append(SimClock.ms_at(world.clock.tick) if world != null and world.clock != null else -1)
+	if not DisplayServer.window_is_focused():
+		unfocused_frames += 1
 	_last_usec = now
 	if frame_ms.size() > MAX_FRAMES:
 		dropped += frame_ms.size() - KEEP_FRAMES
 		frame_ms = frame_ms.slice(frame_ms.size() - KEEP_FRAMES)
+		frame_sim_ms = frame_sim_ms.slice(frame_sim_ms.size() - KEEP_FRAMES)
 	if now >= _next_sample_usec:
 		_next_sample_usec = now + 1000000
 		video_mem_peak_bytes = maxf(video_mem_peak_bytes, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
@@ -40,6 +47,8 @@ func write(path: String) -> bool:
 	var size := DisplayServer.window_get_size()
 	var out := {
 		"frame_ms": Array(frame_ms),
+		"frame_sim_ms": Array(frame_sim_ms),
+		"unfocused_frames": unfocused_frames,
 		"frames_dropped_from_record": dropped,
 		"display_server": DisplayServer.get_name(),
 		"rendering_method": RenderingServer.get_current_rendering_method(),

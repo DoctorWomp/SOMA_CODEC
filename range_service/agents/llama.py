@@ -150,8 +150,11 @@ class LlamaProvider:
     def __init__(self, *, server: LlamaServer | None = None, port: int = 0, api_key: str = "",
                  model_id: str = "llama", parallel_slots: int = 1, pinned_tiers: tuple[str, ...] = ("FOCAL",),
                  sampling: dict[str, Any] | None = None, thinking: bool = False, structured_output: bool = True,
-                 warm_up: bool = True, system_prefix: bool = True) -> None:
+                 warm_up: bool = True, system_prefix: bool = True, stream: bool = False) -> None:
         self.server = server
+        # Sprint 2b (measurement only): stream the answer, so the call record can say when the first token came and
+        # how many came before a deadline cancelled it. The prompt and the answer are the same either way.
+        self.stream = stream
         self._port = port
         self._key = api_key
         self.model_id = server.settings.model_id if server else model_id
@@ -253,6 +256,49 @@ class LlamaProvider:
             raise ProviderError("llama-server: the reply is not a JSON object")
         return data
 
+    async def _post_stream(self, body: dict[str, Any], progress: dict[str, Any] | None) -> dict[str, Any]:
+        """Sprint 2b: the same request with ``stream: true``; the deltas are joined into the one reply ``complete``
+        reads. ``progress`` (the gateway's) gets ``first_token_ms`` (from when this call started) and ``tokens``
+        (content deltas so far, one per token in llama-server), so a cancelled call still says how far it got."""
+        started = time.perf_counter()
+        prog = progress if progress is not None else {}
+        prog.setdefault("tokens", 0)
+        text, finish, timings, usage = [], None, {}, {}
+        status = None
+        try:
+            async for item in localhttp.stream(self.port, "/v1/chat/completions", dict(body, stream=True), self.api_key):
+                if status is None:
+                    status = item
+                    if status == 401:
+                        raise ProviderError("llama-server rejected the API key (401)")
+                    continue
+                if status != 200:
+                    raise ProviderError(f"llama-server answered HTTP {status}: {str(item)[:200]}")
+                if item == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(item)
+                except ValueError:
+                    continue
+                choice = (chunk.get("choices") or [{}])[0] if isinstance(chunk, dict) else {}
+                piece = (choice.get("delta") or {}).get("content")
+                if piece:
+                    if prog.get("first_token_ms") is None:
+                        prog["first_token_ms"] = round((time.perf_counter() - started) * 1000)
+                    prog["tokens"] += 1
+                    text.append(piece)
+                finish = choice.get("finish_reason") or finish
+                if isinstance(chunk.get("timings"), dict):
+                    timings = chunk["timings"]
+                if isinstance(chunk.get("usage"), dict):
+                    usage = chunk["usage"]
+        except localhttp.HttpError as exc:
+            raise ProviderError(f"llama-server: {exc}") from exc
+        if status is not None and status != 200:
+            raise ProviderError(f"llama-server answered HTTP {status}")
+        return {"choices": [{"message": {"content": "".join(text)}, "finish_reason": finish}],
+                "timings": timings, "usage": usage}
+
     # ---------- persona snapshots (T5) and pre-warming (T6) ----------
 
     async def _slot_action(self, slot: int, action: str, filename: str) -> dict[str, Any] | None:
@@ -353,8 +399,8 @@ class LlamaProvider:
         self.requests += 1
         slot = self.slot_for(request)
         prefix_state = await self._prepare_slot(request, slot)
-        data = await self._post(self._body(request.prompt, request.max_tokens, request.output_schema, slot,
-                                           request.prefix))
+        body = self._body(request.prompt, request.max_tokens, request.output_schema, slot, request.prefix)
+        data = await (self._post_stream(body, request.progress) if self.stream else self._post(body))
         try:
             text = data["choices"][0]["message"]["content"]
             finish = data["choices"][0].get("finish_reason")

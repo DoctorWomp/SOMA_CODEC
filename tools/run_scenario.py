@@ -130,6 +130,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="G5b (D-159), D-62 step 3: this Robot R body (e.g. robot_wheeled in SB14) is model-driven")
     parser.add_argument("--focal-cap", type=int, default=None, metavar="TOKENS",
                         help="G5a C4 (D-147): Robot R's answer cap in tokens (default 200; the tail arm uses 120)")
+    parser.add_argument("--model-stream", default="off", choices=["off", "on"],
+                        help="Sprint 2b (measurement only): stream model answers, to time the first token and count the "
+                             "tokens a deadline cut off (the answers are the same)")
+    parser.add_argument("--deadline-probe", type=int, default=None, metavar="MS",
+                        help="Sprint 2b X4 (measurement only): Robot R's decision deadline lifted to MS (e.g. 12000)")
     parser.add_argument("--godot-arg", action="append", default=[], metavar="ARG",
                         help="extra Godot option, e.g. --godot-arg=--rendering-method --godot-arg=gl_compatibility")
     args = parser.parse_args(argv)
@@ -160,7 +165,8 @@ def main(argv: list[str] | None = None) -> int:
                       conditions=Conditions(args.focal_layout, args.focal_answer,
                                             None if args.gpu_guard is None else args.gpu_guard == "on", args.npc_cap,
                                             args.guard_hold, False if args.no_salvage else None,
-                                            focal_cap=args.focal_cap),
+                                            focal_cap=args.focal_cap, model_stream=args.model_stream == "on",
+                                            focal_deadline_ms=args.deadline_probe),
                       npc_load_streams=args.npc_load,
                       npc_load_prompts=[i for i in load_set(PROMPT_SET)[0] if i.get("role") == "NPC"] if args.npc_load else [])
     try:

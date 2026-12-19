@@ -56,7 +56,14 @@ ARMS: dict[str, Conditions] = {
     "default": Conditions(),
     "guard": Conditions(gpu_guard=True, npc_cap=0, guard_hold="DECISIONS"),
     "tail": Conditions(focal_cap=120, salvage=True, gpu_guard=False),
+    # Sprint 2b (measurement only): the default with answers streamed (time to first token, tokens before a
+    # timeout); and the default with the NPCs on templates (no NPC inference: how much the NPCs cost Robot R).
+    "stream": Conditions(model_stream=True),
+    "npc_none": Conditions(model_stream=True),
+    # X4: Robot R's deadline lifted to 12 s, so its latency curve is seen whole (measurement only: never a default).
+    "deadline_probe": Conditions(model_stream=True, focal_deadline_ms=12000),
 }
+ARM_NPC_MODEL = {"npc_none": "none"}      # every other arm: the NPC model as configured ("auto")
 DEFAULT_ARMS = ["default", "tail"]
 D87_P95_MS = 4000          # D-87 in normal LIVE with NPCs: Robot R p95 below this
 D87_FALLBACK_SHARE = 0.10  # and at most this share of fallback decisions (with an NPC model) ...
@@ -92,8 +99,36 @@ def arm_rows(folders: dict[str, list[Path]]) -> list[dict]:
         free = [h.get("free_after_servers_mib") for h in hyg if h.get("free_after_servers_mib") is not None]
         row["vram"] = {"other_programs_mib_max": max(others) if others else None,
                        "free_after_start_mib_min": min(free) if free else None}
+        row["render"] = render_summary([r["_summary"] for r in found])
         rows.append(row)
     return rows
+
+
+def render_summary(summaries: list[dict]) -> dict:
+    """Sprint 2b: the frames and the render settings beside the timings (the Sprint 2a Windows review: frame p95
+    near 32 ms where earlier Windows runs had about 18 ms), and Robot R's packet age (is the sidecar behind?)."""
+    p95s = [((s.get("render") or {}).get("frames") or {}).get("p95_ms") for s in summaries]
+    frames = sorted(p for p in p95s if isinstance(p, (int, float)))
+    ages = [((s.get("integrity") or {}).get("agents") or {}).get("robot_r", {}).get("packet_age_ms") for s in summaries]
+    ages = [a["p95"] for a in ages if isinstance(a, dict) and a.get("p95") is not None]
+
+    def setting(s: dict) -> dict:
+        r = s.get("render") or {}
+        f = r.get("frames") or {}
+        return {"resolution": r.get("resolution"), "preset": r.get("preset"), "vsync_mode": f.get("vsync_mode"),
+                "max_fps": f.get("max_fps"), "rendering_method": f.get("rendering_method"), "window_size": f.get("window_size")}
+    settings = sorted({json.dumps(setting(s), sort_keys=True) for s in summaries})
+    unfocused = [((s.get("render") or {}).get("frames") or {}).get("unfocused_share") for s in summaries]
+    beside = [((s.get("render") or {}).get("frames_beside_calls") or {}).get("robot_r") or {} for s in summaries]
+    in_calls = sorted(b["in_calls"]["p95_ms"] for b in beside if (b.get("in_calls") or {}).get("p95_ms") is not None)
+    between = sorted(b["between"]["p95_ms"] for b in beside if (b.get("between") or {}).get("p95_ms") is not None)
+    return {"frame_p95_ms_median": frames[len(frames) // 2] if frames else None,
+            "frame_p95_ms_max": frames[-1] if frames else None,
+            "packet_age_p95_ms_max": max(ages) if ages else None,
+            "render_settings": [json.loads(x) for x in settings],
+            "unfocused_share_max": max((u for u in unfocused if u is not None), default=None),
+            "frame_p95_in_robot_calls_median": in_calls[len(in_calls) // 2] if in_calls else None,
+            "frame_p95_between_robot_calls_median": between[len(between) // 2] if between else None}
 
 
 def lines(rows: list[dict]) -> list[str]:
@@ -119,6 +154,29 @@ def lines(rows: list[dict]) -> list[str]:
                    f"{f(r.get('cut_at_cap'))} ({f(r.get('cut_salvaged'))}) | {outs} | {lost} | {f(r.get('fallbacks'))} | "
                    f"{npc} | {f(r['vram']['other_programs_mib_max'])} | "
                    f"{f(r['vram']['free_after_start_mib_min'])} | {r['vram_warnings']} |")
+    return out
+
+
+def diagnosis_lines(rows: list[dict]) -> list[str]:
+    """Sprint 2b (measurement only): where Robot R's time went, per arm, and the frames beside it."""
+    out = ["", "Where Robot R's time went (sprint 2b; timeouts by kind need --model-stream on, else UNKNOWN):", "",
+           "| Arm | Timeouts: prefill-bound / generation-bound / unknown | First token p50 / p95 ms (completed) | "
+           "Tokens before a timeout p50 / max | Completed by 2 / 3 / 4 / 6 s, addressed speech | Frame p95 ms (median of runs) | "
+           "Frame p95 in / between Robot R's calls | Unfocused frames (max) | Robot R packet age p95 ms (max of runs) |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        d = r.get("diagnosis") or {}
+        k = d.get("timeouts_by_kind") or {}
+        ft = d.get("first_token_ms") or {}
+        tb = d.get("tokens_before_timeout") or {}
+        add = ((d.get("by_trigger") or {}).get("addressed") or {}).get("completed_by_ms") or {}
+        rd = r.get("render") or {}
+        curve = " / ".join(f"{round(100 * add[k2])}%" if k2 in add else "–" for k2 in ("2000", "3000", "4000", "6000"))
+        out.append(f"| {r['arm']} | {k.get('PREFILL_BOUND', '–')} / {k.get('GENERATION_BOUND', '–')} / {k.get('UNKNOWN', '–')} | "
+                   f"{ft.get('completed_p50', '–')} / {ft.get('completed_p95', '–')} | {tb.get('p50', '–')} / {tb.get('max', '–')} | "
+                   f"{curve} | {rd.get('frame_p95_ms_median', '–')} | {rd.get('frame_p95_in_robot_calls_median', '–')} / "
+                   f"{rd.get('frame_p95_between_robot_calls_median', '–')} | {rd.get('unfocused_share_max', '–')} | "
+                   f"{rd.get('packet_age_p95_ms_max', '–')} |")
     return out
 
 
@@ -234,6 +292,8 @@ def verdict_record(row: dict, complete: bool, planned: int) -> dict:
                  "baseline_mib_limit": BASELINE_MIB, "under_load": None if others is None else others > BASELINE_MIB},
         "sample": {"runs": runs, "decisions": row.get("decisions"), "interval": ci,
                    "sufficient_for_a_default_change": bool(ci) and (row.get("decisions") or 0) >= MIN_DECISIONS},
+        "diagnosis": row.get("diagnosis"),
+        "render": row.get("render"),
     }
 
 
@@ -312,6 +372,7 @@ def report(batch: str, header: str, planned: list[tuple[str, str]], done: dict[s
                 text.append(f"- `{other['arm']}`: {round(100 * d['low'], 1)} to {round(100 * d['high'], 1)} points "
                             f"({d['decisions'][0]} and {d['decisions'][1]} decisions); "
                             + ("supports a change" if d["supports_a_change"] else "does not support a change"))
+    text += diagnosis_lines(rows)
     incomplete = [a for a, ok in complete.items() if not ok]
     if incomplete:
         text += ["", f"INCOMPLETE: arm(s) {', '.join(incomplete)} lost runs. This comparison is not valid; "
@@ -352,7 +413,8 @@ def main(argv: list[str] | None = None) -> int:
     def run_one(arm: str, rid: str) -> Path:
         opts = RunOptions(args.scenario, godot, mode="LIVE", model=args.model, headless=args.headless,
                           resolution=None if args.headless else args.resolution, render_preset=args.render_preset,
-                          conditions=ARMS[arm], timeout_s=900, out_dir=REPO / "runs" / rid)
+                          conditions=ARMS[arm], timeout_s=900, out_dir=REPO / "runs" / rid,
+                          npc_model=ARM_NPC_MODEL.get(arm, "auto"))
         result = asyncio.run(run_scenario(opts))
         check_run(result)
         rc = result.summary.get("robot_calls") or {}

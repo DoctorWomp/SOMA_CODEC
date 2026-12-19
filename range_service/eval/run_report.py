@@ -80,11 +80,67 @@ def frame_summary(path: Path) -> dict[str, Any]:
         "display_server": data.get("display_server"), "rendering_method": data.get("rendering_method"),
         "window_size": data.get("window_size"), "max_fps": data.get("max_fps"), "vsync_mode": data.get("vsync_mode"),
         "godot_video_mem_peak_mib": data.get("godot_video_mem_peak_mib"),
+        # Sprint 2b: frames while the window had no focus (Windows may throttle a background window).
+        "unfocused_share": round(int(data.get("unfocused_frames") or 0) / len(frames), 3) if frames and
+        "unfocused_frames" in data else None,
         # G4a: the layer viewer's state during the run (closed, open), seconds open, panel redraws.
         "viewer_mode": data.get("viewer_mode"), "viewer_open_s": data.get("viewer_open_s"),
         "viewer_draws": data.get("viewer_draws"),
         "note": "headless: no rendering, frame times show the simulation loop only" if headless else None,
     }
+
+
+def frames_beside_calls(path: Path, records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Sprint 2b (measurement only): frame times while a model call was in flight against frames between calls,
+    for Robot R's calls and the NPCs' (the Sprint 2a Windows review: frame p95 about 32 ms where earlier runs had
+    about 18 ms). A call spans its decision's based-on time to that plus the call's total time, in sim ms (LIVE
+    runs at wall speed). Needs frames.json with frame_sim_ms (rendered runs with frame stats)."""
+    if not path.is_file():
+        return {"available": False, "reason": "no frames.json"}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    frames, at = data.get("frame_ms") or [], data.get("frame_sim_ms") or []
+    if not frames or len(at) != len(frames):
+        return {"available": False, "reason": "frames.json has no frame_sim_ms (an older build)"}
+    spans: dict[str, list[tuple[float, float]]] = {"robot_r": [], "npc": []}
+    for r in records:
+        t = 0.0
+        start = float(r.get("based_on_tick_id") or 0) * 1000 / 60
+        for c in r.get("model_calls") or []:
+            total = float((c.get("timings") or {}).get("total_ms") or 0)
+            spans["robot_r" if r.get("agent_id") == "robot_r" else "npc"].append((start + t, start + t + total))
+            t += total
+    out: dict[str, Any] = {"available": True}
+    for who, ss in spans.items():
+        ss.sort()
+        inside, outside = [], []
+        j = 0
+        for f, t in zip(frames, at):
+            if t < 1000:
+                continue                                   # the first second is loading
+            while j < len(ss) and ss[j][1] < t:
+                j += 1
+            (inside if j < len(ss) and ss[j][0] <= t <= ss[j][1] else outside).append(float(f))
+        out[who] = {"in_calls": {"frames": len(inside), "p95_ms": _pct(inside, 0.95)},
+                    "between": {"frames": len(outside), "p95_ms": _pct(outside, 0.95)}}
+    return out
+
+
+def gpu_memory_and_util(exe: str) -> tuple[int | None, int | None]:
+    """(memory used MiB, utilisation %) on the first GPU from one nvidia-smi query; None where unreadable."""
+    import subprocess   # noqa: PLC0415
+    try:
+        out = subprocess.run([exe, "--query-gpu=memory.used,utilization.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None, None
+    return parse_mem_util(out)
+
+
+def parse_mem_util(out: str) -> tuple[int | None, int | None]:
+    parts = [x.strip() for x in (out.strip().splitlines() or [""])[0].split(",")]
+    mem = int(parts[0]) if parts and parts[0].isdigit() else None
+    util = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
+    return mem, util
 
 
 class VramSampler:
@@ -93,19 +149,23 @@ class VramSampler:
     def __init__(self, every_s: float = 1.0) -> None:
         self.every_s = every_s
         self.samples: list[int] = []
+        self.util: list[int] = []                 # sprint 2b: GPU utilisation %, the same samples
         self.reason: str | None = None
         self._task: asyncio.Task | None = None
 
     async def _loop(self) -> None:
-        from range_service.eval.bakeoff import _smi, gpu_memory_used_mib   # noqa: PLC0415
+        from range_service.eval.bakeoff import _smi   # noqa: PLC0415
 
-        if _smi() is None:
+        exe = _smi()
+        if exe is None:
             self.reason = "nvidia-smi not found (no NVIDIA GPU or driver)"
             return
         while True:
-            value = await asyncio.to_thread(gpu_memory_used_mib)
-            if value is not None:
-                self.samples.append(value)
+            mem, util = await asyncio.to_thread(gpu_memory_and_util, exe)
+            if mem is not None:
+                self.samples.append(mem)
+            if util is not None:
+                self.util.append(util)
             await asyncio.sleep(self.every_s)
 
     def start(self) -> None:
@@ -119,8 +179,12 @@ class VramSampler:
     def summary(self) -> dict[str, Any]:
         if not self.samples:
             return {"peak_mib": None, "samples": 0, "reason": self.reason or "no sample could be read"}
+        u = sorted(self.util)
         return {"peak_mib": max(self.samples), "first_mib": self.samples[0], "samples": len(self.samples),
-                "every_s": self.every_s, "what": "total GPU memory in use (all processes: Godot and both model servers)"}
+                "every_s": self.every_s, "what": "total GPU memory in use (all processes: Godot and both model servers)",
+                # Sprint 2b: how busy the GPU was (nvidia-smi utilization.gpu, % of the sample period with a kernel running).
+                "util_pct": {"p50": u[len(u) // 2], "p95": u[min(len(u) - 1, int(0.95 * len(u)))], "max": u[-1],
+                             "at_95_or_more": round(sum(1 for x in u if x >= 95) / len(u), 3)} if u else None}
 
 
 _CLOSING = re.compile(r"\b(bye|goodbye|see you|excuse me|sorry|i need to go|i have to go|be right back|"
