@@ -258,6 +258,16 @@ uv run python docs/gates/G5b_review/G5b_Continuity_Order_Probe.py
 "$GODOT_BIN" --headless --path godot_app --fixed-fps 60 --script "$PWD/docs/gates/G5b_review/G5b_Participant_Probe.gd"
 ```
 
+**G5 sprint 2a (D-171 to D-176).** A reviewer runs a whole checklist with one command, and gets a package to send:
+
+```bash
+uv run python tools/review_run.py docs/gates/G5_S2A_CHECKLIST.yaml --dry-run      # preconditions only
+uv run python tools/review_run.py docs/gates/G5_S2A_CHECKLIST.yaml                # every AUTO item
+uv run python tools/review_run.py docs/gates/G5_S2A_CHECKLIST.yaml --allow-load   # GPU busy: timing PROVISIONAL
+```
+
+Each item ends PASS, FAIL, INCONCLUSIVE, BLOCKED (with the precondition that failed) or NOT RUN; `review/` (git-ignored) holds `results.json`, `REVIEW.md` and `review_package.zip`, which carries counts, codes and timings, never prompts, speech or track ids. Every run now ends with the world draining the link (`link.end`), and `summary.json` `integrity` reports expected coverage and each agent's packet age at receipt. The guided escort is `SB12_ESCORT_GUIDED` with `sb12_escort_guided.jsonl`; the natural one is `SB12_HUMAN_VISITOR` with `sb12_escort_natural.jsonl`.
+
 
 ```bash
 uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --model fake --senses a0 --continuity partner --participant-script godot_app/tests/fixtures/participant/sb12_follow_over_here.jsonl

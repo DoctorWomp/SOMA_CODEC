@@ -59,7 +59,12 @@ ARMS: dict[str, Conditions] = {
 }
 DEFAULT_ARMS = ["default", "tail"]
 D87_P95_MS = 4000          # D-87 in normal LIVE with NPCs: Robot R p95 below this
-D87_FALLBACK_SHARE = 0.10  # and at most this share of fallback decisions
+D87_FALLBACK_SHARE = 0.10  # and at most this share of fallback decisions (with an NPC model) ...
+D87_FALLBACK_ALONE = 0.05  # ... or this share for Robot R alone, no NPC model (D-87 as approved)
+CENSORED_TIMEOUT_SHARE = 0.05   # S2-5: above this share of timeouts a p95 only shows the deadline
+MIN_RUNS = 5               # S2-5: fewer runs give no interval (INCONCLUSIVE)
+MIN_DECISIONS = 150        # S2-5: fewer eligible decisions per arm cannot support a default change
+BOOTSTRAP = 2000
 
 
 def plan(arms: list[str], runs: int) -> list[str]:
@@ -80,6 +85,8 @@ def arm_rows(folders: dict[str, list[Path]]) -> list[dict]:
         if not found:
             continue                      # an empty arm: report() lists it as INCOMPLETE (never silently left out)
         row = bk.scenario_summary(found)[0]
+        # S2-5: the counts per run, so intervals resample whole runs (decisions in one run are not independent).
+        row["per_run"] = [(one["decisions"], one["fallbacks"]) for one in (bk.scenario_summary([f])[0] for f in found)]
         hyg = [r["_summary"].get("vram_hygiene") or {} for r in found]
         others = [h.get("other_programs_mib") for h in hyg if h.get("other_programs_mib") is not None]
         free = [h.get("free_after_servers_mib") for h in hyg if h.get("free_after_servers_mib") is not None]
@@ -120,16 +127,74 @@ def fallback_share(row: dict) -> float | None:
     return round(row["fallbacks"] / n, 3) if n and row.get("fallbacks") is not None else None
 
 
+def d87_limit(row: dict) -> float:
+    """D-87 as approved: 10% with an NPC model, 5% for Robot R alone."""
+    return D87_FALLBACK_SHARE if row.get("npc") else D87_FALLBACK_ALONE
+
+
+def p95_censored(row: dict) -> bool:
+    """S2-5: with more than 5% of calls timed out, the 95th percentile is the deadline, not a latency."""
+    share = row.get("timeout_share")
+    return share is not None and share > CENSORED_TIMEOUT_SHARE
+
+
+def cluster_interval(per_run: list[tuple[int, int]], seed: int = 87) -> dict | None:
+    """S2-5: a 95% interval on the fallback share by resampling whole runs (a cluster bootstrap), with the
+    design effect (how much wider than if every decision were independent). None with fewer than MIN_RUNS runs."""
+    import random   # noqa: PLC0415
+    runs = [(d, f) for d, f in per_run if d]
+    if len(runs) < MIN_RUNS:
+        return None
+    rng = random.Random(seed)
+    stats = []
+    for _ in range(BOOTSTRAP):
+        pick = [runs[rng.randrange(len(runs))] for _ in runs]
+        d = sum(x for x, _ in pick)
+        stats.append(sum(y for _, y in pick) / d if d else 0.0)
+    stats.sort()
+    n = sum(d for d, _ in runs)
+    p = sum(f for _, f in runs) / n
+    mean = sum(stats) / len(stats)
+    var = sum((x - mean) ** 2 for x in stats) / (len(stats) - 1)
+    srs = p * (1 - p) / n
+    return {"low": round(stats[int(0.025 * BOOTSTRAP)], 3), "high": round(stats[int(0.975 * BOOTSTRAP) - 1], 3),
+            "runs": len(runs), "decisions": n, "design_effect": round(var / srs, 2) if srs > 0 else None}
+
+
+def difference_interval(a: list[tuple[int, int]], b: list[tuple[int, int]], seed: int = 87) -> dict | None:
+    """S2-5: the difference in fallback share (b - a), each arm resampled by run; None when either is short."""
+    import random   # noqa: PLC0415
+    ra, rb = [x for x in a if x[0]], [x for x in b if x[0]]
+    if len(ra) < MIN_RUNS or len(rb) < MIN_RUNS:
+        return None
+    rng = random.Random(seed)
+
+    def share(rs):
+        pick = [rs[rng.randrange(len(rs))] for _ in rs]
+        d = sum(x for x, _ in pick)
+        return sum(y for _, y in pick) / d if d else 0.0
+    diffs = sorted(share(rb) - share(ra) for _ in range(BOOTSTRAP))
+    lo, hi = diffs[int(0.025 * BOOTSTRAP)], diffs[int(0.975 * BOOTSTRAP) - 1]
+    na, nb = sum(d for d, _ in ra), sum(d for d, _ in rb)
+    enough = na >= MIN_DECISIONS and nb >= MIN_DECISIONS
+    return {"low": round(lo, 3), "high": round(hi, 3), "excludes_zero": lo > 0 or hi < 0,
+            "decisions": [na, nb], "supports_a_change": enough and (lo > 0 or hi < 0)}
+
+
 def d87_verdict(row: dict, complete: bool) -> str:
-    """D-87 in normal LIVE with NPCs (Part E): p95 below 4000 ms and fallback decisions at most 10%.
-    INCOMPLETE when the arm lost runs; BORDERLINE (repeat before proposing anything) within 10% of a limit."""
+    """D-87 in normal LIVE (Part E): p95 below 4000 ms and fallback decisions at most 10% with an NPC model (5%
+    alone). INCOMPLETE when the arm lost runs; BORDERLINE (repeat before proposing anything) within 10% of a
+    limit. S2-5: a p95 censored by timeouts is the deadline itself, so the arm has NOT MET the latency limit."""
     if not complete:
         return "INCOMPLETE"
     p95, share = row.get("total_ms_p95"), fallback_share(row)
-    if p95 is None or share is None:
+    if share is None or (p95 is None and not p95_censored(row)):
         return "INCONCLUSIVE"
-    met = p95 < D87_P95_MS and share <= D87_FALLBACK_SHARE
-    near = abs(p95 - D87_P95_MS) <= 0.1 * D87_P95_MS or abs(share - D87_FALLBACK_SHARE) <= 0.1 * D87_FALLBACK_SHARE
+    limit = d87_limit(row)
+    if p95_censored(row):
+        return "NOT MET (more than 5% timed out: p95 censored at the deadline)"
+    met = p95 < D87_P95_MS and share <= limit
+    near = abs(p95 - D87_P95_MS) <= 0.1 * D87_P95_MS or abs(share - limit) <= 0.1 * limit
     if near:
         return "BORDERLINE (MET, repeat)" if met else "BORDERLINE (NOT MET, repeat)"
     return "MET" if met else "NOT MET"
@@ -180,15 +245,36 @@ def report(batch: str, header: str, planned: list[tuple[str, str]], done: dict[s
     complete = {arm: all(rid in done for a, rid in planned if a == arm) for arm in folders}
     rows = arm_rows(folders)
     text = [header, ""] + ledger_lines(batch, planned, done, failed) + [""] + lines(rows)
-    text += ["", "| Arm | Robot R p95 ms (< 4000) | Fallback share (<= 10%) | D-87 |", "|---|---|---|---|"]
+    text += ["", "| Arm | Robot R p95 ms (< 4000) | Fallback share (D-87: <= 10% with an NPC model, 5% alone) | "
+                 "95% interval by run (S2-5) | Runs, decisions, design effect | D-87 |", "|---|---|---|---|---|---|"]
     for arm in folders:
         row = next((r for r in rows if r["arm"] == arm), None)
         if row is None:
-            text.append(f"| {arm} | – | – | INCOMPLETE (no run completed) |")
+            text.append(f"| {arm} | – | – | – | – | INCOMPLETE (no run completed) |")
             continue
         share = fallback_share(row)
-        text.append(f"| {arm} | {row['total_ms_p95'] if row['total_ms_p95'] is not None else '–'} | "
-                    f"{'–' if share is None else f'{round(100 * share)}%'} | {d87_verdict(row, complete[arm])} |")
+        ci = cluster_interval(row.get("per_run") or [])
+        p95 = ("censored: " + f"{round(100 * row['timeout_share'])}% timed out" if p95_censored(row)
+               else (row["total_ms_p95"] if row["total_ms_p95"] is not None else "–"))
+        interval = (f"{round(100 * ci['low'])}% to {round(100 * ci['high'])}%" if ci
+                    else f"INCONCLUSIVE (fewer than {MIN_RUNS} runs)")
+        size = (f"{ci['runs']}, {ci['decisions']}, {ci['design_effect']}" if ci else f"{len(row.get('per_run') or [])}, "
+                f"{row.get('decisions')}, –")
+        text.append(f"| {arm} | {p95} | {'–' if share is None else f'{round(100 * share)}% (limit {round(100 * d87_limit(row))}%)'} | "
+                    f"{interval} | {size} | {d87_verdict(row, complete[arm])} |")
+    arms = [r for r in rows if r.get("per_run")]
+    if len(arms) > 1:
+        base = arms[0]
+        text += ["", f"Differences in fallback share against `{base['arm']}` (S2-5: a default change needs "
+                     f">= {MIN_DECISIONS} eligible decisions per arm and an interval that excludes zero):", ""]
+        for other in arms[1:]:
+            d = difference_interval(base["per_run"], other["per_run"])
+            if d is None:
+                text.append(f"- `{other['arm']}`: INCONCLUSIVE (fewer than {MIN_RUNS} runs in an arm)")
+            else:
+                text.append(f"- `{other['arm']}`: {round(100 * d['low'], 1)} to {round(100 * d['high'], 1)} points "
+                            f"({d['decisions'][0]} and {d['decisions'][1]} decisions); "
+                            + ("supports a change" if d["supports_a_change"] else "does not support a change"))
     incomplete = [a for a, ok in complete.items() if not ok]
     if incomplete:
         text += ["", f"INCOMPLETE: arm(s) {', '.join(incomplete)} lost runs. This comparison is not valid; "

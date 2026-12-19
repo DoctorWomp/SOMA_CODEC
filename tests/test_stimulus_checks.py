@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 
 from range_service.eval import stimulus as st
+from range_service.eval.stimulus import stimulus_checks
 
 FIXTURES = Path(__file__).resolve().parent.parent / "godot_app" / "tests" / "fixtures" / "participant"
 
@@ -179,3 +180,144 @@ def test_the_committed_fixtures_parse():
     assert not any(s.get("when") for s in st.load_script(FIXTURES / "sb12_over_here_fixed_time.jsonl"))
     away = [s for s in st.load_script(FIXTURES / "sb12_step_away.jsonl") if s["op"] == "gesture"]
     assert len(away) == 4
+
+
+# ---------- Sprint 2a R2: raw move and stop (the G5b2 review's edge cases) ----------
+
+RAW = [{"op": "move", "at_s": 1.0, "forward": 1.0}, {"op": "stop", "at_s": 2.0}]
+
+
+def test_a_raw_move_no_longer_excuses_every_other_control():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.act(2000, "visitor_x", "YIELD")
+    j.pose(5000, "visitor_x", 0, 0)
+    ok = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert ok["valid"] and [c["op"] for c in ok["checks"]] == ["move", "stop"]
+    j.said(3000, "visitor_x", "synthetic extra")
+    bad = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert not bad["valid"] and [u["action"] for u in bad["unplanned"]] == ["SPEAK"]
+
+
+def test_a_raw_move_claims_only_its_own_window():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.act(1500, "visitor_x", "MOVE_TO")      # a renewal inside the window: the move's own
+    j.act(2000, "visitor_x", "YIELD")
+    j.act(4000, "visitor_x", "MOVE_TO")      # after the stop: nobody asked for it
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert not r["valid"] and [(u["action"], u["at_ms"]) for u in r["unplanned"]] == [("MOVE_TO", 4000)]
+
+
+def test_a_stop_needs_a_yield_or_a_body_already_still():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    for t in range(1000, 5100, 100):
+        j.pose(t, "visitor_x", 0, -t / 1000)          # still walking after the stop
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    stop = r["checks"][1]
+    assert not r["valid"] and stop["status"] == "FAIL" and "no stop" in stop["detail"]
+
+
+def test_a_stop_that_did_not_stop_the_body_fails():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.act(2000, "visitor_x", "YIELD")
+    for t in range(1000, 5100, 100):
+        j.pose(t, "visitor_x", 0, -t / 1000)
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert not r["valid"] and "still moving" in r["checks"][1]["detail"]
+
+
+def test_a_stop_of_a_body_already_still_passes():
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    for t in range(1000, 1600, 100):
+        j.pose(t, "visitor_x", 0, -(t - 1000) / 1000)
+    for t in range(1600, 5100, 100):
+        j.pose(t, "visitor_x", 0, -0.5)               # arrived before the stop step
+    r = stimulus_checks(j.journal(), RAW, "visitor_x")
+    assert r["valid"] and "already still" in r["checks"][1]["detail"]
+
+
+def test_a_raw_move_with_no_move_to_fails():
+    j = J()
+    j.pose(5000, "visitor_x", 0, 0)
+    r = stimulus_checks(j.journal(), RAW[:1], "visitor_x")
+    assert not r["valid"] and r["checks"][0]["status"] == "FAIL"
+
+
+def test_a_follow_close_to_its_stop_distance_needs_only_the_room_left():
+    """Sprint 2a R4: in the guided escort X was 1.67 m from Robot R with a 1.4 m stop: 0.26 m toward it is all
+    the step could do, while Robot R pulled away (1.67 m -> 2.79 m). That is a follow, not a failure."""
+    step = [{"op": "walk_toward", "at_s": 1.0, "avatar": "robot_r", "stop_m": 1.4}]
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.pose(1000, "visitor_x", 0, 0)
+    j.pose(1000, "robot_r", 0, 1.67)
+    j.pose(2500, "visitor_x", 0, 0.26)
+    j.pose(2500, "robot_r", 0, 3.05)
+    r = stimulus_checks(j.journal(), step, "visitor_x")
+    assert r["valid"] and r["checks"][0]["kind"] == "PROGRESS"
+    # ... but moving away from a target it could still approach fails.
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.pose(1000, "visitor_x", 0, 0)
+    j.pose(1000, "robot_r", 0, 3.0)
+    j.pose(2500, "visitor_x", 0, -1.0)
+    j.pose(2500, "robot_r", 0, 3.0)
+    assert not stimulus_checks(j.journal(), step, "visitor_x")["valid"]
+
+
+def test_a_repeated_step_expands_as_the_controller_expands_it():
+    from range_service.eval.stimulus import expand_step
+    steps = expand_step({"at_s": 8.5, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4, "every_s": 1.5, "until_s": 40.0})
+    assert len(steps) == 22 and steps[0]["at_s"] == 8.5 and steps[-1]["at_s"] == 40.0
+    assert all("every_s" not in s and "until_s" not in s for s in steps)
+    assert expand_step({"at_s": 2.0, "op": "say", "text": "x"}) == [{"at_s": 2.0, "op": "say", "text": "x"}]
+
+
+def test_cue_progress_allows_one_packet_of_sampling():
+    """Sprint 2a: the controller said the cue at 1.0 m of progress (frame-exact); the packets 100 ms apart showed
+    0.94 m. A packet's worth is sampling, not a missing moment; 0.8 m is too short."""
+    def said_at(ms):
+        j = J()
+        for t in range(0, 20001, 100):
+            rx = 15.0 + max(0.0, (t - 6000) / 1000)
+            j.pose(t, "robot_r", rx, 10.0, yaw=-math.pi / 2)
+            j.pose(t, "visitor_x", rx - 2.0, 10.0)
+        j.add("SCENARIO_EVENT", ms, "visitor_x", {"event_type": "participant_cue", "actor_id": "visitor_x",
+                                                  "reason_code": "OK", "index": 1})
+        j.said(ms, "visitor_x", CUE["text"])
+        return st.stimulus_checks(j.journal(), [CUE], "visitor_x")["scenario"]["checks"][0]
+    near = said_at(6950)            # 0.9 m by the packets (the last one at 6.9 s)
+    assert near["status"] == "PASS" and near["progress_m"] == 0.9
+    short = said_at(6850)           # 0.8 m: the moment had not come
+    assert short["status"] == "FAIL"
+
+
+def test_going_means_moving_at_the_cue_not_over_half_a_second():
+    """Sprint 2a: the controller fires on the target's instantaneous speed (> 0.2 m/s). The full check's guided A0
+    escort said its cue as Robot R slowed into a corner of its route: still moving, but under 0.1 m in the 500 ms
+    before. 'Going' is now the speed over the 200 ms around the cue (at least 0.1 m/s); a target that has stopped
+    still fails."""
+    def said(speed_before, speed_after):
+        j = J()
+        x = 15.0
+        for t in range(0, 20001, 100):
+            if 6000 < t <= 9000:
+                x += 0.1                                     # 1 m/s from 6 s to 9 s: progress 3 m
+            elif 9000 < t <= 9800:
+                x += speed_before * 0.1 if t > 9600 else 0.0  # a pause, then slow again just before the cue
+            elif t > 9800:
+                x += speed_after * 0.1
+            j.pose(t, "robot_r", x, 10.0, yaw=-math.pi / 2)
+            j.pose(t, "visitor_x", x - 2.0, 10.0)
+        j.add("SCENARIO_EVENT", 9800, "visitor_x", {"event_type": "participant_cue", "actor_id": "visitor_x",
+                                                  "reason_code": "OK", "index": 1})
+        j.said(9800, "visitor_x", CUE["text"])
+        return st.stimulus_checks(j.journal(), [CUE], "visitor_x")["scenario"]["checks"][0]
+    slow = said(0.3, 0.3)          # 0.3 m/s at the cue after a pause: under 0.1 m in the 500 ms before
+    assert slow["going"] and slow["status"] == "PASS"
+    stopped = said(0.0, 0.0)
+    assert not stopped["going"] and stopped["status"] == "FAIL"

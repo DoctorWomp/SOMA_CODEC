@@ -348,3 +348,28 @@ E2 builds shape and orientation, E3 makes shape, orientation and movement observ
 ### 10.4 Defaults and the track
 
 The sprint structure stays as in §8; the embodiment track stays independently testable; live defaults stay as they are. D-137 to D-170 remain PROPOSED.
+
+## 11. Sprint 2a results (2026-12-19, cloud session; draft PR)
+
+Built as approved (S2-1, S2-2, S2-5, S2-8). Decisions **D-171 to D-174** record those four as APPROVED with this sprint's details; **D-175** (stimulus checks v3) and **D-176** (the measured CPU clock, the viewer's label) are PROPOSED. Field notes **FN-19** (the lost tail, lost sends) and **FN-20** (the escort fixture's early goodbye).
+
+| Item | What changed | Kind of defect it closes | Evidence here |
+|---|---|---|---|
+| R1 integrity v2 (D-171) | Expected coverage per agent; `link.end` drain before quitting; packet age at receipt; refused sends retried and counted | Instrumentation and shutdown; one real transport bug (a refused send was lost silently) | The review's four integrity cases give the expected answers; stepped and LIVE SB-04 runs end ACKED with 900 of 900 (899 plus the pre-link head) per agent and packet age p95 2 to 8 ms |
+| R2 stimulus v3 (D-175) | A raw move owns only its window; a stop is checked; a follow needs only the room it had; cue progress and motion judged as the controller judges them | Instrumentation | The review's three stimulus cases; the guided escort's input 25 of 25 PASS |
+| R3 the clock (D-176) | The thread clock's step measured; all-zero samples INCONCLUSIVE | Instrumentation | Linux measures 0.35 us (RESOLVED); the review's all-zero and one-tick cases INCONCLUSIVE |
+| R4 the escort split (D-172) | `SB12_ESCORT_GUIDED` walks Robot R from 8 s (`GUIDED_BY_SCENARIO` refuses its own locomotion); the natural escort measures the lead | Fixture (the goodbye at 21 s) | Six guided runs with the fake model, AO, A0 and A0 with continuity twice each: every cue PASS, the words in 0, 1 and 1 prompts, the route ran each time |
+| R5 checklist and viewer (D-176) | `st.get('holds', 0)`; the age label sized from its width | Presentation | Godot test at UI scale 1 and 1.25 |
+| R6 the review's edge check | In the suite as handed over | Test | 5 unexpected results on `57d0a06`, 0 now |
+| S2-5 (D-173) | D-87's approved limits (5% alone, 10% with an NPC model), censored p95, intervals by run, the design effect | Reporting | `tests/test_ab_runs_complete.py` |
+| S2-8 (D-174) | `tools/review_run.py` and `G5_S2A_CHECKLIST.yaml` | Workflow | A cloud trial: the edge check and HORIZON cost PASS, a real-model item BLOCKED with its reason, the package made with no private file |
+
+**Two defects the full check found in this sprint's own work, both fixed before the PR:** the guided AO escort's cue came at 1.0 m of progress by the controller and 0.94 m by the packets, and in another run the A0 cue came as Robot R slowed into a corner. Both were the checker judging the moment more strictly than the controller that chose it (D-175). The geometry is marginal by construction: the cue fires the first moment its conditions hold, and the fake model keeps Robot R's head turned toward Visitor X (behind 1.93 to 3.04 rad against 2.0, with D-167's 0.25 rad sampling allowance).
+
+**Not reproduced here:** the SB-04 possession tail loss (FN-19). Two LIVE runs under 8 busy processes were complete before the fix. Whether the sidecar falls behind under rendered load is now measured on every run (packet age); the checklist's `possession_tail` item reports it.
+
+**The full check** (`uv run python tools/check.py --require-godot`, cloud, Godot 4.7.2): all checks passed. 31 contracts (101 valid and 193 invalid examples); Python 1,296 passed, 4 skipped (the parametrized context test skips agents that are not runtimes: two more with the new scenario); Godot 111 tests passed, 13,294 journal lines, packets, action results and link messages match the contracts; 55 scenario runs, every one with valid integrity and the end handshake. The guided escort: AO 0.94 m on, 3.04 rad off Robot R's head, 0 prompts; A0 1.18 m, 2.04 rad, 1 prompt; A0 with continuity 1.19 m, 1.93 rad, 1 prompt (kept 0, not kept 4). The natural escort: the fake model's Robot R first moved by itself at 2.2 s. HORIZON update p95 at most 497 us CPU (Linux, resolved), elapsed at most 494 us.
+
+**Defaults:** unchanged. The 18 default setups (SB-04 demo, fake, `director_tour`, `show_me_stay`, A0; SB-05; SB-06 demo and fake; SB-07; SB-08; SB-09; SB-10; SB-11 demo, fake and `sign_booth_c`; SB-12 tape AO and A0) give journals byte-identical to main's, and the ten re-run here give identical `prompts.jsonl`. The SB-12 escort's scripted runs differ by design (new fixtures and scenario).
+
+**For the reviewer:** `uv run python tools/review_run.py docs/gates/G5_S2A_CHECKLIST.yaml` (with `--allow-load` if the GPU is busy).

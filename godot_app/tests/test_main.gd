@@ -78,6 +78,8 @@ const TESTS := [
 	"test_sensor_view_draws_the_packet",
 	"test_layer_viewer_from_fixture",
 	"test_horizon_snapshot_age_label_g5b",
+	"test_link_drains_before_the_end_s2a",
+	"test_guided_route_locks_only_locomotion_s2a",
 	"test_evaluator_panel_only_for_the_evaluator",
 	"test_viewer_store_reads_a_growing_file",
 	"test_director_permissions_per_seat",
@@ -1601,6 +1603,70 @@ func test_link_end_to_end() -> String:
 	return ""
 
 
+## S2-2 (sprint 2a R4): while the scenario walks an avatar along its guided route, the gate refuses that avatar's
+## own MOVE_TO, YIELD and TURN_TO (GUIDED_BY_SCENARIO); its speech and gaze stay its own; the host still drives it.
+func test_guided_route_locks_only_locomotion_s2a() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor", "human_walker", 15.0, 8.5, PI]])
+	w.guided["robot_r"] = true
+	var t := w.clock.tick
+	var codes := {}
+	var n := 0
+	for a in [["MOVE_TO", {"destination": {"x": 12.0, "z": 12.0}}], ["YIELD", {}], ["TURN_TO", {"target_id": "visitor"}],
+			["SPEAK", {"channel": "LOCAL", "text": "This way.", "addressee_id": null}], ["LOOK_AT", {"target_id": "visitor"}]]:
+		n += 1
+		codes[a[0]] = String(w.actions.submit(_req("robot_r", t, a[0], a[1], n), ["robot_r"])["reason_code"])
+	var host := w.actions.submit_host(_req("robot_r", t, "MOVE_TO", {"destination": {"x": 12.0, "z": 12.0}}, 9), "robot_r")
+	w.guided.erase("robot_r")
+	var after := w.actions.submit(_req("robot_r", t, "MOVE_TO", {"destination": {"x": 13.0, "z": 12.0}}, 10), ["robot_r"])
+	for k in ["MOVE_TO", "YIELD", "TURN_TO"]:
+		if codes[k] != "GUIDED_BY_SCENARIO":
+			return "%s should be refused while guided: %s" % [k, codes]
+	# (LOOK_AT names the visitor by its real id here, so the gate answers TARGET_UNKNOWN: the point is that it is not locked.)
+	if codes["SPEAK"] != "OK" or codes["LOOK_AT"] == "GUIDED_BY_SCENARIO":
+		return "speech and gaze stay the avatar's own while guided: %s" % [codes]
+	if String(host["reason_code"]) != "OK":
+		return "the host's own MOVE_TO drives the route: %s" % host["reason_code"]
+	if String(after["reason_code"]) != "OK":
+		return "after the route the avatar moves itself again: %s" % after["reason_code"]
+	return ""
+
+
+## S2-1 (sprint 2a R1): at the end the world sends link.end with what it sent and waits for the sidecar's ACK,
+## so nothing queued is lost when the process quits; after it, no more samples go out.
+func test_link_drains_before_the_end_s2a() -> String:
+	if _link_port("RANGE_LINK_PORT") == 0:
+		return "no test sidecar: run the Godot tests through tools/godot_check.py"
+	var w := await _world(["legged_humanoid"])
+	await _place(w, [["robot_legged", "legged_humanoid", 15.0, 15.5, 0.0]])
+	w.start_run(7, artifacts_dir.path_join("link_drain.jsonl"))
+	var link := LinkClient.new()
+	add_child(link)
+	link.setup(w, _link_port("RANGE_LINK_PORT"), ["robot_legged"])
+	await _run_linked(60 * 20, func() -> bool: return link.is_connected_to_sidecar() and int(link.obs_sent.get("robot_legged", 0)) >= 20)
+	w.end_run()
+	var acked: bool = await link.drain()
+	var sent := int(link.obs_sent.get("robot_legged", 0))
+	await _ticks(30)
+	var after := int(link.obs_sent.get("robot_legged", 0))
+	var ack := link.end_ack.duplicate()
+	link.queue_free()
+	if not acked:
+		return "no link.end ACK within %d ms (status %s, stats %s)" % [LinkClient.DRAIN_TIMEOUT_MS, link.status, link.stats]
+	# The test sidecar serves every Godot test, so its count includes earlier tests' packets: at least this one's.
+	var got := -1
+	for row in ack.get("received", []):
+		if String(row["agent_id"]) == "robot_legged":
+			got = int(row["count"])
+	if sent <= 0 or got < sent:
+		return "the ACK should count at least what this client sent (%d received, %d sent)" % [got, sent]
+	if after != sent:
+		return "no sample may go out after link.end (%d then %d)" % [sent, after]
+	if link.stats["send_failed"] != 0 or link.stats["dropped"] != 0:
+		return "nothing should be refused or dropped on an idle link: %s" % [link.stats]
+	return ""
+
+
 func test_link_wrong_token() -> String:
 	if _link_port("RANGE_LINK_PORT") == 0:
 		return "no test sidecar: run the Godot tests through tools/godot_check.py"
@@ -3000,12 +3066,25 @@ func _fixture_store(seat: String) -> ViewerStore:
 ## The G5b review: the HORIZON lanes say how old the snapshot under the playhead is (a decision-time cut).
 func test_horizon_snapshot_age_label_g5b() -> String:
 	var recs := [{"t_ms": 2000, "data": {}}, {"t_ms": 6000, "data": {}}]
-	var cases := [[1000, "no decision yet"], [2000, "decision at 2.0 s, shown 0.0 s old"],
-		[5500, "decision at 2.0 s, shown 3.5 s old"], [9000, "decision at 6.0 s, shown 3.0 s old"]]
+	var cases := [[1000, "no decision yet"], [2000, "decision t=2.0 s · 0.0 s old"],
+		[5500, "decision t=2.0 s · 3.5 s old"], [9000, "decision t=6.0 s · 3.0 s old"]]
 	for c in cases:
 		var got := LayerViewer.horizon_age(recs, int(c[0]))
 		if got != String(c[1]):
 			return "at %d ms: %s, wanted %s" % [c[0], got, c[1]]
+	# Sprint 2a R5: the label never clips. At 1080p and at UI scale 1 and 1.25 the full label fits the lane's
+	# label box; in a narrow lane it shortens to the age, never cut mid-word.
+	var font := ThemeDB.fallback_font
+	var long_recs := [{"t_ms": 9999900, "data": {}}]
+	for scale in [1.0, 1.25]:
+		var fs := roundi(UiStyle.fs(9) * scale)
+		var box := minf(1500.0 * 0.45, 360.0 * UiStyle.k() * scale)     # a 1920-wide viewer's lane
+		var full := LayerViewer.age_label(long_recs, 9999900 + 99900, font, fs, box)
+		if not full.begins_with("decision t=") or font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box:
+			return "at scale %s the full label should fit %d px: '%s'" % [scale, box, full]
+		var narrow := LayerViewer.age_label(long_recs, 9999900 + 99900, font, fs, 140.0)
+		if narrow != "99.9 s old" or font.get_string_size(narrow, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 140.0:
+			return "in a narrow lane the label should shorten to the age: '%s'" % narrow
 	return ""
 
 

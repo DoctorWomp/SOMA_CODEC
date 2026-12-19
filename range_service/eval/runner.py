@@ -289,15 +289,51 @@ def foreground_scenario(scenario: dict[str, Any], avatar: str) -> dict[str, Any]
     return out
 
 
-TAIL_GRACE_MS = 300        # D-165: in LIVE the last packets may be in flight when the world quits
 HEAD_GRACE_MS = 500        # ... and the first ones may leave before the link is up
 
 
+def agent_first_moves(journal: list[dict[str, Any]], runtimes: dict[str, Any]) -> dict[str, int | None]:
+    """Each agent's first MOVE_TO of its own (``act_<agent>_...``: not the tape, a route or the Director) that the
+    world carried out, in sim ms; None if it never moved by itself."""
+    out: dict[str, int | None] = {aid: None for aid in sorted(runtimes)}
+    for e in journal:
+        if e["kind"] != "ACTION_RESOLVED" or e["actor_id"] not in out or out[e["actor_id"]] is not None:
+            continue
+        req, res = e["payload"]["request"], e["payload"]["result"]
+        if req.get("action") == "MOVE_TO" and res.get("executed") and str(req.get("action_request_id", "")).startswith("act_"):
+            out[e["actor_id"]] = int(e["sim_time_ms"])
+    return out
+
+
+def _age_summary(ages: list[float] | None) -> dict[str, Any] | None:
+    if not ages:
+        return None
+    a = sorted(ages)
+    pick = lambda q: round(a[min(len(a) - 1, int(q * len(a)))], 1)   # noqa: E731
+    return {"n": len(a), "p50": pick(0.5), "p95": pick(0.95), "max": round(a[-1], 1)}
+
+
 def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[str, Any], mode: str) -> dict[str, Any]:
-    """G5b review P0 (D-165): is this run a complete trial? Per agent, every packet the world delivered
-    reached the sidecar (in LIVE the first HEAD_GRACE_MS and the last TAIL_GRACE_MS may be missing), and no message handler and no
-    passive HORIZON observer raised. ``valid`` False makes run_scenario.py fail and ab_runs.py count the run
-    as failed: a world that reached its time limit is not enough."""
+    """Is this run a complete trial? (D-165, amended by S2-1, sprint 2a R1.)
+
+    Per agent:
+    - **expected coverage:** the world delivered a packet at every sample from the first period to RUN_ENDED
+      (RUN_STARTED's ``sample_hz``); an observer that is silent, stops early or has a gap fails, even when the
+      sidecar agrees with the world (the G5b2 review's case);
+    - **transport:** every packet the world delivered reached the sidecar. Only the head may be missing (at most
+      HEAD_GRACE_MS, before the link was up: those were never sent). The world now drains the link before it quits
+      (``link.end``), so a missing tail is a loss; a run without ``link.end`` is invalid;
+    - the world's own counts in ``link.end``: messages dropped from its queue or failed sends are problems, and
+      its per-agent sent count must equal what arrived;
+    - no message handler and no passive HORIZON observer raised;
+    - **packet age at receipt** (sensed to available, wall ms) is reported, never judged here.
+    ``valid`` False makes run_scenario.py fail and ab_runs.py count the run as failed."""
+    started = next((e for e in journal if e["kind"] == "RUN_STARTED"), None)
+    hz = int(((started or {}).get("payload") or {}).get("sample_hz") or 10)
+    period = 1000 // hz
+    ends = [int(e["sim_time_ms"]) for e in journal if e["kind"] == "RUN_ENDED"]
+    end_ms = max(ends) if ends else None
+    expected = set(range(period, end_ms + 1, period)) if end_ms is not None else set()
     delivered: dict[str, list[int]] = {}
     for e in journal:
         if e["kind"] == "OBSERVATION_DELIVERED" and e["actor_id"] in runtimes:
@@ -307,30 +343,50 @@ def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[st
         if env.get("type") == "world.observation":
             p = env["payload"]
             received.setdefault(p["observer_id"], set()).add(int(p["sim_time_ms"]))
+    end = getattr(sidecar, "link_end", None)
+    ages_by = getattr(sidecar, "packet_ages", None) or {}
     agents: dict[str, Any] = {}
     problems: list[str] = []
+    if runtimes and end_ms is None:
+        problems.append("no RUN_ENDED in the journal: the run did not finish")
+    if runtimes and end is None:
+        problems.append("no link.end from the world: it quit without draining the link (S2-1)")
+    elif runtimes:
+        for key, what in (("dropped", "dropped from its full send queue"), ("send_failed", "failed to send")):
+            if int(end.get(key) or 0):
+                problems.append(f"the world {what} {end[key]} message(s) (the sidecar fell behind)")
     for aid in sorted(runtimes):
         times = delivered.get(aid, [])
         got = received.get(aid, set())
         first_got = min(got) if got else None
-        # LIVE: the first samples can go out before the link is up (HEAD_GRACE_MS), the last after it closed.
         missing = [t for t in times if t not in got
-                   and not (mode == "LIVE" and first_got is not None and t < first_got and t <= HEAD_GRACE_MS)]
-        last = max(times) if times else None
-        tail = mode == "LIVE" and last is not None and all(t >= last - TAIL_GRACE_MS for t in missing)
-        errs = list(getattr(runtimes[aid], "horizon_errors", []))
+                   and not (mode == "LIVE" and (first_got is None or t < first_got) and t <= HEAD_GRACE_MS)]
+        gaps = sorted(expected - set(times))
+        sent = next((row["count"] for row in (end or {}).get("sent") or [] if row["agent_id"] == aid), None)
         agents[aid] = {"delivered": len(times), "received": len(got & set(times)), "missing": len(missing),
-                       "last_delivered_ms": last, "last_received_ms": max(got) if got else None,
-                       "horizon_errors": len(errs)}
-        if missing and not tail:
+                       "expected": len(expected), "coverage_missing": len(gaps),
+                       "last_delivered_ms": max(times) if times else None,
+                       "last_received_ms": max(got) if got else None, "world_sent": sent,
+                       "packet_age_ms": _age_summary(ages_by.get(aid)),
+                       "horizon_errors": len(getattr(runtimes[aid], "horizon_errors", []))}
+        if not times:
+            problems.append(f"{aid}: the world delivered no packets at all ({len(expected)} expected)")
+        elif gaps:
+            problems.append(f"{aid}: {len(gaps)} of {len(expected)} expected packets were never delivered by the world "
+                            f"(first missing at {gaps[0]} ms)")
+        if missing:
             problems.append(f"{aid}: {len(missing)} of {len(times)} packets never reached its agent "
                             f"(first missing at {missing[0]} ms)")
+        if sent is not None and int(sent) != len(got):
+            problems.append(f"{aid}: the world sent {sent} packets, {len(got)} arrived")
+        errs = list(getattr(runtimes[aid], "horizon_errors", []))
         if errs:
             problems.append(f"{aid}: HORIZON observer error at {errs[0]['at_ms']} ms in {errs[0]['method']}: {errs[0]['error']}")
     handler = int(getattr(sidecar, "handler_errors", 0))
     if handler:
         problems.append(f"{handler} sidecar message handler error(s)")
-    return {"valid": not problems, "problems": problems, "handler_errors": handler, "agents": agents}
+    return {"valid": not problems, "problems": problems, "handler_errors": handler, "sample_period_ms": period,
+            "end_handshake": end is not None, "agents": agents}
 
 
 def participant_record(opts: RunOptions, scenario: dict[str, Any]) -> dict[str, Any]:
@@ -1016,6 +1072,11 @@ async def run_scenario(opts: RunOptions) -> RunResult:
 
             summary["participant"]["stimuli"] = stimulus_checks(journal, load_script(opts.participant_script),
                                                                 opts.participant_as)
+        # Sprint 2a R4 (S2-2): when each agent's own first MOVE_TO was carried out (the natural escort's measure),
+        # and whether a scenario route drove a body (a guided run never counts as an agent choosing to move).
+        summary["participant"]["agent_first_move_ms"] = agent_first_moves(journal, runtimes)
+        summary["participant"]["guided"] = sorted({e["actor_id"] for e in journal if e["kind"] == "SCENARIO_EVENT"
+                                                   and e["payload"].get("event_type") == "guided_route"})
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

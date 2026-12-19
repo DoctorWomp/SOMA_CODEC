@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "message_id": "gd_005412",
+  "type": "link.end",
+  "tick_id": 5404,
+  "sim_time_ms": 90066,
+  "source": "godot_world",
+  "payload": {
+    "phase": "END",
+    "sent": [{"agent_id": "robot_r", "count": -1}]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "message_id": "py_000613",
+  "type": "link.end",
+  "tick_id": 5404,
+  "sim_time_ms": 90066,
+  "source": "range_service",
+  "sent_at_unix_ms": 1797000000004,
+  "payload": {
+    "phase": "ACK",
+    "received": [{"agent_id": "robot_r", "count": 900}, {"agent_id": "visitor_y", "count": 900}]
+  }
+}

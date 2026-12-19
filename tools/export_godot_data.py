@@ -37,6 +37,7 @@ EXPORTED_KINDS = ("maps", "bodies", "expressions", "scenarios", "permissions", "
 SCENARIO_WORLD_FIELDS = ("schema_version", "scenario_id", "title", "map", "default_seed", "tick_hz",
                          "duration_ticks", "events", "pa_operators")
 CAST_WORLD_FIELDS = ("body", "controller", "spawn")
+CAST_WORLD_OPTIONAL = ("guided_route",)   # S2-2 (sprint 2a R4): the host drives the route; no agent reads it
 
 
 def world_view(kind: str, data: dict[str, Any], config_set: Any = None) -> dict[str, Any]:
@@ -46,7 +47,7 @@ def world_view(kind: str, data: dict[str, Any], config_set: Any = None) -> dict[
     if kind != "scenarios":
         return data
     view = {k: data[k] for k in SCENARIO_WORLD_FIELDS if k in data}
-    view["cast"] = {avatar_id: {k: entry[k] for k in CAST_WORLD_FIELDS}
+    view["cast"] = {avatar_id: {k: entry[k] for k in CAST_WORLD_FIELDS + CAST_WORLD_OPTIONAL if k in entry}
                     for avatar_id, entry in data["cast"].items()}
     if config_set is not None:
         from range_service.agents.presence_dial import baseline   # noqa: PLC0415

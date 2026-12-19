@@ -34,3 +34,24 @@ def test_the_observer_records_both_clocks():
     assert len(h.cost_us) == 3 and len(h.wall_us) == 3
     c = cost_summary(h.cost_us, h.wall_us)
     assert c["cpu_clock"]["name"] == "thread_time" and c["wall_p95_us"] is not None
+
+
+# ---------- Sprint 2a R3: the clock's measured granularity; all-zero samples ----------
+
+def test_all_zero_cpu_samples_are_inconclusive_whatever_the_nominal_unit():
+    # The G5b2 review: 6 of 27 Windows measurements read 0 for every update while elapsed p95 was 135-259 us.
+    c = cost_summary([0] * 898, [161] * 898, clock={**COARSE, "resolution_us": 0.1})
+    assert c["cpu_status"] == "INCONCLUSIVE" and "0" in c["cpu_reason"]
+
+
+def test_a_measured_coarse_granularity_is_inconclusive_even_with_a_fine_nominal_unit():
+    clock = {**FINE, "resolution_us": 0.1, "effective_us": 15625.0}
+    c = cost_summary([100] * 95 + [2000] * 5, [150] * 100, clock=clock)
+    assert c["cpu_status"] == "INCONCLUSIVE" and "15625" in c["cpu_reason"]
+
+
+def test_the_clock_is_calibrated_by_measurement():
+    from range_service.horizon.lanes import cpu_clock
+    c = cpu_clock()
+    assert c["effective_us"] is not None and c["effective_us"] > 0
+    assert c["effective_us"] < 100            # Linux's CLOCK_THREAD_CPUTIME_ID resolves microseconds

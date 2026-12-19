@@ -46,6 +46,9 @@ var _pending_join := {}          # {"avatar_id", "body_id", "spawn_id", "appeara
 ## G4c-2 (D-128): a replay tape (data/tapes/<tape_id>.json) plays `tape_avatar` (controller REPLAY_TAPE):
 ## its steps at their recorded sim ms, as host requests through the action gate. It does not react.
 var tape_id := ""
+var routes := {}                 # S2-2 (sprint 2a R4): avatar_id -> {"start", "points", "arrive_m", "leg", "done"}
+var _route_entries := 0
+var _route_journal := 0
 var tape_avatar := ""
 
 
@@ -114,6 +117,11 @@ func setup(target_world: RangeWorld, scen: Dictionary, overrides := {}) -> bool:
 			spawned.controller = "REPLAY_TAPE"
 		spawned.presence_baseline = float(scen["cast"][avatar_id].get("presence_amplitude", spawned.presence_baseline))
 		spawned.voice = scen["cast"][avatar_id].get("voice", {})   # G5a (D-138)
+	for avatar_id in cast_ids:
+		var gr = scen["cast"][avatar_id].get("guided_route")
+		if gr is Dictionary:
+			routes[String(avatar_id)] = {"start": roundi(float(gr["start_s"]) * SimClock.TICK_HZ), "points": gr["points"],
+				"arrive_m": float(gr.get("arrive_m", 0.6)), "leg": -1, "done": false}
 	for operator_id in scen.get("pa_operators", []):
 		world.comms.pa_operators[String(operator_id)] = true
 	for i in scen["events"].size():
@@ -194,6 +202,7 @@ func _tick() -> void:
 		else:
 			_play(int(_events[_next]["index"]), _events[_next]["event"])
 		_next += 1
+	_drive_routes(now)
 	if now >= duration_world_ticks():
 		phase = Phase.DONE
 		finished = true
@@ -236,6 +245,44 @@ func _play_tape_step(index: int, step_index: int, step: Dictionary) -> void:
 		"resulting_event_ids": event_ids}
 	results.append(entry)
 	world.journal_write("SCENARIO_EVENT", tape_avatar, entry)
+
+
+## S2-2 (sprint 2a R4): a guided route. From its start the host walks the body through its points in order
+## (one MOVE_TO per leg, through the action gate as the host), and the gate refuses the avatar's own MOVE_TO,
+## YIELD and TURN_TO until the last point is reached. Each leg and the end are journaled as SCENARIO_EVENTs
+## (guided_route, guided_route_end), so a replay and the evaluator see that the body was guided.
+func _drive_routes(now: int) -> void:
+	for avatar_id in routes:
+		var r: Dictionary = routes[avatar_id]
+		if r["done"] or now < int(r["start"]) or not world.avatars.has(avatar_id):
+			continue
+		var a: Avatar = world.avatars[avatar_id]
+		if int(r["leg"]) >= 0:
+			var p: Dictionary = r["points"][int(r["leg"])]
+			if Vector2(a.global_position.x - float(p["x"]), a.global_position.z - float(p["z"])).length() > float(r["arrive_m"]):
+				continue
+		r["leg"] = int(r["leg"]) + 1
+		if int(r["leg"]) >= r["points"].size():
+			r["done"] = true
+			world.guided.erase(avatar_id)
+			_route_entry(avatar_id, "guided_route_end", "OK", [])
+			continue
+		world.guided[avatar_id] = true
+		var q: Dictionary = r["points"][int(r["leg"])]
+		_route_entries += 1
+		var result := world.dispatcher.host_request({"schema_version": "1.0",
+			"action_request_id": "route_%s_%02d" % [avatar_id, _route_entries], "agent_id": avatar_id,
+			"based_on_tick_id": world.clock.tick, "action": "MOVE_TO",
+			"args": {"destination": {"x": float(q["x"]), "z": float(q["z"])}}}, avatar_id)
+		_route_entry(avatar_id, "guided_route", String(result["reason_code"]), result["resulting_event_ids"])
+
+
+func _route_entry(avatar_id: String, kind: String, reason: String, event_ids: Array) -> void:
+	_route_journal += 1
+	var entry := {"index": scenario["events"].size() + 900 + _route_journal, "event_type": kind, "actor_id": avatar_id,
+		"reason_code": reason, "resulting_event_ids": event_ids}
+	results.append(entry)
+	world.journal_write("SCENARIO_EVENT", avatar_id, entry)
 
 
 static func _destination(w: RangeWorld, e: Dictionary) -> Dictionary:

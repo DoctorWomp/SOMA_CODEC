@@ -27,7 +27,7 @@ def test_export_covers_the_map_and_every_body():
         "scenarios/SB04_POLITE_BID.json", "scenarios/SB05_RAMP_VS_STAIRS.json",
         "scenarios/SB06_LONG_WAIT.json", "scenarios/SB07_EMPTY_HALL.json", "scenarios/SB08_PERIPHERAL_SPEAKER.json",
         "scenarios/SB09_SOAK.json", "scenarios/SB10_GLANCE_WHILE_WALKING.json", "scenarios/SB11_SIGN_AT_DESK.json",
-        "scenarios/SB12_HUMAN_VISITOR.json", "scenarios/SB14_THREE_OBSERVERS.json",
+        "scenarios/SB12_ESCORT_GUIDED.json", "scenarios/SB12_HUMAN_VISITOR.json", "scenarios/SB14_THREE_OBSERVERS.json",
         "tapes/sb12_scripted_visit.json"]
     assert len([n for n in names if n.startswith("expressions/")]) == len(list((export_godot_data.REPO / "configs" / "expressions").glob("*.yaml")))
 
@@ -45,7 +45,8 @@ def test_scenario_exports_are_world_only():
         for entry in data["cast"].values():
             # G3e (D-74): plus the presence dial's resolved number, never the persona or directive;
             # G5a (D-138): plus the persona's voice features (how it sounds), if it has any, and nothing else.
-            assert set(entry) - {"voice"} == {"body", "controller", "spawn", "presence_amplitude"}
+            # S2-2 (sprint 2a R4): a guided route is the host's own instruction, so Godot gets it.
+            assert set(entry) - {"voice", "guided_route"} == {"body", "controller", "spawn", "presence_amplitude"}
             assert isinstance(entry["presence_amplitude"], float) and 0.0 <= entry["presence_amplitude"] <= 1.0
             if "voice" in entry:
                 assert set(entry["voice"]) <= {"level_db", "onset_sharpness", "pitch_movement", "rate_sps"}

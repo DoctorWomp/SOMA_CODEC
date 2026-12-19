@@ -262,3 +262,32 @@ def test_live_mode_slow_model_never_blocks_the_link(tmp_path):
     first, later = run(go())
     assert first["type"] == "link.heartbeat"
     assert [r["payload"]["action"] for r in later] == ["TURN_TO", "EXPRESS", "SPEAK"]
+
+
+def test_link_end_is_acknowledged_with_what_arrived_and_packets_have_an_age(tmp_path):
+    """S2-1 (sprint 2a R1): the world's END after its last packet gets an ACK with the counts that arrived;
+    each observation stamped with its send time gets an age at receipt."""
+    import time as _time
+
+    async def go():
+        sidecar = await started(record_dir=tmp_path)
+        async with connect(url(sidecar), additional_headers={TOKEN_HEADER: TOKEN}) as ws:
+            await ws.send(envelope("link.hello", HELLO))
+            json.loads(await ws.recv())
+            for k in range(3):
+                env = json.loads(envelope("world.observation", packet("robot_legged", [], tick=600 + 6 * k), tick=600 + 6 * k))
+                env["sent_at_unix_ms"] = int(_time.time() * 1000) - 50
+                await ws.send(json.dumps(env))
+            end = json.loads(envelope("link.end", {"phase": "END", "sent": [{"agent_id": "robot_legged", "count": 3}], "dropped": 0,
+                                                   "send_failed": 0}, tick=700))
+            await ws.send(json.dumps(end))
+            reply = None
+            while reply is None or reply["type"] != "link.end":
+                reply = json.loads(await ws.recv())
+        await sidecar.stop()
+        return sidecar, reply
+    sidecar, reply = run(go())
+    assert not contracts.problems("envelope", reply) and reply["sent_at_unix_ms"] > 0
+    assert reply["payload"] == {"phase": "ACK", "received": [{"agent_id": "robot_legged", "count": 3}]}
+    assert sidecar.link_end["sent"] == [{"agent_id": "robot_legged", "count": 3}]
+    assert len(sidecar.packet_ages["robot_legged"]) == 3 and all(a >= 50 for a in sidecar.packet_ages["robot_legged"])

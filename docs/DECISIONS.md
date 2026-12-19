@@ -178,6 +178,12 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-168 | Continuity: competing speech is every other source in the same packet plus recent other speakers, whatever the order; the reason states only the observed facing (amends D-164) | PROPOSED (2026-12-18) |
 | D-169 | Cap hits split by outcome (valid intact, valid salvaged, invalid, other); WHOLE_ANSWER only when the decision fell back; fallback share per eligible decision (amends D-147) | PROPOSED (2026-12-18) |
 | D-170 | HORIZON's cost: thread CPU and high-resolution elapsed time apart, the CPU clock named, an unresolved distribution INCONCLUSIVE; the viewer says how old its HORIZON snapshot is (amends D-163) | PROPOSED (2026-12-18) |
+| D-171 | Integrity v2: expected coverage per agent, the end-of-run drain (link.end), packet age at receipt; a refused send is retried, never lost (S2-1, sprint 2a R1; amends D-165) | APPROVED (owner, 2026-12-19, as S2-1 in G5_SPRINT2_PLAN.md) |
+| D-172 | The escort split: SB12_ESCORT_GUIDED walks Robot R's body on a declared, journaled route while its mind stays the model; the natural escort measures whether it leads by itself (S2-2, sprint 2a R4) | APPROVED (owner, 2026-12-19, as S2-2 in G5_SPRINT2_PLAN.md) |
+| D-173 | Timing reports: D-87's approved limits (5% alone, 10% with an NPC model), no p95 when more than 5% of calls time out, intervals by run (cluster bootstrap), 150 decisions per arm for a default change (S2-5) | APPROVED (owner, 2026-12-19, as S2-5 in G5_SPRINT2_PLAN.md) |
+| D-174 | The review workflow: YAML checklists run by tools/review_run.py, PASS / FAIL / INCONCLUSIVE / BLOCKED / NOT RUN, PROVISIONAL timing under load, a privacy-filtered package (S2-8) | APPROVED (owner, 2026-12-19, as S2-8 in G5_SPRINT2_PLAN.md) |
+| D-175 | Stimulus checks v3: a raw move owns only its own window, a stop is checked, a follow needs only the room it had; repeated fixture steps (sprint 2a R2, R4; amends D-167) | PROPOSED (2026-12-19) |
+| D-176 | The CPU clock's step is measured, all-zero samples are INCONCLUSIVE; the viewer's age label is sized from its width (sprint 2a R3, R5; amends D-170) | PROPOSED (2026-12-19) |
 
 ---
 
@@ -1967,4 +1973,58 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Why:** on Windows the thread CPU clock reads 0 or 15,625 us, so the 1 ms p95 budget could be neither met nor missed.
 - Each update records `thread_time_ns` and `perf_counter_ns` apart. `horizon.cost` per agent: `p95_us` and `max_us` (CPU), `wall_p95_us` and `wall_max_us` (elapsed), `cpu_clock` (implementation, resolution) and `cpu_status`: RESOLVED, INCONCLUSIVE (a clock coarser than 100 us, or samples mostly 0 with the rest at least 10 ms) or NOT RUN. `godot_check.py` fails only a RESOLVED CPU p95 above 1 ms and reports the elapsed p95.
 - The layer viewer's L0 lane says "decision at N s, shown M s old": a HORIZON record is a decision-time snapshot. A replay-only packet timeline is not built (planned).
+- **Tests:** `tests/test_horizon_cost_clock.py`; Godot `test_horizon_snapshot_age_label_g5b`.
+
+## D-171 — Integrity v2: expected coverage per agent, the end-of-run drain (link.end), packet age at receipt; a refused send is retried, never lost (S2-1, sprint 2a R1; amends D-165)
+**Status:** APPROVED (owner, 2026-12-19, as S2-1 in [G5_SPRINT2_PLAN.md](gates/G5_SPRINT2_PLAN.md)). The details below are sprint 2a's and are checked by [G5_S2A_CHECKLIST.yaml](gates/G5_S2A_CHECKLIST.yaml).
+
+- **Why:** the G5b2 review's edge check found that an observer silent for the whole run, or a world and receiver that stop together at 44.6 s of 90 s, passed D-165's check (it compared sent with received, never with what should have been sent). On the owner's PC SB-04 possession lost its last 11 of 900 packets for two agents. Godot quit in the frame the scenario ended, without draining the link (FN-19). Reading the link client also showed that a send the socket refused was popped from the queue and lost silently.
+- **Expected coverage:** every linked agent has a delivered packet at every sample period (RUN_STARTED's `sample_hz`) from the first period to RUN_ENDED; no packets, a gap or an early stop is a problem, whatever the sidecar received.
+- **The end of a run:** after RUN_ENDED the world sends `link.end` END with what it sent per agent and what it dropped or failed to send, and waits up to 5 s for the sidecar's ACK (which carries what arrived) before quitting; nothing here touches the journal. A run without `link.end` is invalid, and D-165's 300 ms tail grace is gone: a missing tail is now a loss. Only a head of at most 500 ms, sampled before the link was up, may be missing.
+- **Packet age:** both ends stamp `sent_at_unix_ms` (envelope, optional). The sidecar records each observation's age at receipt, from sensed to available to the agent, in wall ms; `summary.json` `integrity.agents.<id>.packet_age_ms` (n, p50, p95, max). It is reported, never judged here. The first of the five times in G5_SPRINT2_PLAN §10.2 to get its own plumbing.
+- **Sends:** a message leaves Godot's queue only once the socket took it; a refusal is retried next frame and counted (`send_failed`). Queue drops (`dropped`) are counted too; both make the run invalid.
+- **Contracts:** `envelope` gains type `link.end` (`$defs/link_end`: phase END or ACK, per-agent counts as closed arrays) and the optional `sent_at_unix_ms`; backward-compatible, versions unchanged.
+- **Tests:** `tests/test_run_integrity.py` (no packets, a shared stop, a gap, both modes, no handshake, drops and failed sends, the sent count, packet age), `tests/test_link_sidecar.py` (END answered with the counts; ages), Godot `test_link_drains_before_the_end_s2a`; the review's `G5b2_Edge_Check.py` in `tests/test_g5b2_review_probes.py`. Every scenario run in `godot_check.py` must have valid integrity, so every run there now ends with the handshake.
+
+## D-172 — The escort split: SB12_ESCORT_GUIDED walks Robot R's body on a declared, journaled route while its mind stays the model; the natural escort measures whether it leads by itself (S2-2, sprint 2a R4)
+**Status:** APPROVED (owner, 2026-12-19, as S2-2 in [G5_SPRINT2_PLAN.md](gates/G5_SPRINT2_PLAN.md)).
+
+- **Why:** both reviews' rear-cue trials were INCONCLUSIVE. The fixture said goodbye at 21 s (FN-20), while F3 first moved at 50 to 80 s, so the cue's window could never open. Waiting for the model to lead mixes two questions: does Robot R choose to lead, and what happens to words spoken behind it while it does.
+- **Guided:** a cast entry may carry `guided_route` (`start_s`, `points`, `arrive_m`). From `start_s` the scenario player walks the body through the points, one host MOVE_TO per leg through the action gate, journaled as SCENARIO_EVENT `guided_route` and `guided_route_end`. While it runs, the gate refuses that avatar's own MOVE_TO, YIELD and TURN_TO with the new reason `GUIDED_BY_SCENARIO`; its speech, gestures and gaze stay its own. `summary.json` `participant.guided` names the guided avatars; a guided run never counts as the agent choosing to move. `SB12_ESCORT_GUIDED` is SB-12 with Robot R walked from 8 s toward the chairs; `sb12_escort_guided.jsonl` follows while it goes and says goodbye at 51 s.
+- **Natural:** SB12_HUMAN_VISITOR with `sb12_escort_natural.jsonl` (ask, stay with Robot R for 100 s, goodbye at 110 s) measures `participant.agent_first_move_ms`: when the agent's own first MOVE_TO was carried out, or null. Never a pass or a fail.
+- **Contracts:** `scenario` cast `guided_route`, `action_result` reason `GUIDED_BY_SCENARIO`; additive. `tools/export_godot_data.py` passes `guided_route` to Godot (the host's own instruction).
+- **Tests:** Godot `test_guided_route_locks_only_locomotion_s2a`; `godot_check.py` runs the guided escort in AO, A0 and A0 with continuity and requires the cue (AO in 0 prompts, A0 in exactly 1), and the natural escort as a reported measure.
+
+## D-173 — Timing reports: D-87's approved limits (5% alone, 10% with an NPC model), no p95 when more than 5% of calls time out, intervals by run (cluster bootstrap), 150 decisions per arm for a default change (S2-5)
+**Status:** APPROVED (owner, 2026-12-19, as S2-5, with the correction that D-87's limits are 5% alone and 10% with an NPC model, and that intervals account for correlation within a run).
+
+- **D-87 unchanged:** p95 below 4 s, fallback decisions at most 5% for Robot R alone (no NPC model) and at most 10% with an NPC model. `ab_runs.py` picks the limit from whether an NPC model ran.
+- **Censoring:** when more than 5% of Robot R's calls time out, the p95 is the deadline, not a latency: the table says "censored: N% timed out" and the verdict is NOT MET.
+- **Intervals by run:** a 95% interval on the fallback share by resampling whole runs (2,000 cluster-bootstrap draws), with the run and decision counts and the design effect. Fewer than 5 runs give INCONCLUSIVE. Differences between arms are resampled per arm and support a default change only with at least 150 eligible decisions per arm and an interval that excludes zero.
+- **Tests:** `tests/test_ab_runs_complete.py`.
+
+## D-174 — The review workflow: YAML checklists run by tools/review_run.py, PASS / FAIL / INCONCLUSIVE / BLOCKED / NOT RUN, PROVISIONAL timing under load, a privacy-filtered package (S2-8)
+**Status:** APPROVED (owner, 2026-12-19, as S2-8; running under existing GPU load with explicitly provisional results was the owner's addition).
+
+- `tools/review_run.py CHECKLIST.yaml [--only ID] [--allow-load] [--list] [--dry-run]` runs a YAML checklist (format in the tool's docstring): named preconditions (`git_contains`, `git_clean`, `godot_found`, `display`, `llama_ready`, `gpu_baseline`, `command_ok`), AUTO items with criteria over the run's `summary.json` (and `prompts_with`, a count of an agent's prompts holding a text; only the count leaves), OWNER items listed for the person.
+- **Statuses:** PASS, FAIL, INCONCLUSIVE (`inconclusive_if`: what the item tests did not happen), BLOCKED (a precondition failed, with why), NOT RUN. Under `--allow-load` a `timing` item keeps its status and carries `provisional: true` with the GPU baseline; functional items are unaffected.
+- **Output:** `review/<checklist>_<sha7>_<stamp>/` (git-ignored): `results.json`, `environment.json` (SHA, OS, Python, Godot, GPU and driver, memory in use, names of GPU programs, the CPU clock), `REVIEW.md`, `evidence/<item>/` (log tails and summaries, redacted) and `review_package.zip`, made only when the privacy filter finds no private file name and no track id.
+- **First checklist:** [G5_S2A_CHECKLIST.yaml](gates/G5_S2A_CHECKLIST.yaml).
+- **Tests:** `tests/test_review_run.py` (every status with synthetic runs, PROVISIONAL under load, the privacy filter, `llama_ready`, the checklist validates).
+
+## D-175 — Stimulus checks v3: a raw move owns only its own window, a stop is checked, a follow needs only the room it had; repeated fixture steps (sprint 2a R2, R4; amends D-167)
+**Status:** PROPOSED (2026-12-19), sprint 2a.
+
+- **Raw `move`:** at least one MOVE_TO from its time until the next movement step; those (its renewals) are its own and nothing else is. D-167's blanket exemption, which hid every unplanned control in a script with a raw move, is gone (the G5b2 review's case).
+- **`stop`:** its YIELD is journaled (or the body was already still), and the body moves less than 0.2 m over the second after it settled (0.5 s).
+- **`walk_toward` near its stop distance:** progress is asked up to the room left (the distance minus the stop distance minus 0.3 m, the walker's arrival radius plus a packet's motion); starting at the stop distance is a hold. Found by the guided escort (X 1.67 m from a leader, stop at 1.4 m).
+- **Repeated steps:** a step with `every_s` and `until_s` repeats from `at_s` to `until_s`, expanded identically by the participant controller and the checker.
+- **The cue's progress and motion, sampled:** the controller says a cue on frame-exact positions and the target's instantaneous speed (> 0.2 m/s); the checker reads packets 100 ms apart. Progress may read up to 0.15 m short (1.5 m/s for one packet), as D-167 already allowed 0.25 rad for the angle; "still going" is the speed over the 200 ms before or after the cue, at least 0.1 m/s (it was 0.1 m over the 500 ms before, which a target slowing into a corner of its route fails while still moving). A target that has stopped still fails. Both found by the full check: the guided AO escort's cue came at 1.0 m by the controller and 0.94 m by the packets; in another run the A0 escort's cue came as Robot R slowed into the corner of its first leg.
+- **Tests:** `tests/test_stimulus_checks.py`.
+
+## D-176 — The CPU clock's step is measured, all-zero samples are INCONCLUSIVE; the viewer's age label is sized from its width (sprint 2a R3, R5; amends D-170)
+**Status:** PROPOSED (2026-12-19), sprint 2a.
+
+- **The CPU clock:** its step is measured once per process (spin until `thread_time_ns` changes, five times, keep the smallest); `cpu_clock.effective_us`. A measured step coarser than 100 us, samples that are 0 or a whole tick, or samples that are all 0 make the CPU figure INCONCLUSIVE; the elapsed p95 is then the number to read (the G5b2 review: 6 of 27 Windows measurements were all 0 and called resolved).
+- **The viewer's age label:** "decision t=N s · M s old", sized from its measured width at the current UI scale and right-aligned in the L0 lane; in a narrow lane it shortens to the age, never clipped mid-word.
 - **Tests:** `tests/test_horizon_cost_clock.py`; Godot `test_horizon_snapshot_age_label_g5b`.

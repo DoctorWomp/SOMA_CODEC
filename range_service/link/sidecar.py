@@ -29,6 +29,7 @@ import asyncio
 import hmac
 import json
 import random
+import time
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +58,11 @@ class Sidecar:
         self.agents: dict[str, ScriptedAgent | AgentRuntime] = {}
         self.runtimes = runtimes or {}       # agent id -> AgentRuntime (G3a)
         self.handler_errors = 0              # D-165: messages whose handling raised (each also a problem, up to 5)
+        # S2-1 (sprint 2a R1): the world's link.end (what it sent, dropped, failed to send), and each packet's age at
+        # receipt in wall ms (sensed -> available to the agent), per observer.
+        self.link_end: dict[str, Any] | None = None
+        self.packet_ages: dict[str, list[float]] = {}
+        self._obs_received: dict[str, int] = {}
         self.jitter_ms = jitter_ms           # test: random extra delay before answering (determinism checks)
         # G4a (D-93): the live viewer feed (range_service/viewer/feed.LiveFeed), or None. It only reads
         # what passes and appends to files; it never changes a message or a decision.
@@ -191,7 +197,7 @@ class Sidecar:
         self._seq += 1
         return {"schema_version": "1.0", "message_id": f"py_{self._seq:06d}", "type": kind,
                 "tick_id": self._last_tick, "sim_time_ms": self._last_tick * 1000 // 60,
-                "source": "range_service", "payload": payload}
+                "source": "range_service", "sent_at_unix_ms": int(time.time() * 1000), "payload": payload}
 
     async def _send(self, ws: ServerConnection, kind: str, payload: dict[str, Any], check: bool = True) -> None:
         env = self._envelope(kind, payload)
@@ -208,6 +214,7 @@ class Sidecar:
         await ws.send(json.dumps(env))
 
     async def _on_message(self, ws: ServerConnection, raw: Any) -> None:
+        received_ms = time.time() * 1000      # S2-1: when this reached the agents' side ("available")
         try:
             env = json.loads(raw)
         except (TypeError, ValueError):
@@ -233,6 +240,10 @@ class Sidecar:
             reply = dict(payload, agents=sorted(a for a in payload["agents"] if a in self.agents))
             await self._send(ws, "link.hello", reply)
         elif kind == "world.observation":
+            obs = payload["observer_id"]
+            self._obs_received[obs] = self._obs_received.get(obs, 0) + 1
+            if env.get("sent_at_unix_ms") is not None:
+                self.packet_ages.setdefault(obs, []).append(max(0.0, received_ms - env["sent_at_unix_ms"]))
             agent = self.agents.get(payload["observer_id"])
             if agent is None:
                 return
@@ -262,6 +273,11 @@ class Sidecar:
                 self._viewer_flush()
         elif kind == "link.heartbeat":
             await self._send(ws, "link.heartbeat", {})
+        elif kind == "link.end" and payload["phase"] == "END":
+            # S2-1: every message the world sent before END has arrived (one ordered connection); say what came.
+            self.link_end = dict(payload)
+            await self._send(ws, "link.end", {"phase": "ACK", "received": [
+                {"agent_id": a, "count": n} for a, n in sorted(self._obs_received.items())]})
         elif kind == "director.request":
             await self._director_request(ws, env)
         elif kind == "director.intervention":

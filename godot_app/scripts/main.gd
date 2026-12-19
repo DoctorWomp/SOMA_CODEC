@@ -321,6 +321,12 @@ func _on_scenario_finished() -> void:
 	print("SCENARIO DONE %s ticks=%d held=%d journal_sha256=%s" % [scenario_id, world.clock.tick, world.held_samples, digest])
 	if frame_stats != null:
 		frame_stats.write(frame_stats_path)
+	# S2-1 (sprint 2a R1): the journal is closed; drain the link before quitting so every packet the world sent
+	# reaches the sidecar (link.end and its ACK). Nothing here touches the journal.
+	if link != null and link.is_connected_to_sidecar():
+		var acked: bool = await link.drain()
+		print("LINK END %s sent=%s dropped=%d send_failed=%d" % ["ACKED" if acked else "NO ACK", JSON.stringify(link.obs_sent),
+			int(link.stats["dropped"]), int(link.stats["send_failed"])])
 	if quit_when_done:
 		get_tree().quit(0)
 

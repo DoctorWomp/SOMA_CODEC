@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "message_id": "gd_005412",
+  "type": "link.end",
+  "tick_id": 5404,
+  "sim_time_ms": 90066,
+  "source": "godot_world",
+  "sent_at_unix_ms": 1797000000000,
+  "payload": {
+    "phase": "END",
+    "sent": [{"agent_id": "robot_r", "count": 900}, {"agent_id": "visitor_y", "count": 900}],
+    "dropped": 0,
+    "send_failed": 0
+  }
+}

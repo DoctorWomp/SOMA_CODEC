@@ -1,0 +1,12 @@
+# Sprint 2a R4 (S2-2): the guided escort, for continuity. Run with SB12_ESCORT_GUIDED: Robot R's body is walked from
+# its post toward the chairs from 8 s (the scenario's guided_route); its mind stays the model. Visitor X asks for the
+# chairs, follows while it goes (a walk_toward every 1.5 s, a hold while it is still), and from behind says
+# "Sorry, wait, I'm over here" to anyone nearby once Robot R has gone 1 m and is still moving (the evidence cue,
+# D-167). The goodbye waits until 51 s, well after the cue's moment (about 10 s), so the interaction is still open
+# while continuity is judged. The scenario check is PASS when the cue came; NO_OPPORTUNITY would be a fault here.
+{"at_s": 1.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 2.0, "op": "say", "text": "Hi! Could you please show me where the chairs are?", "to_front": true}
+{"at_s": 8.0, "op": "say", "text": "Sorry, wait, I'm over here", "to_front": false, "when": {"behind": "robot_r", "min_progress_m": 1.0, "max_m": 6.0, "timeout_s": 25}}
+{"at_s": 8.5, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4, "every_s": 1.5, "until_s": 40.0}
+{"at_s": 50.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 51.0, "op": "say", "text": "Thanks, bye!", "to_front": true}

@@ -1,0 +1,169 @@
+# G5 sprint 2a: validation closed (S2-1, S2-2, S2-5, S2-8). Run by the reviewer on the owner's Windows PC:
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2A_CHECKLIST.yaml [--allow-load]
+#
+# Every AUTO item runs without anyone at the keyboard (do not touch a window a scripted run opens: that is a
+# takeover and invalidates its input). Results: review/G5_S2A_<sha>_<stamp>/results.json, REVIEW.md and
+# review_package.zip (counts, codes and timings only; run folders stay under runs/, local). OWNER items are the
+# person's: what to look at is listed in REVIEW.md. Under --allow-load the timing items are PROVISIONAL.
+checklist_id: G5_S2A
+title: "G5 sprint 2a: validation closed"
+reviewed_sha: fb73468
+
+preconditions:
+  at_sha: {kind: git_contains, sha: fb73468}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  display: {kind: display}
+  llama: {kind: llama_ready, models: [F3, N3]}
+  gpu: {kind: gpu_baseline, max_mib: 1024}
+
+items:
+  - id: check
+    kind: AUTO
+    title: "Every check (contracts, configs, Godot data, Python tests, Godot tests, 55+ scenario runs)"
+    requires: [at_sha, clean, godot]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: probes_windowed
+    kind: AUTO
+    title: "The G5b participant probe headless and windowed (FN-17 showed only in a window)"
+    requires: [at_sha, godot, display]
+    command: ["uv", "run", "python", "tools/godot_check.py", "--filter", "review_probes"]
+    timeout_s: 900
+    accept: [{exit: 0}]
+
+  - id: edge_check
+    kind: AUTO
+    title: "The G5b2 review's edge check (5 unexpected results on 57d0a06, 0 expected)"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "docs/gates/G5b2_review/G5b2_Edge_Check.py"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: possession_tail
+    kind: AUTO
+    title: "SB-04 possession, LIVE (the review's lost tail): the end handshake, every packet, packet age"
+    requires: [at_sha, godot]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB04_POLITE_BID", "--model", "fake", "--mode", "live",
+              "--seat", "director", "--director-script", "godot_app/tests/fixtures/director/sb04_possess.jsonl",
+              "--out", "{run_dir}"]
+    timeout_s: 900
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: integrity.end_handshake, eq: true}
+    report:
+      - integrity.agents.robot_r.packet_age_ms
+      - integrity.agents.visitor_x.packet_age_ms
+      - integrity.agents.visitor_y.packet_age_ms
+
+  - id: escort_guided_ao
+    kind: AUTO
+    title: "Guided escort, F3 + N3, AO (S2-2): the cue comes behind a leading Robot R; AO keeps no words"
+    requires: [at_sha, godot, llama]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB12_ESCORT_GUIDED", "--seat", "participant",
+              "--as", "visitor_x", "--model", "llama",
+              "--participant-script", "godot_app/tests/fixtures/participant/sb12_escort_guided.jsonl", "--out", "{run_dir}"]
+    timeout_s: 1200
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: participant.stimuli.valid, eq: true}
+      - {path: participant.stimuli.scenario.status, eq: PASS}
+      - {path: participant.guided, eq: [robot_r]}
+      - {prompts_with: "over here", agent: robot_r, eq: 0}
+    report: [participant.stimuli.counts, participant.stimuli.holds, participant.stimuli.scenario.checks]
+
+  - id: escort_guided_a0
+    kind: AUTO
+    title: "Guided escort, F3 + N3, A0: the rear words reach exactly one decision"
+    requires: [at_sha, godot, llama]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB12_ESCORT_GUIDED", "--seat", "participant",
+              "--as", "visitor_x", "--model", "llama", "--senses", "a0",
+              "--participant-script", "godot_app/tests/fixtures/participant/sb12_escort_guided.jsonl", "--out", "{run_dir}"]
+    timeout_s: 1200
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: participant.stimuli.valid, eq: true}
+      - {path: participant.stimuli.scenario.status, eq: PASS}
+      - {path: participant.guided, eq: [robot_r]}
+      - {prompts_with: "over here", agent: robot_r, eq: 1}
+    report: [participant.stimuli.counts, participant.stimuli.scenario.checks]
+
+  - id: escort_guided_a0_partner
+    kind: AUTO
+    title: "Guided escort, F3 + N3, A0 with --continuity partner: a rear voice is not the partner's placed, faced track"
+    requires: [at_sha, godot, llama]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB12_ESCORT_GUIDED", "--seat", "participant",
+              "--as", "visitor_x", "--model", "llama", "--senses", "a0", "--continuity", "partner",
+              "--participant-script", "godot_app/tests/fixtures/participant/sb12_escort_guided.jsonl", "--out", "{run_dir}"]
+    timeout_s: 1200
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: participant.stimuli.valid, eq: true}
+      - {path: participant.stimuli.scenario.status, eq: PASS}
+      - {prompts_with: "over here", agent: robot_r, eq: 1}
+    report: [continuity.robot_r, participant.stimuli.scenario.checks]
+
+  - id: escort_natural
+    kind: AUTO
+    title: "Natural escort, F3 + N3 (a measure): does Robot R lead by itself, and when?"
+    requires: [at_sha, godot, llama]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB12_HUMAN_VISITOR", "--seat", "participant",
+              "--as", "visitor_x", "--model", "llama",
+              "--participant-script", "godot_app/tests/fixtures/participant/sb12_escort_natural.jsonl", "--out", "{run_dir}"]
+    timeout_s: 1200
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: participant.stimuli.valid, eq: true}
+      - {path: participant.guided, eq: []}
+    report: [participant.agent_first_move_ms.robot_r, participant.stimuli.holds]
+
+  - id: horizon_cost
+    kind: AUTO
+    title: "HORIZON's cost with the CPU clock measured (S2-1/R3): on Windows the CPU figure is expected INCONCLUSIVE"
+    requires: [at_sha, godot]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB06_LONG_WAIT", "--model", "fake", "--mode", "live",
+              "--out", "{run_dir}"]
+    timeout_s: 900
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: horizon.cost.robot_r.cpu_status, in: [RESOLVED, INCONCLUSIVE]}
+    report: [horizon.cost.robot_r.cpu_status, horizon.cost.robot_r.cpu_clock, horizon.cost.robot_r.wall_p95_us,
+             horizon.cost.robot_r.p95_us]
+
+  - id: timing_baseline
+    kind: AUTO
+    title: "D-87 baseline, SB-04 rendered with F3 + N3, 5 runs (S2-5 intervals by run)"
+    requires: [at_sha, godot, llama, gpu]
+    timing: true
+    command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "default", "--runs", "5", "--batch", "s2a_base_{stamp}"]
+    timeout_s: 3600
+    accept: [{exit: 0}]
+    collect: ["results/ab/s2a_base_{stamp}.md"]
+
+  - id: look_age_label
+    kind: OWNER
+    title: "The layer viewer's snapshot age at 1080p"
+    look_for: >-
+      run `uv run python tools/run_scenario.py SB06_LONG_WAIT --watch --viewer open --model fake --mode live
+      --resolution 1920x1080`; the L0 lane's top right reads "decision t=… s · … s old", whole, and the age grows
+      between Robot R's decisions.
+
+  - id: approve
+    kind: OWNER
+    title: "Decisions D-175 and D-176 (sprint 2a; D-171 to D-174 were approved as S2-1, S2-2, S2-5, S2-8) and the earlier PROPOSED ones"
+    look_for: the results above, then approve, amend or reject in docs/DECISIONS.md.

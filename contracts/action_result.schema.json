@@ -43,7 +43,8 @@
         "GROUP_NOT_MEMBER",
         "PA_UNAUTHORIZED",
         "PRIVACY_SCOPE_DENIED",
-        "RATE_LIMITED"
+        "RATE_LIMITED",
+        "GUIDED_BY_SCENARIO"
       ]
     },
     "resulting_event_ids": {
