@@ -3066,12 +3066,25 @@ func _fixture_store(seat: String) -> ViewerStore:
 ## The G5b review: the HORIZON lanes say how old the snapshot under the playhead is (a decision-time cut).
 func test_horizon_snapshot_age_label_g5b() -> String:
 	var recs := [{"t_ms": 2000, "data": {}}, {"t_ms": 6000, "data": {}}]
-	var cases := [[1000, "no decision yet"], [2000, "decision at 2.0 s, shown 0.0 s old"],
-		[5500, "decision at 2.0 s, shown 3.5 s old"], [9000, "decision at 6.0 s, shown 3.0 s old"]]
+	var cases := [[1000, "no decision yet"], [2000, "decision t=2.0 s · 0.0 s old"],
+		[5500, "decision t=2.0 s · 3.5 s old"], [9000, "decision t=6.0 s · 3.0 s old"]]
 	for c in cases:
 		var got := LayerViewer.horizon_age(recs, int(c[0]))
 		if got != String(c[1]):
 			return "at %d ms: %s, wanted %s" % [c[0], got, c[1]]
+	# Sprint 2a R5: the label never clips. At 1080p and at UI scale 1 and 1.25 the full label fits the lane's
+	# label box; in a narrow lane it shortens to the age, never cut mid-word.
+	var font := ThemeDB.fallback_font
+	var long_recs := [{"t_ms": 9999900, "data": {}}]
+	for scale in [1.0, 1.25]:
+		var fs := roundi(UiStyle.fs(9) * scale)
+		var box := minf(1500.0 * 0.45, 360.0 * UiStyle.k() * scale)     # a 1920-wide viewer's lane
+		var full := LayerViewer.age_label(long_recs, 9999900 + 99900, font, fs, box)
+		if not full.begins_with("decision t=") or font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box:
+			return "at scale %s the full label should fit %d px: '%s'" % [scale, box, full]
+		var narrow := LayerViewer.age_label(long_recs, 9999900 + 99900, font, fs, 140.0)
+		if narrow != "99.9 s old" or font.get_string_size(narrow, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 140.0:
+			return "in a narrow lane the label should shorten to the age: '%s'" % narrow
 	return ""
 
 
