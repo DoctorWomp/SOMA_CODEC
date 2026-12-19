@@ -1,0 +1,16 @@
+"""The Sprint 2a Windows review's probes, run as handed over (docs/gates/S2a_review/).
+
+It exits 3 when any of its synthetic verdicts is unexpected (a stop that moved 0.5 m out and back, a move after the
+stop, scripted speech in an approved log, D-87 met at 21/209) and 0 when all are as the review expects. On main
+3c9a3d8 it reported 4 unexpected verdicts."""
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_sprint_2a_review_probes_pass():
+    probe = ROOT / "docs" / "gates" / "S2a_review" / "S2a_Independent_Probes.py"
+    r = subprocess.run([sys.executable, str(probe)], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, f"exit {r.returncode}\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"

@@ -184,6 +184,10 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-174 | The review workflow: YAML checklists run by tools/review_run.py, PASS / FAIL / INCONCLUSIVE / BLOCKED / NOT RUN, PROVISIONAL timing under load, a privacy-filtered package (S2-8) | APPROVED (owner, 2026-12-19, as S2-8 in G5_SPRINT2_PLAN.md) |
 | D-175 | Stimulus checks v3: a raw move owns only its own window, a stop is checked, a follow needs only the room it had; repeated fixture steps (sprint 2a R2, R4; amends D-167) | PROPOSED (2026-12-19) |
 | D-176 | The CPU clock's step is measured, all-zero samples are INCONCLUSIVE; the viewer's age label is sized from its width (sprint 2a R3, R5; amends D-170) | PROPOSED (2026-12-19) |
+| D-177 | The review package holds typed values only: an allowlist of files, free text, paths and track ids withheld, logs kept local, the archive audited and refused on a leak (amends D-174) | PROPOSED (2026-12-19) |
+| D-178 | Movement checks at every sample and by request tick; the cue's armed and fired times; both halves of the end handshake (amends D-175, D-171) | PROPOSED (2026-12-19) |
+| D-179 | D-87 reports compare exact counts, censor p95 in every table, and keep execution, performance, load and sample apart; a timing item's PASS means it ran (amends D-173) | PROPOSED (2026-12-19) |
+| D-180 | The escort's phases, measured: initiate, arrive together, recognize, and what came after by source (evaluator-level; the goal zone is evaluator truth) | PROPOSED (2026-12-19) |
 
 ---
 
@@ -2028,3 +2032,39 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **The CPU clock:** its step is measured once per process (spin until `thread_time_ns` changes, five times, keep the smallest); `cpu_clock.effective_us`. A measured step coarser than 100 us, samples that are 0 or a whole tick, or samples that are all 0 make the CPU figure INCONCLUSIVE; the elapsed p95 is then the number to read (the G5b2 review: 6 of 27 Windows measurements were all 0 and called resolved).
 - **The viewer's age label:** "decision t=N s · M s old", sized from its measured width at the current UI scale and right-aligned in the L0 lane; in a narrow lane it shortens to the age, never clipped mid-word.
 - **Tests:** `tests/test_horizon_cost_clock.py`; Godot `test_horizon_snapshot_age_label_g5b`.
+
+## D-177 — The review package holds typed values only: an allowlist of files, free text, paths and track ids withheld, logs kept local, the archive audited and refused on a leak (amends D-174)
+**Status:** PROPOSED (2026-12-19), the Sprint 2a review fixes.
+
+- **Why:** the Sprint 2a Windows review found 11 scripted speech lines (`participant.stimuli.checks[].what`) and the local Windows user path in eight files of a package that had passed D-174's filter: it dropped named keys and track ids but kept every other string, log tails and collected Markdown.
+- **What leaves:** `results.json`, `environment.json`, `REVIEW.md`, and typed JSON under `evidence/<item>/` (`facts.json` from the run's summary; a collected `.json`). A typed value is a number, a boolean, null, or a single code-like token (`^[A-Za-z0-9_.:+-]{0,64}$`, not a track id); every other string is `<withheld>`, and private keys (`line`, `text`, `what`, ...) are dropped. The runner's own reasons and the environment are scrubbed of absolute paths.
+- **What stays local:** log tails (`local/<item>.log`; `evidence/<item>/log_tail.txt` only says how many lines), collected Markdown and other text, run folders.
+- **The audit:** exactly the files that would be packed are checked for private names, track ids, absolute paths and, under `evidence/`, any non-typed string; on a problem no zip is made and `PRIVACY_REFUSED.txt` says why. A timing record carries `verdict_code` so its verdict survives the filter.
+- The stimulus report no longer copies the scripted line into `what` ("a line of N characters").
+- **Tests:** `tests/test_review_run.py` (canaries in a nested field, stdout, stderr, collected Markdown, local Windows and POSIX paths; the audit refuses), the review's probe `S2a_Independent_Probes.py` in `tests/test_s2a_review_probes.py`.
+
+## D-178 — Movement checks at every sample and by request tick; the cue's armed and fired times; both halves of the end handshake (amends D-175, D-171)
+**Status:** PROPOSED (2026-12-19), the Sprint 2a review fixes.
+
+- **Stop:** judged on the largest excursion from the settled pose (0.5 s after the stop) over every sample of the next second, not first against last (the review: 0.5 m out and back passed); fewer than 3 samples is INCONCLUSIVE.
+- **Raw move:** owns the MOVE_TOs from its time whose request was based on a tick before the next movement step (the review: a 300 ms minimum let a move at 1.2 s pass under a stop at 1.1 s).
+- **The cue:** `armed_at_s` and `fired_at_s` (the review: the report said 8.0 s for a cue the journal delivered at 11.383 s).
+- **The end handshake:** `integrity.end_received` (the world's END reached the sidecar) and `end_acked_by_world` (Godot printed `LINK END ACKED`) are both required; `end_handshake` is their conjunction.
+- **The clock test:** `tests/test_horizon_cost_clock.py` asserted a step under 100 us on every host and failed on Windows (15,625 us); it now asserts a positive step and the matching classification, and a fixed fine-clock fixture keeps the microsecond case.
+- **Tests:** `tests/test_stimulus_checks.py`, `tests/test_run_integrity.py`, `tests/test_horizon_cost_clock.py`; the review's probe.
+
+## D-179 — D-87 reports compare exact counts, censor p95 in every table, and keep execution, performance, load and sample apart; a timing item's PASS means it ran (amends D-173)
+**Status:** PROPOSED (2026-12-19), the Sprint 2a review fixes.
+
+- **Exact:** shares are compared unrounded (the review: 21/209 = 10.05% passed a 10% limit after rounding to three places); rounding is for display only.
+- **Censored everywhere:** the headline table says "censored (N% timed out)" instead of a p95 too (it printed 3,998 ms beside the D-87 table's censoring).
+- **Typed record:** `results/ab/<batch>.json` per arm: `execution` (planned, completed), `performance` (verdict, `verdict_code`, fallback and eligible decisions, limit, p95 or censored, timeouts, calls), `load` (other programs' memory against the 1,024 MiB baseline, `under_load`), `sample` (runs, decisions, the interval by run, `sufficient_for_a_default_change`), plus the sprint 2b diagnosis and render fields when present.
+- **Checklists:** a timing item's PASS means the batch ran (`meaning` says so); its D-87 `verdict_code` and the rest are reported beside it (`report_from`).
+- **Tests:** `tests/test_ab_runs_complete.py`, `tests/test_review_run.py`.
+
+## D-180 — The escort's phases, measured: initiate, arrive together, recognize, and what came after by source (evaluator-level; the goal zone is evaluator truth)
+**Status:** PROPOSED (2026-12-19), the Sprint 2a review fixes.
+
+- **Why:** in the review's natural escort Robot R first moved at 25.6 s, reached the chairs at 36.1 s with the visitor at 38.9 s, then made 14 more moves over about 14 m; whether they served a purpose cannot be read from one number.
+- **Measure** (`range_service/eval/escort.py`, `summary.json` `participant.escort` when the scenario names `evaluator_only.escort_goal_zone`): the follower's ask; the leader's first move it chose itself (not a survey, return to post, escort rule or guided route); each one's arrival in the zone; arriving together (both in the zone within 3 m); the leader's first line after; every later move by source (CHOSEN, SURVEY, RETURN_TO_POST, ESCORT_GO, GUIDED), the distance, the first exit from the zone, the last move; and the runtime's escort events (start, wait and why, resume, end and why). Measures only, no verdict. The goal zone is evaluator truth (`chair_corner` in both SB-12 scenarios); Godot's data are unchanged.
+- **Tests:** `tests/test_escort_phases.py`; the S2a checklist reports them for the natural escort.
