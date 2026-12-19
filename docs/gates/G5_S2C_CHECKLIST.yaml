@@ -10,10 +10,10 @@
 # fields are reported beside its execution status, never folded into it).
 checklist_id: G5_S2C
 title: "G5 sprint 2c: frames on one clock, real streamed records, the escort after arrival"
-reviewed_sha: HEAD_OF_PR
+reviewed_sha: c54d266
 
 preconditions:
-  at_sha: {kind: git_contains, sha: HEAD_OF_PR}
+  at_sha: {kind: git_contains, sha: c54d266}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
   display: {kind: display}
