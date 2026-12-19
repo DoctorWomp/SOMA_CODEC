@@ -120,3 +120,15 @@ def test_the_sprint_2a_checklist_is_valid():
     data = rr.load_checklist(path)
     ids = [it["id"] for it in data["items"]]
     assert len(ids) == len(set(ids)) and any(it["kind"] == "OWNER" for it in data["items"])
+
+
+def test_an_item_folder_named_after_horizon_is_not_private_but_horizon_files_are():
+    assert not rr.private_file(Path("evidence/horizon_cost/log_tail.txt"))
+    assert rr.private_file(Path("run/horizon/cuts.jsonl")) and rr.private_file(Path("evidence/x/prompts.jsonl"))
+    assert rr.private_file(Path("run/sidecar/agent_memory.json"))
+
+
+def test_llama_ready_says_why_it_cannot_run_here(monkeypatch):
+    import tools.install_llama as il
+    monkeypatch.setattr(il, "installed_binary", lambda: None)
+    assert "llama-server" in rr.llama_missing(["F3"])

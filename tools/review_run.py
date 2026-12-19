@@ -65,7 +65,7 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 PASS, FAIL, INCONCLUSIVE, BLOCKED, NOT_RUN = "PASS", "FAIL", "INCONCLUSIVE", "BLOCKED", "NOT RUN"
 ID = re.compile(r"^[A-Za-z0-9_]{1,64}$")
-PRECONDITION_KINDS = ("git_contains", "git_clean", "godot_found", "display", "command_ok", "gpu_baseline")
+PRECONDITION_KINDS = ("git_contains", "git_clean", "godot_found", "display", "command_ok", "gpu_baseline", "llama_ready")
 OPS = ("eq", "ne", "in", "lt", "le", "gt", "ge", "exists")
 TRACK = re.compile(r"\banon_[a-z0-9]{4,32}\b")
 PRIVATE_KEYS = {"line", "reply", "text", "prompt", "prompts", "words", "transcript", "memory", "raw", "answer", "said"}
@@ -194,6 +194,23 @@ def environment() -> dict[str, Any]:
             "cpu_clock": cpu_clock()}
 
 
+def llama_missing(labels: list[str]) -> str | None:
+    """Why real-model items cannot run here (the pinned llama-server, or a model file), or None.
+    (install_llama.py --check and models.py plan report, but exit 0 either way.)"""
+    from range_service.models.registry import Registry, load_catalog   # noqa: PLC0415
+    from tools.install_llama import installed_binary   # noqa: PLC0415
+    if installed_binary() is None:
+        return "the pinned llama-server is not installed (tools/install_llama.py)"
+    catalog = load_catalog()
+    registry = Registry.load()
+    for label in labels:
+        entry = next((e for e in catalog["models"] if e["label"] == label), None)
+        found = registry.find(entry["id"]) if entry else None
+        if found is None or not Path(found["path"]).is_file():
+            return f"model {label} not on this machine (tools/models.py plan)"
+    return None
+
+
 def check_precondition(name: str, p: dict[str, Any], allow_load: bool, cache: dict[str, Any]) -> dict[str, Any]:
     """{"ok": bool, "why": str, "load": bool} for one precondition (cached per run of the checklist)."""
     if name in cache:
@@ -222,6 +239,9 @@ def check_precondition(name: str, p: dict[str, Any], allow_load: bool, cache: di
             code, cmd = -1, [str(exc)]
         res = {"ok": code == 0, "why": "" if code == 0 else f"{p.get('what', ' '.join(cmd))} failed (exit {code})",
                "load": False}
+    elif kind == "llama_ready":
+        why = llama_missing([str(x) for x in p.get("models") or ["F3", "N3"]])
+        res = {"ok": not why, "why": why or "", "load": False}
     elif kind == "gpu_baseline":
         used, why = gpu_baseline_mib()
         limit = int(p.get("max_mib", 1024))
@@ -312,7 +332,11 @@ def redact(obj: Any) -> Any:
 
 
 def private_file(path: Path) -> bool:
-    return any(part.startswith(PRIVATE_NAMES) for part in path.parts[-3:]) or path.suffix.lower() in (".gguf", ".wav")
+    """A run's private files by name (prompts, transcripts, memory, journals, horizon/ ...): the file's own name,
+    or a folder named exactly ``horizon`` or ``sidecar``. An evidence folder named after an item is not private."""
+    folders = set(path.parts[:-1])
+    return (path.name.startswith(PRIVATE_NAMES) or bool(folders & {"horizon", "sidecar"})
+            or path.suffix.lower() in (".gguf", ".wav"))
 
 
 def privacy_problems(root: Path) -> list[str]:
