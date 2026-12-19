@@ -988,18 +988,23 @@ def g5b_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     random sidecar delays)."""
     return {"SB14": {"scenario": "SB14_THREE_OBSERVERS"},
             "SB14_b": {"scenario": "SB14_THREE_OBSERVERS", "jitter": 25},
-            # G5b review (D-167): the escort with its cue on evidence, AO and A0 (whichever outcome happens).
-            "SB12_escort_ao": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+            # Sprint 2a R4 (S2-2): the guided escort (Robot R's body walked by the scenario from 8 s, its mind the fake
+            # model), so the rear cue always gets its moment: AO, A0, and A0 with continuity (D-164).
+            "SB12_escort_ao": {"scenario": "SB12_ESCORT_GUIDED", "model": "fake", "mode": "LIVE", "weight": 4,
                                "viewer": "closed", "options": {},
-                               "participant": {"as": "visitor_x", "entry": "DECLARED", "script": "sb12_follow_over_here.jsonl"}},
-            "SB12_escort_a0": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                               "participant": {"as": "visitor_x", "entry": "DECLARED", "script": "sb12_escort_guided.jsonl"}},
+            "SB12_escort_a0": {"scenario": "SB12_ESCORT_GUIDED", "model": "fake", "mode": "LIVE", "weight": 4,
                                "viewer": "closed", "options": {"senses": "A0"},
-                               "participant": {"as": "visitor_x", "entry": "DECLARED", "script": "sb12_follow_over_here.jsonl"}},
-            # Part D (D-164): the owner's escort case on A0 with continuity on.
-            "SB12_a8_a0_cont": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                               "participant": {"as": "visitor_x", "entry": "DECLARED", "script": "sb12_escort_guided.jsonl"}},
+            "SB12_a8_a0_cont": {"scenario": "SB12_ESCORT_GUIDED", "model": "fake", "mode": "LIVE", "weight": 4,
                                 "viewer": "closed", "options": {"senses": "A0", "continuity": "PARTNER"},
                                 "participant": {"as": "visitor_x", "entry": "DECLARED",
-                                                "script": "sb12_follow_over_here.jsonl"}}}, {}
+                                                "script": "sb12_escort_guided.jsonl"}},
+            # ... and the natural escort: whether Robot R leads by itself, a measurement (no pass or fail).
+            "SB12_escort_natural": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                                    "viewer": "closed", "options": {},
+                                    "participant": {"as": "visitor_x", "entry": "DECLARED",
+                                                    "script": "sb12_escort_natural.jsonl"}}}, {}
 
 
 def g5b_checks(results: dict) -> tuple[list[str], str]:
@@ -1041,9 +1046,9 @@ def g5b_checks(results: dict) -> tuple[list[str], str]:
         p = parity(a.run_dir, agent)
         problems += [f"SB14 parity: {x}" for x in p["problems"]]
         changed.append(f"{agent} {p.get('perturbed', {}).get('own_snapshots_changed')}")
-    # D-167: the escort with its cue on evidence. Either the moment came (said behind a leading Robot R, the
-    # geometry checked from evaluator truth; on A0 the words in exactly one prompt, AO none) or it never did
-    # (not said; INCONCLUSIVE). Both are accepted outcomes; a cue said without its geometry is not.
+    # D-167 with S2-2: the guided escort always gives the cue its moment, so it must come (said behind a leading
+    # Robot R, the geometry checked from evaluator truth; on A0 the words in exactly one prompt, AO none), and the
+    # input must be valid. NO_OPPORTUNITY here is a fault of the route or the fixture, not an accepted outcome.
     outcomes = []
     for name, arm in (("SB12_escort_ao", "AO"), ("SB12_escort_a0", "A0"), ("SB12_a8_a0_cont", "A0+partner")):
         r = results[name]
@@ -1068,12 +1073,23 @@ def g5b_checks(results: dict) -> tuple[list[str], str]:
         elif said:
             problems.append(f"{name}: NO_OPPORTUNITY, yet the rear line is in the journal")
         else:
-            outcomes.append(f"{arm}: no opportunity (Robot R never led within 30 s): not said, INCONCLUSIVE")
-        if not st.get("valid") and sc.get("status") != "INCONCLUSIVE":
-            problems.append(f"{name}: INCONCLUSIVE input: {st.get('reason')}")
+            problems.append(f"{name}: the guided route gave the cue no moment: {sc.get('checks')}")
+        if not st.get("valid"):
+            problems.append(f"{name}: invalid input: {st.get('reason')}")
+        if (r.summary.get("participant") or {}).get("guided") != ["robot_r"]:
+            problems.append(f"{name}: Robot R's guided route did not run")
     cont = (results["SB12_a8_a0_cont"].summary.get("continuity") or {}).get("robot_r") or {}
-    notes.append("the escort on evidence (D-167): " + "; ".join(outcomes) + f"; with --continuity partner kept "
-                 f"{cont.get('KEEP', 0)}, not kept {cont.get('NOT_KEPT', 0)}, clears {cont.get('CLEARED', 0)}")
+    nat = results["SB12_escort_natural"].summary
+    nat_st = (nat.get("participant") or {}).get("stimuli") or {}
+    if not nat_st.get("valid"):
+        problems.append(f"SB12_escort_natural: invalid input: {nat_st.get('reason')}")
+    if (nat.get("participant") or {}).get("guided"):
+        problems.append("SB12_escort_natural: a guided route ran in the natural escort")
+    lead = ((nat.get("participant") or {}).get("agent_first_move_ms") or {}).get("robot_r")
+    notes.append("the guided escort (D-167, S2-2): " + "; ".join(outcomes) + f"; with --continuity partner kept "
+                 f"{cont.get('KEEP', 0)}, not kept {cont.get('NOT_KEPT', 0)}, clears {cont.get('CLEARED', 0)}; "
+                 f"the natural escort (a measure): Robot R's first own move at "
+                 f"{'never' if lead is None else f'{lead / 1000:.1f} s'}")
     notes.append(f"B5 (D-62 steps 1-2) on SB-14 {a.journal_sha256[:12]} (twice): each observer's packets as the fixture "
                  f"expects (first saw the speaker: " + ", ".join(f"{o} {v['first_seen_ms']}" for o, v in seen.items())
                  + " ms); alone and together identical; each robot's stream perturbed in turn, only its own outputs "

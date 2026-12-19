@@ -8,8 +8,8 @@ Two verdicts, kept apart:
 - ``walk_to``: it reached the point (within 0.75 m, from its own packets' pose) before its next walk
   started, or within 12 s, and its MOVE_TO was not cancelled the same tick (the owner's windowed trials:
   an idle key poll sent YIELD on the tick of every walk);
-- ``walk_toward``: it walked at least 0.3 m toward where the avatar was (a leader may still pull away),
-  or was already within its stop distance and
+- ``walk_toward``: it walked at least 0.3 m toward where the avatar was (a leader may still pull away), or
+  as far as its stop distance allowed when it started closer (sprint 2a R4), or was already within its stop distance and
   stayed there (a *hold*, reported as such: a hold is not a follow); moving away never passes on
   displacement alone; a cancelled MOVE_TO fails;
 - ``move`` (raw, sprint 2a R2): at least one MOVE_TO from its time until the next movement step; those
@@ -45,6 +45,7 @@ WALK_REACH_M = 0.75
 WALK_WINDOW_MS = 12000
 TOWARD_CHECK_MS = 1500
 TOWARD_PROGRESS_M = 0.3
+ARRIVE_SLACK_M = 0.3            # a walker stops about 0.2 m short of its point (its arrival radius), plus a packet's motion
 CLAIM_MS = 300                  # a step's own request is resolved within this of its time
 CUE_BEHIND_RAD = 2.0            # as the participant controller (participant_controller.gd)
 CUE_TOLERANCE_RAD = 0.25        # packets are 100 ms apart: the head may have turned a little since
@@ -56,9 +57,21 @@ ALREADY_STILL_M = 0.05          # a stop of a body that was not moving needs no 
 MOVEMENT_OPS = ("move", "stop", "walk_to", "walk_toward")
 
 
+def expand_step(step: dict[str, Any]) -> list[dict[str, Any]]:
+    """Sprint 2a R4: a step with ``every_s`` and ``until_s`` repeats from ``at_s`` to ``until_s`` inclusive, as the
+    participant controller expands it (participant_controller.gd ``expand_step``)."""
+    if "every_s" not in step:
+        return [step]
+    every, t0 = float(step["every_s"]), float(step["at_s"])
+    n = math.floor((float(step.get("until_s", t0)) - t0) / every + 1e-6)
+    base = {k: v for k, v in step.items() if k not in ("every_s", "until_s")}
+    return [dict(base, at_s=round(t0 + k * every, 3)) for k in range(n + 1)]
+
+
 def load_script(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(x) for x in Path(path).read_text(encoding="utf-8").splitlines()
-            if x.strip() and not x.lstrip().startswith("#")]
+    steps = [json.loads(x) for x in Path(path).read_text(encoding="utf-8").splitlines()
+             if x.strip() and not x.lstrip().startswith("#")]
+    return [one for s in steps for one in expand_step(s)]
 
 
 def _poses(journal: list[dict[str, Any]], avatar: str) -> list[tuple[int, dict[str, Any]]]:
@@ -224,9 +237,20 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
                 ux, uz = b0["x"] - a0["x"], b0["z"] - a0["z"]
                 norm = math.hypot(ux, uz) or 1.0
                 toward = ((a1["x"] - a0["x"]) * ux + (a1["z"] - a0["z"]) * uz) / norm
+                # Sprint 2a R4: a walk that starts close to its stop distance can only close the gap that is left
+                # (the guided escort: 1.67 m from a leader, stop at 1.4 m, 0.27 m to walk). Progress is asked up to
+                # that room; starting at the stop distance is a hold.
+                room = d0 - float(step.get("stop_m", 1.0))
+                need = min(TOWARD_PROGRESS_M, room - ARRIVE_SLACK_M)
                 if cancelled(move):
                     row.update(status=FAIL, detail="its MOVE_TO was cancelled the same tick (YIELD)")
-                elif toward >= TOWARD_PROGRESS_M:
+                elif need <= 0 and toward >= 0.1:
+                    row.update(status=PASS, detail=f"walked {toward:.2f} m toward it, to its stop distance "
+                               f"({d0:.2f} m -> {d1:.2f} m)", kind="PROGRESS")
+                elif need <= 0 and toward > -0.05:
+                    row.update(status=PASS, detail=f"already at its stop distance ({d0:.2f} m -> {d1:.2f} m): "
+                               "a hold, not a follow", kind="HOLD")
+                elif need > 0 and toward >= need:
                     row.update(status=PASS, detail=f"walked {toward:.2f} m toward it ({d0:.2f} m -> {d1:.2f} m)", kind="PROGRESS")
                 elif d0 <= stop and d1 <= stop:
                     row.update(status=PASS, detail=f"held within the stop distance ({d0:.2f} m -> {d1:.2f} m): "

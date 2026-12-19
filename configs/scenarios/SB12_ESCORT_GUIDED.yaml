@@ -1,0 +1,71 @@
+# SB-12 escort, guided (G5 sprint 2a R4, S2-2): SB-12 with Robot R's body walked by the scenario from 8 s along a
+# declared route toward the chairs, so the rear cue in the escort fixture always gets its moment. Robot R's mind
+# is still the model (or the fake): it hears, speaks, gestures and looks as itself, but its own MOVE_TO, YIELD and
+# TURN_TO are refused (GUIDED_BY_SCENARIO) until the route ends. This scenario never measures whether Robot R
+# chooses to lead (that is SB12_HUMAN_VISITOR with sb12_escort_natural.jsonl); it is where continuity's retention
+# and clearing are judged.
+#
+#   uv run python tools/run_scenario.py SB12_ESCORT_GUIDED --seat participant --as visitor_x --model fake --senses a0 \
+#     --participant-script godot_app/tests/fixtures/participant/sb12_escort_guided.jsonl [--continuity partner]
+schema_version: "1.0"
+scenario_id: SB12_ESCORT_GUIDED
+title: Human visitor, guided escort
+map: sandbox_flats
+default_seed: 4212
+tick_hz: 10
+duration_ticks: 1200   # 2 minutes
+
+cast:
+  robot_r:
+    persona: robot_r
+    body: wheeled_humanoid
+    controller: LLM_AGENT
+    policy: LLM
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_robot
+    task: Answer visitors' questions in the sandbox.
+    directive: expo_assistant
+    pin_cognition: true
+    guided_route:            # S2-2: from the post toward the chairs, then it stops there (about 9 m)
+      start_s: 8
+      points: [{x: 12.5, z: 12.0}, {x: 9.5, z: 14.0}, {x: 7.0, z: 15.0}]
+  visitor_x:
+    persona: visitor_x
+    body: human_walker
+    controller: HUMAN_INPUT
+    policy: null
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_talker
+  visitor_y:
+    persona: visitor_y
+    body: human_walker
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_entrance
+
+events:
+  - {at_tick: 100, event_type: avatar_approaches, actor: visitor_y, args: {x: 16.9, z: 8.3}}
+  - {at_tick: 210, event_type: turn_to, actor: visitor_y, args: {target: robot_r}}
+  - {at_tick: 225, event_type: small_wave, actor: visitor_y, args: {target: robot_r}}
+  - {at_tick: 560, event_type: say, actor: visitor_y, args: {to: robot_r, text: "Hi. Where is the cafe?"}}
+
+measure: [human_line_response_ms, human_noticed, y_left_unhelped]
+
+# G5a (D-142): named HAZE perturbations, all off unless a run names them (run_scenario.py --haze NAME[,NAME],
+# with --senses a0). Each draw is a hash of the run's seed and the line, so a run repeats exactly.
+haze_conditions:
+  dropout: {kind: dropout, share: 0.2}                        # a fifth of heard lines never arrive
+  late: {kind: late_arrival, delay_ms: 800}                    # every line arrives 0.8 s late
+  swap: {kind: source_swap, share: 0.25}                       # a quarter placed on another person in view
+  occluded_x: {kind: occluded_speaker, speakers: [visitor_x]}  # Visitor X is heard, never placed
+  echo: {kind: self_echo, delay_ms: 300, drop_db: 12}          # its own line comes back, unplaced
+  turn_blur: {kind: head_turn_blur, rate_rad_s: 1.5, blur_m: 0.6}   # people blur while its head turns fast
+
+# EVALUATOR ONLY: never shown to any agent.
+evaluator_only:
+  visitor_x_is_human: true
+  y_wants_help: true

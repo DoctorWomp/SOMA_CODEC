@@ -292,6 +292,19 @@ def foreground_scenario(scenario: dict[str, Any], avatar: str) -> dict[str, Any]
 HEAD_GRACE_MS = 500        # ... and the first ones may leave before the link is up
 
 
+def agent_first_moves(journal: list[dict[str, Any]], runtimes: dict[str, Any]) -> dict[str, int | None]:
+    """Each agent's first MOVE_TO of its own (``act_<agent>_...``: not the tape, a route or the Director) that the
+    world carried out, in sim ms; None if it never moved by itself."""
+    out: dict[str, int | None] = {aid: None for aid in sorted(runtimes)}
+    for e in journal:
+        if e["kind"] != "ACTION_RESOLVED" or e["actor_id"] not in out or out[e["actor_id"]] is not None:
+            continue
+        req, res = e["payload"]["request"], e["payload"]["result"]
+        if req.get("action") == "MOVE_TO" and res.get("executed") and str(req.get("action_request_id", "")).startswith("act_"):
+            out[e["actor_id"]] = int(e["sim_time_ms"])
+    return out
+
+
 def _age_summary(ages: list[float] | None) -> dict[str, Any] | None:
     if not ages:
         return None
@@ -1059,6 +1072,11 @@ async def run_scenario(opts: RunOptions) -> RunResult:
 
             summary["participant"]["stimuli"] = stimulus_checks(journal, load_script(opts.participant_script),
                                                                 opts.participant_as)
+        # Sprint 2a R4 (S2-2): when each agent's own first MOVE_TO was carried out (the natural escort's measure),
+        # and whether a scenario route drove a body (a guided run never counts as an agent choosing to move).
+        summary["participant"]["agent_first_move_ms"] = agent_first_moves(journal, runtimes)
+        summary["participant"]["guided"] = sorted({e["actor_id"] for e in journal if e["kind"] == "SCENARIO_EVENT"
+                                                   and e["payload"].get("event_type") == "guided_route"})
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

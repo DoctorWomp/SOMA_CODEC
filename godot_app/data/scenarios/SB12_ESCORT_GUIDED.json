@@ -1,0 +1,97 @@
+{
+  "_generated": "Do not edit. Made by tools/export_godot_data.py from the source file below.",
+  "source": "configs/scenarios/SB12_ESCORT_GUIDED.yaml",
+  "kind": "scenarios",
+  "data": {
+    "schema_version": "1.0",
+    "scenario_id": "SB12_ESCORT_GUIDED",
+    "title": "Human visitor, guided escort",
+    "map": "sandbox_flats",
+    "default_seed": 4212,
+    "tick_hz": 10,
+    "duration_ticks": 1200,
+    "events": [
+      {
+        "at_tick": 100,
+        "event_type": "avatar_approaches",
+        "actor": "visitor_y",
+        "args": {
+          "x": 16.9,
+          "z": 8.3
+        }
+      },
+      {
+        "at_tick": 210,
+        "event_type": "turn_to",
+        "actor": "visitor_y",
+        "args": {
+          "target": "robot_r"
+        }
+      },
+      {
+        "at_tick": 225,
+        "event_type": "small_wave",
+        "actor": "visitor_y",
+        "args": {
+          "target": "robot_r"
+        }
+      },
+      {
+        "at_tick": 560,
+        "event_type": "say",
+        "actor": "visitor_y",
+        "args": {
+          "to": "robot_r",
+          "text": "Hi. Where is the cafe?"
+        }
+      }
+    ],
+    "cast": {
+      "robot_r": {
+        "body": "wheeled_humanoid",
+        "controller": "LLM_AGENT",
+        "spawn": "spawn_robot",
+        "guided_route": {
+          "start_s": 8,
+          "points": [
+            {
+              "x": 12.5,
+              "z": 12.0
+            },
+            {
+              "x": 9.5,
+              "z": 14.0
+            },
+            {
+              "x": 7.0,
+              "z": 15.0
+            }
+          ]
+        },
+        "presence_amplitude": 0.5
+      },
+      "visitor_x": {
+        "body": "human_walker",
+        "controller": "HUMAN_INPUT",
+        "spawn": "spawn_talker",
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.65,
+          "pitch_movement": 0.3,
+          "rate_sps": 4.6
+        }
+      },
+      "visitor_y": {
+        "body": "human_walker",
+        "controller": "SCRIPTED",
+        "spawn": "spawn_entrance",
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.3,
+          "pitch_movement": -0.2,
+          "rate_sps": 3.4
+        }
+      }
+    }
+  }
+}

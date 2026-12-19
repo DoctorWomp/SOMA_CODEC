@@ -74,6 +74,7 @@ var _spoken: Array = []           # speech events not yet delivered to listeners
 var conditions: Dictionary = {}
 ## HOST ONLY (G5a, D-138): a scenario line's voice override, {avatar id: voice}, used by its next line.
 var line_voice: Dictionary = {}
+var guided: Dictionary = {}       # S2-2 (sprint 2a R4): avatars on a scenario's guided route; their own locomotion is refused
 var _zones_by_size: Array = []    # zone dictionaries, smallest area first
 
 

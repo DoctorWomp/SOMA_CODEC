@@ -79,6 +79,7 @@ const TESTS := [
 	"test_layer_viewer_from_fixture",
 	"test_horizon_snapshot_age_label_g5b",
 	"test_link_drains_before_the_end_s2a",
+	"test_guided_route_locks_only_locomotion_s2a",
 	"test_evaluator_panel_only_for_the_evaluator",
 	"test_viewer_store_reads_a_growing_file",
 	"test_director_permissions_per_seat",
@@ -1599,6 +1600,35 @@ func test_link_end_to_end() -> String:
 		return "the world must tick once per frame whatever the link does (%d ticks, %d frames)" % [ticks_linked, frames["n"]]
 	if _frame_problem() != "":
 		return "the world must not wait for Python while linked: %s" % _frame_problem()
+	return ""
+
+
+## S2-2 (sprint 2a R4): while the scenario walks an avatar along its guided route, the gate refuses that avatar's
+## own MOVE_TO, YIELD and TURN_TO (GUIDED_BY_SCENARIO); its speech and gaze stay its own; the host still drives it.
+func test_guided_route_locks_only_locomotion_s2a() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor", "human_walker", 15.0, 8.5, PI]])
+	w.guided["robot_r"] = true
+	var t := w.clock.tick
+	var codes := {}
+	var n := 0
+	for a in [["MOVE_TO", {"destination": {"x": 12.0, "z": 12.0}}], ["YIELD", {}], ["TURN_TO", {"target_id": "visitor"}],
+			["SPEAK", {"channel": "LOCAL", "text": "This way.", "addressee_id": null}], ["LOOK_AT", {"target_id": "visitor"}]]:
+		n += 1
+		codes[a[0]] = String(w.actions.submit(_req("robot_r", t, a[0], a[1], n), ["robot_r"])["reason_code"])
+	var host := w.actions.submit_host(_req("robot_r", t, "MOVE_TO", {"destination": {"x": 12.0, "z": 12.0}}, 9), "robot_r")
+	w.guided.erase("robot_r")
+	var after := w.actions.submit(_req("robot_r", t, "MOVE_TO", {"destination": {"x": 13.0, "z": 12.0}}, 10), ["robot_r"])
+	for k in ["MOVE_TO", "YIELD", "TURN_TO"]:
+		if codes[k] != "GUIDED_BY_SCENARIO":
+			return "%s should be refused while guided: %s" % [k, codes]
+	# (LOOK_AT names the visitor by its real id here, so the gate answers TARGET_UNKNOWN: the point is that it is not locked.)
+	if codes["SPEAK"] != "OK" or codes["LOOK_AT"] == "GUIDED_BY_SCENARIO":
+		return "speech and gaze stay the avatar's own while guided: %s" % [codes]
+	if String(host["reason_code"]) != "OK":
+		return "the host's own MOVE_TO drives the route: %s" % host["reason_code"]
+	if String(after["reason_code"]) != "OK":
+		return "after the route the avatar moves itself again: %s" % after["reason_code"]
 	return ""
 
 

@@ -245,3 +245,33 @@ def test_a_raw_move_with_no_move_to_fails():
     j.pose(5000, "visitor_x", 0, 0)
     r = stimulus_checks(j.journal(), RAW[:1], "visitor_x")
     assert not r["valid"] and r["checks"][0]["status"] == "FAIL"
+
+
+def test_a_follow_close_to_its_stop_distance_needs_only_the_room_left():
+    """Sprint 2a R4: in the guided escort X was 1.67 m from Robot R with a 1.4 m stop: 0.26 m toward it is all
+    the step could do, while Robot R pulled away (1.67 m -> 2.79 m). That is a follow, not a failure."""
+    step = [{"op": "walk_toward", "at_s": 1.0, "avatar": "robot_r", "stop_m": 1.4}]
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.pose(1000, "visitor_x", 0, 0)
+    j.pose(1000, "robot_r", 0, 1.67)
+    j.pose(2500, "visitor_x", 0, 0.26)
+    j.pose(2500, "robot_r", 0, 3.05)
+    r = stimulus_checks(j.journal(), step, "visitor_x")
+    assert r["valid"] and r["checks"][0]["kind"] == "PROGRESS"
+    # ... but moving away from a target it could still approach fails.
+    j = J()
+    j.act(1000, "visitor_x", "MOVE_TO")
+    j.pose(1000, "visitor_x", 0, 0)
+    j.pose(1000, "robot_r", 0, 3.0)
+    j.pose(2500, "visitor_x", 0, -1.0)
+    j.pose(2500, "robot_r", 0, 3.0)
+    assert not stimulus_checks(j.journal(), step, "visitor_x")["valid"]
+
+
+def test_a_repeated_step_expands_as_the_controller_expands_it():
+    from range_service.eval.stimulus import expand_step
+    steps = expand_step({"at_s": 8.5, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4, "every_s": 1.5, "until_s": 40.0})
+    assert len(steps) == 22 and steps[0]["at_s"] == 8.5 and steps[-1]["at_s"] == 40.0
+    assert all("every_s" not in s and "until_s" not in s for s in steps)
+    assert expand_step({"at_s": 2.0, "op": "say", "text": "x"}) == [{"at_s": 2.0, "op": "say", "text": "x"}]

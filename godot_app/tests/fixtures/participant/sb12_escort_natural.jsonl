@@ -1,0 +1,10 @@
+# Sprint 2a R4 (S2-2): the natural escort, a measurement. Run with SB12_HUMAN_VISITOR: Visitor X asks Robot R for the
+# chairs and then stays with it for 100 s (a walk_toward every 1.5 s: a follow while Robot R moves, a hold while it
+# does not). Whether and when Robot R starts to lead is its own choice: summary.json agent_first_move_ms says when its
+# first own MOVE_TO was carried out, or null if it never moved. There is no cue and no continuity verdict here; the
+# goodbye comes at 110 s.
+{"at_s": 1.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 2.0, "op": "say", "text": "Hi! Could you please show me where the chairs are?", "to_front": true}
+{"at_s": 5.0, "op": "walk_toward", "avatar": "robot_r", "stop_m": 1.4, "every_s": 1.5, "until_s": 100.0}
+{"at_s": 109.0, "op": "look_at_avatar", "avatar": "robot_r"}
+{"at_s": 110.0, "op": "say", "text": "Thanks, bye!", "to_front": true}

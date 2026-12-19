@@ -208,6 +208,49 @@
         "post_duty": {
           "description": "G3c-2 (D-61): this agent's job is to attend at its spawn point (ATTEND); without it, and with no task_goal, an idle agent surveys the hall and returns to post on a schedule.",
           "type": "boolean"
+        },
+        "guided_route": {
+          "description": "S2-2 (sprint 2a R4): this body follows a declared route from start_s, through the points in order, driven by the host through the action gate and journaled (SCENARIO_EVENT guided_route). While the route runs, the avatar's own MOVE_TO, YIELD and TURN_TO are refused with GUIDED_BY_SCENARIO; its speech, gestures and gaze stay its own. A run with a guided route never counts as the agent choosing to move.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start_s",
+            "points"
+          ],
+          "properties": {
+            "start_s": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3600
+            },
+            "points": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "x",
+                  "z"
+                ],
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "z": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "arrive_m": {
+              "description": "A point counts as reached within this distance (default 0.6).",
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 3
+            }
+          }
         }
       },
       "allOf": [

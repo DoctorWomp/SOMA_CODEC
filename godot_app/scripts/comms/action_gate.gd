@@ -9,6 +9,7 @@ extends Node
 ##  2. CAPABILITY_DENIED   this session does not control that agent
 ##  3. STALE_OBSERVATION   based on an observation older than STALE_AFTER_TICKS
 ##  4. RATE_LIMITED        more than RATE_LIMIT requests from one agent in one second
+##     GUIDED_BY_SCENARIO  S2-2: a MOVE_TO, YIELD or TURN_TO of an avatar the scenario is driving on its guided route
 ##  5. per action: TARGET_UNKNOWN, CAPABILITY_DENIED (gesture, voice or expression part the body
 ##     lacks), RATE_LIMITED (an expression change within 1/3 s, D-14),
 ##     GROUP_NOT_MEMBER, PA_UNAUTHORIZED, PRIVACY_SCOPE_DENIED (someone who could hear is
@@ -24,6 +25,7 @@ extends Node
 ## run (G3c-2, D-60). tests/test_decision_deadline.py derives it from configs/inference.yaml.
 const STALE_AFTER_TICKS := 390
 const RATE_LIMIT := 10
+const GUIDED_LOCKED := ["MOVE_TO", "YIELD", "TURN_TO"]   # S2-2 (sprint 2a R4): refused while a guided route runs
 const ID_PATTERN := "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
 const ACTIONS := ["MOVE_TO", "LOOK_AT", "TURN_TO", "SPEAK", "GESTURE", "WAIT", "YIELD", "INTERACT", "JOIN_QUEUE",
 	"REQUEST_CLARIFICATION", "CREATE_GROUP", "INVITE_GROUP", "ACCEPT_GROUP", "DECLINE_GROUP", "LEAVE_GROUP", "NO_OP",
@@ -92,6 +94,8 @@ func submit(request, controlled: Array) -> Dictionary:
 		outcome = "CAPABILITY_DENIED"
 	if outcome == "OK" and not world.avatars.has(agent_id):
 		outcome = "TARGET_UNKNOWN"
+	if outcome == "OK" and not _host_request and world.guided.has(agent_id) and String(req["action"]) in GUIDED_LOCKED:
+		outcome = "GUIDED_BY_SCENARIO"   # S2-2: the scenario drives this body along its route; speech and gaze stay its own
 	if outcome == "OK" and tick - int(req["based_on_tick_id"]) > STALE_AFTER_TICKS:
 		outcome = "STALE_OBSERVATION"
 	if outcome == "OK":

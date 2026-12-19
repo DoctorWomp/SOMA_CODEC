@@ -308,10 +308,28 @@ func load_script(path: String) -> bool:
 			continue
 		var step = JSON.parse_string(line)
 		if step is Dictionary and step.has("at_s") and step.has("op"):
-			_script.append(step)
+			_script.append_array(expand_step(step))
 	_script.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at_s"]) < float(b["at_s"]))
 	script_authority = not _script.is_empty()
 	return true
+
+
+## Sprint 2a R4: a step with "every_s" and "until_s" is that step repeated from at_s to until_s (inclusive);
+## range_service/eval/stimulus.py expands it the same way, so the checker sees the steps that were played.
+static func expand_step(step: Dictionary) -> Array:
+	if not step.has("every_s"):
+		return [step]
+	var out := []
+	var every := float(step["every_s"])
+	var t0 := float(step["at_s"])
+	var n := floori((float(step.get("until_s", t0)) - t0) / every + 1e-6)
+	for k in range(n + 1):
+		var one := step.duplicate(true)
+		one.erase("every_s")
+		one.erase("until_s")
+		one["at_s"] = snappedf(t0 + k * every, 0.001)
+		out.append(one)
+	return out
 
 
 func _play_script() -> void:
