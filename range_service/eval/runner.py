@@ -289,6 +289,50 @@ def foreground_scenario(scenario: dict[str, Any], avatar: str) -> dict[str, Any]
     return out
 
 
+TAIL_GRACE_MS = 300        # D-165: in LIVE the last packets may be in flight when the world quits
+HEAD_GRACE_MS = 500        # ... and the first ones may leave before the link is up
+
+
+def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[str, Any], mode: str) -> dict[str, Any]:
+    """G5b review P0 (D-165): is this run a complete trial? Per agent, every packet the world delivered
+    reached the sidecar (in LIVE the first HEAD_GRACE_MS and the last TAIL_GRACE_MS may be missing), and no message handler and no
+    passive HORIZON observer raised. ``valid`` False makes run_scenario.py fail and ab_runs.py count the run
+    as failed: a world that reached its time limit is not enough."""
+    delivered: dict[str, list[int]] = {}
+    for e in journal:
+        if e["kind"] == "OBSERVATION_DELIVERED" and e["actor_id"] in runtimes:
+            delivered.setdefault(e["actor_id"], []).append(int(e["payload"]["sim_time_ms"]))
+    received: dict[str, set[int]] = {}
+    for env in getattr(sidecar, "received", []):
+        if env.get("type") == "world.observation":
+            p = env["payload"]
+            received.setdefault(p["observer_id"], set()).add(int(p["sim_time_ms"]))
+    agents: dict[str, Any] = {}
+    problems: list[str] = []
+    for aid in sorted(runtimes):
+        times = delivered.get(aid, [])
+        got = received.get(aid, set())
+        first_got = min(got) if got else None
+        # LIVE: the first samples can go out before the link is up (HEAD_GRACE_MS), the last after it closed.
+        missing = [t for t in times if t not in got
+                   and not (mode == "LIVE" and first_got is not None and t < first_got and t <= HEAD_GRACE_MS)]
+        last = max(times) if times else None
+        tail = mode == "LIVE" and last is not None and all(t >= last - TAIL_GRACE_MS for t in missing)
+        errs = list(getattr(runtimes[aid], "horizon_errors", []))
+        agents[aid] = {"delivered": len(times), "received": len(got & set(times)), "missing": len(missing),
+                       "last_delivered_ms": last, "last_received_ms": max(got) if got else None,
+                       "horizon_errors": len(errs)}
+        if missing and not tail:
+            problems.append(f"{aid}: {len(missing)} of {len(times)} packets never reached its agent "
+                            f"(first missing at {missing[0]} ms)")
+        if errs:
+            problems.append(f"{aid}: HORIZON observer error at {errs[0]['at_ms']} ms in {errs[0]['method']}: {errs[0]['error']}")
+    handler = int(getattr(sidecar, "handler_errors", 0))
+    if handler:
+        problems.append(f"{handler} sidecar message handler error(s)")
+    return {"valid": not problems, "problems": problems, "handler_errors": handler, "agents": agents}
+
+
 def participant_record(opts: RunOptions, scenario: dict[str, Any]) -> dict[str, Any]:
     declared = opts.entry == "DECLARED"
     by = opts.declare_by if declared else None
@@ -869,6 +913,7 @@ async def run_scenario(opts: RunOptions) -> RunResult:
     digest = hashlib.sha256(journal_path.read_bytes()).hexdigest()
     summary = summarize(journal, runtimes)
     summary["sidecar_problems"] = list(sidecar.problems)
+    summary["integrity"] = run_integrity(journal, sidecar, runtimes, opts.mode)
     summary["inference"] = {"option": models.option, "npc_model": models.npc_spec,
                             "fallback": next((e["reason"] for e in models.events if e["event"] == "OPTION_C_FALLBACK"), None)}
     summary["promotions"] = promotion_summary(promotions)
@@ -924,7 +969,7 @@ async def run_scenario(opts: RunOptions) -> RunResult:
 
     cuts_all = [c for aid in sorted(runtimes) for c in (getattr(runtimes[aid], "horizon", None) or _NoHorizon).cuts]
     summary["horizon"] = {"cuts": len(cuts_all), "shadow_focus": shadow_report(cuts_all),
-                          "cost": {aid: dict(cost_summary(runtimes[aid].horizon.cost_us), model_calls=0)
+                          "cost": {aid: dict(cost_summary(runtimes[aid].horizon.cost_us, runtimes[aid].horizon.wall_us), model_calls=0)
                                    for aid in sorted(runtimes) if getattr(runtimes[aid], "horizon", None) is not None}}
     summary["identities"] = identity_report(run_dir, focal_here)
     errors = [line for line in lines if line.startswith(("ERROR", "SCRIPT ERROR"))]

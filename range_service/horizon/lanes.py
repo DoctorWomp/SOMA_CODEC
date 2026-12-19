@@ -34,6 +34,7 @@ only), no model call, no prompt change. The observer keeps each packet's update 
 from __future__ import annotations
 
 import math
+import time
 from typing import Any
 
 DEFAULTS = {"halo": {"sectors": 8, "near_m": 3.5},
@@ -390,8 +391,41 @@ def shadow_report(cuts: list[dict[str, Any]], match_ms: int = 1500) -> dict[str,
     return out
 
 
-def cost_summary(us: list[int]) -> dict[str, Any]:
+COARSE_CLOCK_US = 100        # D-170: a CPU clock coarser than this cannot judge a 1 ms budget
+QUANTUM_US = 10_000          # ... and samples that are mostly 0 with the rest >= 10 ms are a tick-quantised clock
+
+
+def _p95(s: list[int]) -> int:
+    return s[min(len(s) - 1, int(0.95 * len(s)))]
+
+
+def cpu_clock() -> dict[str, Any]:
+    info = time.get_clock_info("thread_time")
+    return {"name": "thread_time", "implementation": info.implementation, "resolution_us": info.resolution * 1e6}
+
+
+def cost_summary(us: list[int], wall_us: list[int] | None = None,
+                 clock: dict[str, Any] | None = None) -> dict[str, Any]:
+    """HORIZON's cost per update (§6.3). The G5b review (D-170): the thread CPU clock and the high-resolution
+    elapsed time are reported separately, with the CPU clock used; a CPU distribution the clock cannot resolve
+    (Windows' 15.625 ms thread clock: mostly 0, the rest a whole tick) is INCONCLUSIVE, never a pass or a fail."""
+    clock = clock or cpu_clock()
+    out: dict[str, Any] = {"updates": len(us), "p95_us": None, "max_us": None, "cpu_clock": clock,
+                           "cpu_status": "NOT RUN", "wall_p95_us": None, "wall_max_us": None}
+    if wall_us:
+        w = sorted(wall_us)
+        out.update(wall_p95_us=_p95(w), wall_max_us=w[-1])
     if not us:
-        return {"updates": 0, "p95_us": None, "max_us": None}
+        return out
     s = sorted(us)
-    return {"updates": len(s), "p95_us": s[min(len(s) - 1, int(0.95 * len(s)))], "max_us": s[-1]}
+    out.update(p95_us=_p95(s), max_us=s[-1])
+    zeros = sum(1 for v in s if v == 0)
+    quantised = zeros * 2 >= len(s) and all(v == 0 or v >= QUANTUM_US for v in s) and s[-1] > 0
+    if clock["resolution_us"] > COARSE_CLOCK_US or quantised:
+        out["cpu_status"] = "INCONCLUSIVE"
+        out["cpu_reason"] = (f"the CPU clock ({clock['implementation']}) resolves "
+                             f"{'about a tick' if quantised else str(round(clock['resolution_us'])) + ' us'}: "
+                             "read the elapsed p95 instead")
+    else:
+        out["cpu_status"] = "RESOLVED"
+    return out

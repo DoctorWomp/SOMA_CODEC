@@ -67,7 +67,8 @@ def test_two_turn_follow_up(arm):
         assert FIRST not in fake.calls[-1].prompt                       # the control: one decision only
     else:
         kept = decision.split("Kept briefly from your conversation partner", 1)[1]
-        assert FIRST in kept and "facing you, no one else speaking" in kept and "kept until" in kept
+        assert FIRST in kept and "you were facing them, no one else speaking" in kept and "kept until" in kept
+        assert "whether they faced you is not known" in kept
         assert "never repeat them to anyone else" in decision
     assert not any(FIRST in json.dumps(m) for m in rt.memory.items)    # never memory, either arm
     assert all(FIRST not in t.text for t in rt.ws.turns)
@@ -145,3 +146,60 @@ def test_off_and_ao_keep_nothing_and_the_option_needs_a0():
         check_options(RunOptions("SB12_HUMAN_VISITOR", "godot", continuity="PARTNER"), CONFIGS)
     with pytest.raises(ValueError):
         robot("SOMETIMES")
+
+
+# ---------- the Windows review (D-168): simultaneous voices, either order ----------
+
+MARK = "Synthetic marker 5279"
+
+
+def _tie(order: str, competitor: str | None):
+    """P (the partner) and a competitor speak in one packet, the same onset; ``order`` puts either first."""
+    fake, rt, s = _talking("PARTNER")
+    s.see(P, 15, 8.5).see(Q, 16, 8.6)
+    if order == "partner-first":
+        s.hear_honest(P, MARK)
+    if competitor == "placed":
+        s.hear_honest(Q, "Another voice", x=16, z=8.6)
+    elif competitor == "unplaced":
+        s.hear_honest(None, "Another voice", bearing=2.5, quality=0.6)
+    if order == "other-first":
+        s.hear_honest(P, MARK)
+    packet = s.packet()
+    run(rt, packet)
+    return rt
+
+
+@pytest.mark.parametrize("order", ["partner-first", "other-first"])
+@pytest.mark.parametrize("competitor", ["placed", "unplaced"])
+def test_a_simultaneous_competitor_blocks_keeping_in_either_order(order, competitor):
+    rt = _tie(order, competitor)
+    assert MARK not in [k.text for k in rt.continuity.kept]
+    assert any(e.get("reason") == "COMPETING_SPEAKER" for e in rt.continuity.log)
+
+
+def test_alone_the_partner_is_kept_the_positive_control():
+    rt = _tie("partner-first", None)
+    assert MARK in [k.text for k in rt.continuity.kept]
+
+
+@pytest.mark.parametrize("gap_packets,kept", [(29, False), (31, True)])      # 2.9 s and 3.1 s after Q spoke
+def test_the_three_second_competing_boundary(gap_packets, kept):
+    fake, rt, s = _talking("PARTNER")
+    run(rt, s.see(P, 15, 8.5).see(Q, 16, 8.6).hear_honest(Q, "Another voice", x=16, z=8.6).packet())
+    for _ in range(gap_packets - 1):
+        run(rt, s.see(P, 15, 8.5).see(Q, 16, 8.6).packet())
+    run(rt, s.see(P, 15, 8.5).see(Q, 16, 8.6).hear_honest(P, MARK).packet())
+    assert (MARK in [k.text for k in rt.continuity.kept]) is kept
+
+
+def test_a_partner_switch_never_carries_their_words_to_someone_else():
+    fake, rt, s = _talking("PARTNER")
+    assert [k.text for k in rt.continuity.kept] == [FIRST]
+    rt._end_conversation("FAREWELL")
+    rt._start_conversation(Q, None)                                      # now talking with Q
+    for _ in range(5):
+        run(rt, s.see(P, 15, 8.5).see(Q, 16, 8.6).packet())
+    run(rt, s.see(Q, 16, 8.6).hear_honest(Q, "Can you help me?", x=16, z=8.6).packet())
+    assert all(FIRST not in c.prompt for c in fake.calls[-1:])
+    assert not rt.continuity.kept

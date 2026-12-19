@@ -751,6 +751,23 @@ func _lane_horizon(r: Rect2, win: Vector2i, key: String, base: float) -> void:
 			_text(Vector2(x0 + 2, r.end.y - 4), String(recs[i]["data"].get(key, "")), TEXT, 9, x1 - x0 - 3)
 			rects.append(Rect2(x0, r.position.y, x1 - x0, r.size.y))
 	label_rects[key] = rects
+	# The G5b review (D-170 amendment): a HORIZON record is a snapshot taken at a decision; say how old the one
+	# under the playhead is, so a held state is not read as a live one.
+	if key == "L0":
+		var age := horizon_age(recs, playhead_ms)
+		_text(Vector2(r.end.x - 230, r.position.y + 11), age, DIM, 9, 228)
+
+
+## The age of the HORIZON snapshot shown at ``t_ms``: the last record at or before it.
+static func horizon_age(recs: Array, t_ms: int) -> String:
+	var shown := -1
+	for rec in recs:
+		if int(rec["t_ms"]) > t_ms:
+			break
+		shown = int(rec["t_ms"])
+	if shown < 0:
+		return "no decision yet"
+	return "decision at %.1f s, shown %.1f s old" % [shown / 1000.0, (t_ms - shown) / 1000.0]
 
 
 ## G4b (D-103): the Director's interventions, run-level (every observer sees the same markers):

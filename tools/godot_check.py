@@ -432,6 +432,10 @@ def main(argv: list[str] | None = None) -> int:
             result = run_tests(godot, test_filter)
             if result != EXIT_PASSED:
                 return result
+            if not test_filter or test_filter in "review_probes":
+                result = review_probes(godot)
+                if result != EXIT_PASSED:
+                    return result
             if not test_filter or test_filter in "scenario_determinism":
                 result = scenario_checks(godot)
                 if result != EXIT_PASSED:
@@ -970,8 +974,8 @@ def g5a_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     first = {"SB04_a0": {"scenario": "SB04_POLITE_BID", "model": "fake", "options": honest},
              "SB04_a0_b": {"scenario": "SB04_POLITE_BID", "model": "fake", "jitter": 25, "options": honest},
              "SB04_haze": {"scenario": "SB04_POLITE_BID", "model": "fake", "options": {"senses": "A0", "haze": HAZE_ALL}}}
-    for name, options, script in (("SB12_a8_ao", {}, "sb12_follow_over_here.jsonl"),
-                                  ("SB12_a8_a0", {"senses": "A0"}, "sb12_follow_over_here.jsonl"),
+    for name, options, script in (("SB12_a8_ao", {}, "sb12_over_here_fixed_time.jsonl"),   # D-167: the control
+                                  ("SB12_a8_a0", {"senses": "A0"}, "sb12_over_here_fixed_time.jsonl"),
                                   ("SB12_regreet_drop", {}, "sb12_step_away.jsonl"),
                                   ("SB12_regreet_reassoc", {"tracks": "REASSOCIATE"}, "sb12_step_away.jsonl")):
         first[name] = {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4, "viewer": "closed",
@@ -984,6 +988,13 @@ def g5b_specs() -> tuple[dict[str, dict], dict[str, dict]]:
     random sidecar delays)."""
     return {"SB14": {"scenario": "SB14_THREE_OBSERVERS"},
             "SB14_b": {"scenario": "SB14_THREE_OBSERVERS", "jitter": 25},
+            # G5b review (D-167): the escort with its cue on evidence, AO and A0 (whichever outcome happens).
+            "SB12_escort_ao": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                               "viewer": "closed", "options": {},
+                               "participant": {"as": "visitor_x", "entry": "DECLARED", "script": "sb12_follow_over_here.jsonl"}},
+            "SB12_escort_a0": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
+                               "viewer": "closed", "options": {"senses": "A0"},
+                               "participant": {"as": "visitor_x", "entry": "DECLARED", "script": "sb12_follow_over_here.jsonl"}},
             # Part D (D-164): the owner's escort case on A0 with continuity on.
             "SB12_a8_a0_cont": {"scenario": "SB12_HUMAN_VISITOR", "model": "fake", "mode": "LIVE", "weight": 4,
                                 "viewer": "closed", "options": {"senses": "A0", "continuity": "PARTNER"},
@@ -1030,19 +1041,39 @@ def g5b_checks(results: dict) -> tuple[list[str], str]:
         p = parity(a.run_dir, agent)
         problems += [f"SB14 parity: {x}" for x in p["problems"]]
         changed.append(f"{agent} {p.get('perturbed', {}).get('own_snapshots_changed')}")
-    # Part D (D-164): the rear line from behind still reaches exactly one decision; nothing stored.
-    r = results["SB12_a8_a0_cont"]
-    st = (r.summary.get("participant") or {}).get("stimuli")
-    if st is None or not st["valid"]:
-        problems.append(f"SB12_a8_a0_cont: INCONCLUSIVE, its scripted input did not happen: {st and st['reason']}")
-    rows = [x for x in _jsonl(r.run_dir / "sidecar" / "prompts.jsonl") if x["decision_id"].startswith("dec_robot_r_")]
-    holding = [x for x in rows if OWNER_LINE in x["prompt"]]
-    memory = json.loads((r.run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
-    if len(holding) != 1 or OWNER_LINE in json.dumps(memory.get("robot_r", [])):
-        problems.append(f"SB12_a8_a0_cont: the rear line is in {len(holding)} prompts (expected 1) or in memory")
-    cont = (r.summary.get("continuity") or {}).get("robot_r") or {}
-    notes.append(f"Part D on SB-12 (A0, --continuity partner): the line from behind in exactly 1 prompt, never stored; "
-                 f"lines kept {cont.get('KEEP', 0)}, not kept {cont.get('NOT_KEPT', 0)}, clears {cont.get('CLEARED', 0)}")
+    # D-167: the escort with its cue on evidence. Either the moment came (said behind a leading Robot R, the
+    # geometry checked from evaluator truth; on A0 the words in exactly one prompt, AO none) or it never did
+    # (not said; INCONCLUSIVE). Both are accepted outcomes; a cue said without its geometry is not.
+    outcomes = []
+    for name, arm in (("SB12_escort_ao", "AO"), ("SB12_escort_a0", "A0"), ("SB12_a8_a0_cont", "A0+partner")):
+        r = results[name]
+        st = (r.summary.get("participant") or {}).get("stimuli") or {}
+        sc = st.get("scenario") or {}
+        journal_text = (r.run_dir / "journal.jsonl").read_text(encoding="utf-8")
+        said = OWNER_LINE in journal_text
+        rows = [x for x in _jsonl(r.run_dir / "sidecar" / "prompts.jsonl") if x["decision_id"].startswith("dec_robot_r_")]
+        holding = [x for x in rows if OWNER_LINE in x["prompt"]]
+        memory = json.loads((r.run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
+        if OWNER_LINE in json.dumps(memory.get("robot_r", [])):
+            problems.append(f"{name}: the rear line was stored in Robot R's memory")
+        if sc.get("status") == "FAIL":
+            problems.append(f"{name}: the cue was said without its geometry: {sc.get('checks')}")
+        elif sc.get("status") == "PASS":
+            want = 0 if arm == "AO" else 1
+            if len(holding) != want:
+                problems.append(f"{name}: the rear line is in {len(holding)} Robot R prompts, expected {want}")
+            g = sc["checks"][0]
+            outcomes.append(f"{arm}: said behind a leading Robot R ({g['progress_m']} m on, {g['behind_rad']} rad off its "
+                            f"head, {g['range_m']} m), in {len(holding)} prompt(s)")
+        elif said:
+            problems.append(f"{name}: NO_OPPORTUNITY, yet the rear line is in the journal")
+        else:
+            outcomes.append(f"{arm}: no opportunity (Robot R never led within 30 s): not said, INCONCLUSIVE")
+        if not st.get("valid") and sc.get("status") != "INCONCLUSIVE":
+            problems.append(f"{name}: INCONCLUSIVE input: {st.get('reason')}")
+    cont = (results["SB12_a8_a0_cont"].summary.get("continuity") or {}).get("robot_r") or {}
+    notes.append("the escort on evidence (D-167): " + "; ".join(outcomes) + f"; with --continuity partner kept "
+                 f"{cont.get('KEEP', 0)}, not kept {cont.get('NOT_KEPT', 0)}, clears {cont.get('CLEARED', 0)}")
     notes.append(f"B5 (D-62 steps 1-2) on SB-14 {a.journal_sha256[:12]} (twice): each observer's packets as the fixture "
                  f"expects (first saw the speaker: " + ", ".join(f"{o} {v['first_seen_ms']}" for o, v in seen.items())
                  + " ms); alone and together identical; each robot's stream perturbed in turn, only its own outputs "
@@ -1071,7 +1102,8 @@ def g5c_checks(results: dict) -> tuple[list[str], str]:
                         f"shadow agreed {rep['agreed']} / missed {rep['missed']}, {rep['proposals']} proposals "
                         f"({rep['extra']} not followed)")
         for agent, cost in ((r.summary.get("horizon") or {}).get("cost") or {}).items():
-            if cost["p95_us"] is not None and cost["p95_us"] > 1000:
+            # D-170: only a CPU p95 the clock resolves can fail the 1 ms budget; an unresolved one is noted.
+            if cost.get("cpu_status", "RESOLVED") == "RESOLVED" and cost["p95_us"] is not None and cost["p95_us"] > 1000:
                 problems.append(f"{name}: {agent}'s HORIZON update p95 {cost['p95_us']} us > 1 ms (§6.3)")
             if cost["model_calls"]:
                 problems.append(f"{name}: HORIZON made model calls")
@@ -1092,10 +1124,16 @@ def g5c_checks(results: dict) -> tuple[list[str], str]:
                 wrong += 1                                   # Robot R never talked with Z
     if not pair or wrong:
         problems.append(f"SB06 CONTOUR: Y and Z as a group in {pair} of Robot R's cuts, {wrong} placing Robot R wrongly")
-    costs = [c["p95_us"] for name in ("SB06_LONG_WAIT_0", "SB04_a0") for c in
-             ((results[name].summary.get("horizon") or {}).get("cost") or {}).values() if c["p95_us"] is not None]
+    every = [c for name in ("SB06_LONG_WAIT_0", "SB04_a0") for c in
+             ((results[name].summary.get("horizon") or {}).get("cost") or {}).values()]
+    costs = [c["p95_us"] for c in every if c["p95_us"] is not None and c.get("cpu_status", "RESOLVED") == "RESOLVED"]
+    walls = [c["wall_p95_us"] for c in every if c.get("wall_p95_us") is not None]
+    unresolved = sum(1 for c in every if c.get("cpu_status") == "INCONCLUSIVE")
+    clock = (every[0].get("cpu_clock") or {}).get("implementation", "?") if every else "?"
     return problems, ("; ".join(rows) + f"; CONTOUR: Robot R saw Y and Z as a group in {pair} cut(s), always as a bystander; "
-                      f"HORIZON update p95 at most {max(costs) if costs else '?'} us CPU (limit 1000), 0 model calls")
+                      f"HORIZON update p95 at most {max(costs) if costs else '?'} us CPU (limit 1000; clock {clock}"
+                      f"{f', {unresolved} unresolved: INCONCLUSIVE' if unresolved else ''}), "
+                      f"elapsed p95 at most {max(walls) if walls else '?'} us, 0 model calls")
 
 
 def _jsonl(path: Path) -> list[dict]:
@@ -1727,6 +1765,12 @@ def scenario_checks(godot: str) -> int:
         problems += g4c_problems
         g4c2_problems, g4c2_note = g4c2_checks(everything)
         problems += g4c2_problems
+        # G5b review P0 (D-165): every scenario run is a complete trial (no lost agent traffic, no handler
+        # or HORIZON observer error), not only one that reached its time limit.
+        for name, r in sorted(everything.items()):
+            integ = (getattr(r, "summary", None) or {}).get("integrity")
+            if integ is not None and not integ["valid"]:
+                problems.append(f"{name}: invalid run (D-165): {integ['problems'][:2]}")
         g5a_problems, g5a_note = g5a_checks(everything)
         problems += g5a_problems
         g5b_problems, g5b_note = g5b_checks(everything)
@@ -1752,6 +1796,29 @@ def scenario_checks(godot: str) -> int:
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+REVIEW_PROBES = [REPO / "docs" / "gates" / "G5b_review" / "G5b_Participant_Probe.gd"]
+
+
+def review_probes(godot: str) -> int:
+    """The independent reviews' Godot probes, as handed over: exit 0 passes, 3 is the reproduced defect.
+    Headless always; windowed too when a display is available (the G5b defect showed only in a window)."""
+    for probe in REVIEW_PROBES:
+        modes = [["--headless"]] + ([["--resolution", "640x360"]] if os.environ.get("DISPLAY") else [])
+        for mode in modes:
+            code, out = _run([godot, *mode, "--path", str(PROJECT_DIR), "--fixed-fps", "60", "--script", str(probe)],
+                             timeout=300)
+            how = "headless" if mode == ["--headless"] else "windowed"
+            if code != 0:
+                print(f"  FAIL  review probe {probe.name} ({how}) exit {code}; last output:")
+                for line in out.strip().splitlines()[-10:]:
+                    print(f"        {line}")
+                return EXIT_FAILED
+            print(f"  PASS  review probe {probe.name} ({how})")
+        if len(modes) == 1:
+            print(f"  note  {probe.name} windowed not run here (no display): the owner's checklist runs it")
+    return EXIT_PASSED
 
 
 def run_tests(godot: str, test_filter: str) -> int:

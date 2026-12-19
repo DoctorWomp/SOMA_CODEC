@@ -295,3 +295,32 @@ Also run: `tools/ramp_cases.py` (flagged 0) and `--no-repair` (flagged 7); the r
 ### What the owner's PC still has to show
 
 The checklist: the deterministic checks on Windows; the SB-12 escort with a real model in A0, without and with continuity; D-62 step 3 rendered with F3/N3, rotating the foreground body; the Part E timing batches; a look at the new lanes.
+
+## G5b review fixes (2026-12-18)
+
+The independent Windows review ([G5b_review/G5b_INDEPENDENT_REVIEW.md](G5b_review/G5b_INDEPENDENT_REVIEW.md)) recommended holding Sprint 1 acceptance. Its three probes are in the folder as handed over; each was reproduced on main `8fc358e` before any fix: the ANCHOR probe exited 3 (TypeError on a target-only move), the continuity probe kept the partner's words only when the partner came first, and the participant probe passed headless but, windowed (xvfb, gl_compatibility), moved 0 m with the stop on the same tick as each walk.
+
+| Item | Fix | Decision |
+|---|---|---|
+| P0: ANCHOR raises on a target-only move; the run was credited | progress only toward a point; passive layers isolated; handler errors counted; `integrity` per agent; `ab_runs.py` refuses an invalid run | D-165, FN-16 |
+| Rendered scripted input cancelled by idle keys | the script owns the input; real input is a journaled takeover | D-166, FN-17 |
+| The input check passed a hold, a walk away and one wave for two | one-to-one matching, directed progress or a named hold, cancelled moves, unplanned controls | D-167 |
+| The rear cue came from the front | said on evidence (Robot R leading, the participant behind) or NO_OPPORTUNITY, INCONCLUSIVE; the fixed-time fixture kept as the control | D-167 |
+| Retention depended on the order of simultaneous voices; the reason claimed the speaker faced Robot R | every other source in the packet competes; the reason states only the observed facing | D-168 |
+| Cap hits all counted as WHOLE_ANSWER; fallbacks over calls | four cap outcomes; WHOLE_ANSWER only when the decision fell back; fallbacks over eligible decisions | D-169 |
+| The Windows CPU clock cannot resolve 1 ms; the viewer's snapshot age | CPU and elapsed time apart, the clock named, INCONCLUSIVE when unresolved; "decision at N s, shown M s old" | D-170 |
+
+Not built: a replay-only packet timeline in the viewer (planned). No default changed; no live routing changed; PRISM work stays on offline fixtures until the owner's rendered integrity checks pass.
+
+### The checks
+
+`uv run python tools/check.py --require-godot` (cloud, Godot 4.7.2): **all checks passed**:
+- Python: 1257 passed, 2 skipped (the review's ANCHOR and continuity probes among them);
+- Godot: **109 tests passed** (three new), 13,017 journal lines, packets, action results and link messages match the contracts; the review's participant probe PASS headless (windowed under xvfb: PASS, run separately);
+- 54 scenario runs, every one with valid integrity. `G5b:` the escort on evidence: AO no opportunity (Robot R never led within 30 s with the fake model: not said, INCONCLUSIVE); A0 said behind a leading Robot R (1.12 m on, 2.72 rad off its head, 2.63 m), in 1 prompt; A0 with continuity the same, kept 0, not kept 3. `G5c:` HORIZON's CPU p95 at most 570 us (Linux clock, resolved).
+
+**Defaults:** the 17 default setups compared with main's (SB-04 demo, fake, `director_tour`, `show_me_stay`, A0; SB-05; SB-06 demo and fake; SB-07; SB-08; SB-09; SB-10; SB-11 demo, fake and `sign_booth_c`; SB-12 tape AO and A0): every journal byte-identical, and every `prompts.jsonl` of the ten re-run here identical. The SB-12 escort fixture's journal changes by design (its cue now waits for evidence); the fixed-time control keeps the old one.
+
+### What the owner's PC still has to show
+
+[G5b2_OWNER_CHECKLIST.md](G5b2_OWNER_CHECKLIST.md): the probes on Windows, windowed included; the SB-12 control and escort with F3/N3 (a valid rear cue, or INCONCLUSIVE); the timing batches under new names with the corrected integrity check; the cost lines with the Windows clock named; the viewer's snapshot age.

@@ -250,6 +250,15 @@ uv run python tools/horizon_replay.py latest --parity --perturb robot_quadruped 
 
 Every run writes `horizon/cuts.jsonl` (each decision's L0 ANCHOR, L8 TRAIL and, from G5c, L1 to L5 in shadow) and `horizon/inputs.jsonl`; `horizon_replay.py` rebuilds every cut from the journal, alone or `--concurrent`, and runs D-62's steps 1 and 2 (D-155 to D-163). Nothing in `horizon/` reaches an agent: the journals and prompts are main's. `summary.json` `horizon` has FOCUS's shadow wakes against the live triggers and the cost per update. `--foreground robot_wheeled` makes one SB-14 body model-driven (D-62 step 3). The layer viewer draws the lanes.
 
+**The G5b review fixes (D-165 to D-170).** Every run's `summary.json` has `integrity`: per agent the packets the world delivered against those received, HORIZON errors and sidecar handler errors; an INVALID run makes `run_scenario.py` exit non-zero and `ab_runs.py` exit 1. A participant script owns the input: touching the keyboard or mouse in its window is a takeover (journaled; the input is invalid). A script step with `when` is said on evidence or journaled NO_OPPORTUNITY (INCONCLUSIVE). `horizon.cost` reports the CPU clock and the elapsed time apart (`cpu_status` INCONCLUSIVE when the clock cannot resolve, as on Windows). The review's probes run as handed over:
+
+```bash
+uv run python docs/gates/G5b_review/G5b_Anchor_Probe.py
+uv run python docs/gates/G5b_review/G5b_Continuity_Order_Probe.py
+"$GODOT_BIN" --headless --path godot_app --fixed-fps 60 --script "$PWD/docs/gates/G5b_review/G5b_Participant_Probe.gd"
+```
+
+
 ```bash
 uv run python tools/run_scenario.py SB12_HUMAN_VISITOR --seat participant --as visitor_x --model fake --senses a0 --continuity partner --participant-script godot_app/tests/fixtures/participant/sb12_follow_over_here.jsonl
 ```

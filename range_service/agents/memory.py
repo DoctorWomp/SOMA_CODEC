@@ -88,7 +88,9 @@ class AgentMemory:
         }
         if self.formed_in_fn is not None:
             who = subject if subject is not None else (item["audience_present"][0] if len(item["audience_present"]) == 1 else None)
-            item["formed_in"] = self.formed_in_fn(who, now_ms)
+            formed = self.formed_in_fn(who, now_ms)
+            if formed is not None:                      # None: the observer failed (D-165); the item is as before
+                item["formed_in"] = formed
         self.items.append(item)
         self.tags[item["memory_id"]] = set(tags or ())
         return item
@@ -102,7 +104,9 @@ class AgentMemory:
             return None
         item["memory_id"] = f"mem_{self.agent_id}_{self._seq:05d}"
         if self.formed_in_fn is not None:
-            item["formed_in"] = self.formed_in_fn(speech_item.get("track_id") or item["shared_by"], item["observed_at_ms"])
+            formed = self.formed_in_fn(speech_item.get("track_id") or item["shared_by"], item["observed_at_ms"])
+            if formed is not None:
+                item["formed_in"] = formed
         self.items.append(item)
         participants = {item["shared_by"]} if item["shared_by"] else set()
         self.tags[item["memory_id"]] = set(topics) | participants

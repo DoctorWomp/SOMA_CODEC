@@ -42,7 +42,7 @@ class Kept:
     at_ms: int
     expires_ms: int
     situation: dict[str, Any]
-    why: str = "your conversation partner, facing you, no one else speaking"
+    why: str = "your conversation partner, you were facing them, no one else speaking; whether they faced you is not known"
 
 
 @dataclass
@@ -56,13 +56,15 @@ class Continuity:
     _others_ms: list[tuple[str | None, int]] = field(default_factory=list)
 
     def consider(self, line: dict[str, Any], *, partner: str | None, facing: bool, last_exchange_ms: int | None,
-                 since_ms: int | None, possibly_same: bool, now_ms: int) -> bool:
-        """Keep this heard line's words? Records the answer and its reason either way."""
+                 since_ms: int | None, possibly_same: bool, now_ms: int, simultaneous: list[Any] = ()) -> bool:
+        """Keep this heard line's words? Records the answer and its reason either way. ``simultaneous``: the
+        sources of every other line heard in the same packet (a track, or a voice it could not place), so
+        the answer never depends on the order the packet lists them in (the Windows review, D-168)."""
         speaker = line.get("track_id")
         if not self.enabled:
             return False
-        competing = [s for s, t in self._others_ms if s != speaker and now_ms - t <= self.cfg["competing_ms"]]
-        self._others_ms = [(s, t) for s, t in self._others_ms if now_ms - t <= self.cfg["competing_ms"]] + [(speaker, now_ms)]
+        competing = [s for s, t in self._others_ms if s != speaker and now_ms - t <= self.cfg["competing_ms"]] + \
+            [s for s in simultaneous if s != speaker or s is None]
         reason = None
         if partner is None or speaker is None or speaker != partner:
             reason = "NOT_THE_PARTNER"
@@ -82,6 +84,13 @@ class Continuity:
                               {"partner": partner, "conversation_since_ms": since_ms}))
         del self.kept[:-self.cfg["max_lines"]]
         return True
+
+    def heard(self, sources: list[Any], now_ms: int) -> None:
+        """After a packet's lines were all considered: they are recent speech for the next packets."""
+        if not self.enabled:
+            return
+        self._others_ms = [(s, t) for s, t in self._others_ms if now_ms - t <= self.cfg["competing_ms"]] + \
+            [(s, now_ms) for s in sources]
 
     def clear(self, why: str, now_ms: int) -> None:
         if self.kept:

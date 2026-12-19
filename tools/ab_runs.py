@@ -96,23 +96,28 @@ def lines(rows: list[dict]) -> list[str]:
     def pct(v):
         return "–" if v is None else f"{round(100 * v)}%"
     out = ["| Arm | Runs | Robot R calls | Robot R timeouts (share; target <= 10%) | Robot R total p95 ms | "
-           "Gen tokens p50 / max | Cut at the cap (salvaged) | What the cut answers lost | Fallbacks | "
+           "Gen tokens p50 / max | Cut at the cap (salvaged) | Cut outcomes: intact / salvaged / invalid / other | "
+           "What the cut answers lost | Fallbacks | "
            "NPC: timeouts (share), p95 ms vs deadline | Other programs MiB (max) | Free after start MiB (min) | "
-           "Runs with a VRAM warning |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "Runs with a VRAM warning |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         npc = "; ".join(f"{t}: {v['timeouts']} of {v['calls']} ({pct(v['timeout_share'])}), p95 {f(v['total_ms_p95'])} vs "
                         f"{f(v['deadline_ms'])}" for t, v in r["npc"].items()) or "–"
         lost = ", ".join(f"{k} {v}" for k, v in (r.get("cut_lost") or {}).items()) or "–"
+        co = r.get("cut_outcomes") or {}
+        outs = " / ".join(f(co.get(k)) for k in ("VALID_INTACT", "VALID_SALVAGED", "INVALID", "OTHER")) if co else "–"
         out.append(f"| {r['arm']} | {r['runs']} | {r['calls']} | {r['timeouts']} ({pct(r['timeout_share'])}) | "
                    f"{f(r['total_ms_p95'])} | {f(r['generated_tokens_p50'])} / {f(r['generated_tokens_max'])} | "
-                   f"{f(r.get('cut_at_cap'))} ({f(r.get('cut_salvaged'))}) | {lost} | {f(r.get('fallbacks'))} | "
+                   f"{f(r.get('cut_at_cap'))} ({f(r.get('cut_salvaged'))}) | {outs} | {lost} | {f(r.get('fallbacks'))} | "
                    f"{npc} | {f(r['vram']['other_programs_mib_max'])} | "
                    f"{f(r['vram']['free_after_start_mib_min'])} | {r['vram_warnings']} |")
     return out
 
 
 def fallback_share(row: dict) -> float | None:
-    return round(row["fallbacks"] / row["calls"], 3) if row.get("calls") and row.get("fallbacks") is not None else None
+    """Fallback decisions over eligible decisions (D-169: a repair call never dilutes it; FN1_HELD is no fallback)."""
+    n = row.get("decisions") if row.get("decisions") is not None else row.get("calls")
+    return round(row["fallbacks"] / n, 3) if n and row.get("fallbacks") is not None else None
 
 
 def d87_verdict(row: dict, complete: bool) -> str:
@@ -140,6 +145,17 @@ def ledger_lines(batch: str, planned: list[tuple[str, str]], done: dict[str, Pat
         out.append(f"| {arm} | {len(ids)}: {', '.join(ids)} | {len(comp)}: {', '.join(comp) or '–'} | "
                    f"{len(fail)}: {'; '.join(fail) or '–'} |")
     return out
+
+
+def check_run(result) -> None:
+    """Raise RunError unless the run is a complete trial: Godot ended cleanly, it wrote a summary, and
+    (D-165) no agent lost traffic, no handler or HORIZON observer raised and the sidecar had no problem."""
+    if result.exit_code != 0 or result.godot_errors or not (result.run_dir / "summary.json").is_file():
+        raise RunError(f"Godot exit {result.exit_code}; errors {result.godot_errors[:1]}")
+    integ = result.summary.get("integrity") or {}
+    if not integ.get("valid", False) or result.summary.get("sidecar_problems"):
+        why = (integ.get("problems") or result.summary.get("sidecar_problems") or ["no integrity record"])[0]
+        raise RunError(f"invalid run (D-165): {why}")
 
 
 def run_batch(planned: list[tuple[str, str]], run_one) -> tuple[dict[str, Path], dict[str, str]]:
@@ -215,8 +231,7 @@ def main(argv: list[str] | None = None) -> int:
                           resolution=None if args.headless else args.resolution, render_preset=args.render_preset,
                           conditions=ARMS[arm], timeout_s=900, out_dir=REPO / "runs" / rid)
         result = asyncio.run(run_scenario(opts))
-        if result.exit_code != 0 or result.godot_errors or not (result.run_dir / "summary.json").is_file():
-            raise RunError(f"Godot exit {result.exit_code}; errors {result.godot_errors[:1]}")
+        check_run(result)
         rc = result.summary.get("robot_calls") or {}
         o = rc.get("outcomes") or {}
         print(f"  {rid}: Robot R {rc.get('calls')} calls, "

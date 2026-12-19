@@ -172,6 +172,12 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-162 | L5 CONTOUR v0: conversation groups from turn-taking and proximity, earshot, place, audience, lines, soft route preferences (G5c C3, HS-17) | PROPOSED (2026-12-17) |
 | D-163 | The layer viewer's HORIZON lanes fill in; HORIZON's cost measured against §6.3 (G5c C4) | PROPOSED (2026-12-17) |
 | D-164 | Conversational continuity with an established partner, opt-in (`--continuity partner`) (Part D) | PROPOSED (2026-12-17) |
+| D-165 | A run is valid only when every agent's traffic arrived and no passive layer or handler failed; a passive layer's error never reaches the agent (G5b review P0) | PROPOSED (2026-12-18) |
+| D-166 | A participant script owns the input for its whole run; real input is a takeover, journaled, and invalidates the input (G5b review, FN-17) | PROPOSED (2026-12-18) |
+| D-167 | Stimulus checks v2: one-to-one matching, directed progress or a named hold, unplanned controls; the escort cue said on evidence, the fixed-time fixture kept as the control (G5b review) | PROPOSED (2026-12-18) |
+| D-168 | Continuity: competing speech is every other source in the same packet plus recent other speakers, whatever the order; the reason states only the observed facing (amends D-164) | PROPOSED (2026-12-18) |
+| D-169 | Cap hits split by outcome (valid intact, valid salvaged, invalid, other); WHOLE_ANSWER only when the decision fell back; fallback share per eligible decision (amends D-147) | PROPOSED (2026-12-18) |
+| D-170 | HORIZON's cost: thread CPU and high-resolution elapsed time apart, the CPU clock named, an unresolved distribution INCONCLUSIVE; the viewer says how old its HORIZON snapshot is (amends D-163) | PROPOSED (2026-12-18) |
 
 ---
 
@@ -1915,3 +1921,50 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - Kept: the source, the words, why, the situation and the expiry, at most 3 lines; cleared at a partner change, an uncertain identity (the partner lost from view or back re-associated), the end of the interaction, or the timeout. Never memory, an episode card or retelling: the DECISION line shows them labelled "never repeat them to anyone else". Counting an exchange (D-139) is unchanged.
 - **Records:** `sidecar/continuity.jsonl` (each KEEP or NOT_KEPT with its reason, each clear) and `summary.json` `continuity`. Settings in `configs/horizon.yaml` `continuity`.
 - **Tests:** `tests/test_continuity.py` (a two-turn follow-up in both arms, a partner talking to someone else, a rear broadcast reaching exactly one decision, a lookalike return, an interaction boundary, a timeout); `godot_check.py` runs the owner's escort case on SB-12 LIVE with it on.
+
+## D-165 — A run is valid only when every agent's traffic arrived and no passive layer or handler failed; a passive layer's error never reaches the agent (G5b review P0)
+**Status:** PROPOSED (2026-12-18), the G5b review fixes.
+
+- **Why:** the review's paired timing batches lost agent traffic after ANCHOR raised on a target-only MOVE_TO (FN-16); the exception went through the runtime into the sidecar's handler, 196 times in two runs, and both runs were credited as complete.
+- ANCHOR measures progress to a point only when the command has one (a target-only move reads FOLLOWING_TARGET). Every HORIZON call goes through one guard: an exception is recorded once (`at_ms`, the method, the error), that observer stops, and the agent goes on. The sidecar's handler catches any other exception per message, counts it and records the first five as problems.
+- `summary.json` `integrity`: per agent, packets the world delivered against packets received (LIVE allows a missing head of at most 500 ms before the first received packet, while the link comes up, and a missing tail within 300 ms), HORIZON errors and handler errors; `valid` false on any of them. `run_scenario.py` prints INVALID RUN and exits non-zero; `ab_runs.py` refuses the run (exit 1); `godot_check.py` requires every scenario run valid.
+- **Tests:** `tests/test_run_integrity.py` (target-only, unresolved and resolved points, blocked, retarget, cancel; an exploding observer; an injected handler fault; the integrity rules; `ab_runs.check_run`); `tests/test_g5b_review_probes.py` runs the review's ANCHOR probe.
+
+## D-166 — A participant script owns the input for its whole run; real input is a takeover, journaled, and invalidates the input (G5b review, FN-17)
+**Status:** PROPOSED (2026-12-18), the G5b review fixes.
+
+- **Why:** in a window, `_process` polled the idle keyboard after the script's step and submitted a YIELD on the same tick as each scripted MOVE_TO (FN-17); headless runs skip the poll, so the suite passed.
+- While a loaded script has authority, idle hardware input does nothing; a non-zero move, an acting key (Enter, G, 1 to 9) ends the script: `participant_script_takeover` (MANUAL_INPUT) is journaled, a notice is shown, and the stimulus check marks the input invalid. Mouse look is ignored during the script. Esc and Tab still free the cursor.
+- **Tests:** Godot `test_script_owns_input_while_idle_keys_are_polled_g5b` (the first and the last queued walk reach their goals with idle polling; a key press is a takeover); the review's participant probe in `godot_check.py`, headless and, with a display, windowed.
+
+## D-167 — Stimulus checks v2: one-to-one matching, directed progress or a named hold, unplanned controls; the escort cue said on evidence, the fixed-time fixture kept as the control (G5b review)
+**Status:** PROPOSED (2026-12-18), the G5b review fixes.
+
+- **Why:** the review found 9/9 input PASS while the visitor stood in front of a stationary robot; a walk away from its target and one wave for two steps also passed.
+- Steps match journal events one to one (each event used once); a MOVE_TO cancelled by a YIELD on the same tick fails; `walk_toward` needs at least 0.3 m of progress toward where the target was, or is reported as a HOLD (both ends within stop + 0.3 m), never as a follow. An executed MOVE_TO, YIELD, SPEAK or GESTURE no step asked for, or a takeover, makes the input invalid.
+- A step may carry `when` (`behind`, `min_progress_m`, `max_m`, `timeout_s`): the host says it only when the target has moved that far, is still moving, the participant is at least 2.0 rad off its head direction and within range, and journals `participant_cue` OK with the pose, or NO_OPPORTUNITY at the timeout. The checker re-derives the geometry from packets (0.25 rad sampling tolerance). NO_OPPORTUNITY is INCONCLUSIVE, never a pass or a fail.
+- `sb12_follow_over_here.jsonl` uses the cue; `sb12_over_here_fixed_time.jsonl` is the old fixed-time fixture, the deterministic control for G5a's delivery checks. `summary.json` `participant.stimuli` adds `holds`, `unplanned`, `takeover_ms` and `scenario` (checks, status).
+- **Tests:** `tests/test_stimulus_checks.py`; Godot `test_cue_is_said_on_evidence_or_reported_missing_g5b`; `godot_check.py` runs the escort in AO, A0 and A0 with continuity and accepts either outcome, with the words in 0 (AO) or 1 (A0) prompts when the cue came.
+
+## D-168 — Continuity: competing speech is every other source in the same packet plus recent other speakers, whatever the order; the reason states only the observed facing (amends D-164)
+**Status:** PROPOSED (2026-12-18), the G5b review fixes.
+
+- **Why:** with a partner's line and a competing line at the same onset, the partner's words were kept when the partner came first in the packet and not when it came second (FN-18): `consider()` saw only the lines already processed.
+- `_honest_lines` reads the conversation state once before the packet, passes each line the other sources in the same packet (an unplaced voice counts), and updates the speaker history after the packet (`heard`). The 3 s window for recent other speakers is unchanged. No sorting, no evaluator addressee.
+- The KEEP reason says "you were facing them; whether they faced you is not known" (only the listener's facing is observed).
+- **Tests:** `tests/test_continuity.py` (both orders, placed and unplaced competitors, the solo positive control, 2.9 s and 3.1 s, a partner switch); `tests/test_g5b_review_probes.py` runs the review's order probe.
+
+## D-169 — Cap hits split by outcome (valid intact, valid salvaged, invalid, other); WHOLE_ANSWER only when the decision fell back; fallback share per eligible decision (amends D-147)
+**Status:** PROPOSED (2026-12-18), the G5b review fixes.
+
+- **Why:** the provider's length flag marks a cap hit before validity is known; `robot_breakdown` counted every unsalvaged cap hit as WHOLE_ANSWER, including complete valid answers ending at the cap and cut calls whose repair succeeded.
+- `cut_outcomes`: VALID_INTACT, VALID_SALVAGED, INVALID, OTHER per cut call; WHOLE_ANSWER only for an invalid cut call whose decision fell back (FN1_HELD is not a fallback). `ab_runs.py` shows the four counts and divides fallbacks by eligible decisions (decisions minus FN1-held), not calls; an old row without decisions still uses calls.
+- **Tests:** `tests/test_lean_answers.py` (a whole answer at the cap, a salvaged one, a cut call then a valid repair, a lost decision; the share's denominator).
+
+## D-170 — HORIZON's cost: thread CPU and high-resolution elapsed time apart, the CPU clock named, an unresolved distribution INCONCLUSIVE; the viewer says how old its HORIZON snapshot is (amends D-163)
+**Status:** PROPOSED (2026-12-18), the G5b review fixes.
+
+- **Why:** on Windows the thread CPU clock reads 0 or 15,625 us, so the 1 ms p95 budget could be neither met nor missed.
+- Each update records `thread_time_ns` and `perf_counter_ns` apart. `horizon.cost` per agent: `p95_us` and `max_us` (CPU), `wall_p95_us` and `wall_max_us` (elapsed), `cpu_clock` (implementation, resolution) and `cpu_status`: RESOLVED, INCONCLUSIVE (a clock coarser than 100 us, or samples mostly 0 with the rest at least 10 ms) or NOT RUN. `godot_check.py` fails only a RESOLVED CPU p95 above 1 ms and reports the elapsed p95.
+- The layer viewer's L0 lane says "decision at N s, shown M s old": a HORIZON record is a decision-time snapshot. A replay-only packet timeline is not built (planned).
+- **Tests:** `tests/test_horizon_cost_clock.py`; Godot `test_horizon_snapshot_age_label_g5b`.

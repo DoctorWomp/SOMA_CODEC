@@ -62,7 +62,9 @@ class Anchor:
         self.pose = dict(packet["observer_pose"])
         self.pose_ms = int(packet["sim_time_ms"])
         self.self_motion = packet.get("self_motion")
-        if self.command is not None:
+        # A target-only MOVE_TO (follow a person) has no point to measure progress toward: FOLLOWING_TARGET
+        # (G5b review P0: _left(None) raised inside a passive layer and broke the agent's connection).
+        if self.command is not None and self.command.get("goal") is not None:
             left = self._left(self.command["goal"])
             if left < self.command["best_left_m"] - NO_PROGRESS_M:
                 self.command["best_left_m"] = left
