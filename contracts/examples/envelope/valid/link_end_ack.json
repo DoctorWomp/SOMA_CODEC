@@ -8,6 +8,6 @@
   "sent_at_unix_ms": 1797000000004,
   "payload": {
     "phase": "ACK",
-    "received": {"robot_r": 900, "visitor_y": 900}
+    "received": [{"agent_id": "robot_r", "count": 900}, {"agent_id": "visitor_y", "count": 900}]
   }
 }

@@ -663,27 +663,47 @@
           ]
         },
         "sent": {
-          "description": "END: world.observation packets the world sent per agent.",
-          "type": "object",
-          "maxProperties": 64,
-          "propertyNames": {
-            "$ref": "common.schema.json#/$defs/id"
-          },
-          "additionalProperties": {
-            "type": "integer",
-            "minimum": 0
+          "description": "END: world.observation packets the world sent, per agent.",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "agent_id",
+              "count"
+            ],
+            "properties": {
+              "agent_id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         },
         "received": {
-          "description": "ACK: world.observation packets the sidecar received per agent.",
-          "type": "object",
-          "maxProperties": 64,
-          "propertyNames": {
-            "$ref": "common.schema.json#/$defs/id"
-          },
-          "additionalProperties": {
-            "type": "integer",
-            "minimum": 0
+          "description": "ACK: world.observation packets the sidecar received, per agent.",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "agent_id",
+              "count"
+            ],
+            "properties": {
+              "agent_id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         },
         "dropped": {

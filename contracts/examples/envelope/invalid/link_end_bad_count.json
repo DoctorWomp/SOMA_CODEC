@@ -7,6 +7,6 @@
   "source": "godot_world",
   "payload": {
     "phase": "END",
-    "sent": {"robot_r": -1}
+    "sent": [{"agent_id": "robot_r", "count": -1}]
   }
 }

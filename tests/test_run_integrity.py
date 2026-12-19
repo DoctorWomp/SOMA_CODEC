@@ -141,7 +141,7 @@ def _sidecar(agent: str, times: list[int], handler_errors: int = 0, end: dict | 
     dropped. ``ages``: packet ages at receipt, ms."""
     return SimpleNamespace(received=[{"type": "world.observation", "payload": {"observer_id": agent, "sim_time_ms": t}}
                                      for t in times], handler_errors=handler_errors,
-                           link_end=end if end is not None else {"phase": "END", "sent": {}, "dropped": 0, "send_failed": 0},
+                           link_end=end if end is not None else {"phase": "END", "sent": [], "dropped": 0, "send_failed": 0},
                            packet_ages={agent: ages} if ages is not None else {})
 
 
@@ -217,16 +217,16 @@ def test_a_run_without_the_end_handshake_is_invalid():
 
 def test_messages_the_world_dropped_or_failed_to_send_are_problems():
     for key in ("dropped", "send_failed"):
-        end = {"phase": "END", "sent": {}, "dropped": 0, "send_failed": 0}
+        end = {"phase": "END", "sent": [], "dropped": 0, "send_failed": 0}
         end[key] = 3
         r = run_integrity(_journal("visitor_x", T), _sidecar("visitor_x", T, end=end), _rt(), "LIVE")
         assert not r["valid"], key
 
 
 def test_the_world_s_sent_count_is_compared_with_what_arrived():
-    end = {"phase": "END", "sent": {"visitor_x": len(T)}, "dropped": 0, "send_failed": 0}
+    end = {"phase": "END", "sent": [{"agent_id": "visitor_x", "count": len(T)}], "dropped": 0, "send_failed": 0}
     assert run_integrity(_journal("visitor_x", T), _sidecar("visitor_x", T, end=end), _rt(), "LIVE")["valid"]
-    end["sent"]["visitor_x"] = len(T) + 4
+    end["sent"][0]["count"] = len(T) + 4
     assert not run_integrity(_journal("visitor_x", T), _sidecar("visitor_x", T, end=end), _rt(), "LIVE")["valid"]
 
 

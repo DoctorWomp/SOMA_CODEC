@@ -276,7 +276,8 @@ class Sidecar:
         elif kind == "link.end" and payload["phase"] == "END":
             # S2-1: every message the world sent before END has arrived (one ordered connection); say what came.
             self.link_end = dict(payload)
-            await self._send(ws, "link.end", {"phase": "ACK", "received": dict(self._obs_received)})
+            await self._send(ws, "link.end", {"phase": "ACK", "received": [
+                {"agent_id": a, "count": n} for a, n in sorted(self._obs_received.items())]})
         elif kind == "director.request":
             await self._director_request(ws, env)
         elif kind == "director.intervention":

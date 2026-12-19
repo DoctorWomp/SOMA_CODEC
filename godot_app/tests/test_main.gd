@@ -1654,7 +1654,10 @@ func test_link_drains_before_the_end_s2a() -> String:
 	if not acked:
 		return "no link.end ACK within %d ms (status %s, stats %s)" % [LinkClient.DRAIN_TIMEOUT_MS, link.status, link.stats]
 	# The test sidecar serves every Godot test, so its count includes earlier tests' packets: at least this one's.
-	var got := int(ack.get("received", {}).get("robot_legged", -1))
+	var got := -1
+	for row in ack.get("received", []):
+		if String(row["agent_id"]) == "robot_legged":
+			got = int(row["count"])
 	if sent <= 0 or got < sent:
 		return "the ACK should count at least what this client sent (%d received, %d sent)" % [got, sent]
 	if after != sent:

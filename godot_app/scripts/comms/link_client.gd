@@ -219,9 +219,9 @@ func drain(timeout_ms := DRAIN_TIMEOUT_MS) -> bool:
 	ended = true
 	if status != "CONNECTED":
 		return false
-	var counts := {}
+	var counts := []
 	for agent_id in agents:
-		counts[agent_id] = int(obs_sent.get(agent_id, 0))
+		counts.append({"agent_id": agent_id, "count": int(obs_sent.get(agent_id, 0))})
 	_enqueue(_envelope("link.end", {"phase": "END", "sent": counts, "dropped": int(stats["dropped"]),
 		"send_failed": int(stats["send_failed"])}))
 	var deadline := Time.get_ticks_msec() + timeout_ms

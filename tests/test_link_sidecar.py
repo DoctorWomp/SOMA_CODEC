@@ -278,7 +278,7 @@ def test_link_end_is_acknowledged_with_what_arrived_and_packets_have_an_age(tmp_
                 env = json.loads(envelope("world.observation", packet("robot_legged", [], tick=600 + 6 * k), tick=600 + 6 * k))
                 env["sent_at_unix_ms"] = int(_time.time() * 1000) - 50
                 await ws.send(json.dumps(env))
-            end = json.loads(envelope("link.end", {"phase": "END", "sent": {"robot_legged": 3}, "dropped": 0,
+            end = json.loads(envelope("link.end", {"phase": "END", "sent": [{"agent_id": "robot_legged", "count": 3}], "dropped": 0,
                                                    "send_failed": 0}, tick=700))
             await ws.send(json.dumps(end))
             reply = None
@@ -288,6 +288,6 @@ def test_link_end_is_acknowledged_with_what_arrived_and_packets_have_an_age(tmp_
         return sidecar, reply
     sidecar, reply = run(go())
     assert not contracts.problems("envelope", reply) and reply["sent_at_unix_ms"] > 0
-    assert reply["payload"] == {"phase": "ACK", "received": {"robot_legged": 3}}
-    assert sidecar.link_end["sent"] == {"robot_legged": 3}
+    assert reply["payload"] == {"phase": "ACK", "received": [{"agent_id": "robot_legged", "count": 3}]}
+    assert sidecar.link_end["sent"] == [{"agent_id": "robot_legged", "count": 3}]
     assert len(sidecar.packet_ages["robot_legged"]) == 3 and all(a >= 50 for a in sidecar.packet_ages["robot_legged"])

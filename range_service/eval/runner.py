@@ -362,7 +362,7 @@ def run_integrity(journal: list[dict[str, Any]], sidecar: Any, runtimes: dict[st
         missing = [t for t in times if t not in got
                    and not (mode == "LIVE" and (first_got is None or t < first_got) and t <= HEAD_GRACE_MS)]
         gaps = sorted(expected - set(times))
-        sent = (end or {}).get("sent", {}).get(aid) if end else None
+        sent = next((row["count"] for row in (end or {}).get("sent") or [] if row["agent_id"] == aid), None)
         agents[aid] = {"delivered": len(times), "received": len(got & set(times)), "missing": len(missing),
                        "expected": len(expected), "coverage_missing": len(gaps),
                        "last_delivered_ms": max(times) if times else None,
