@@ -294,3 +294,30 @@ def test_cue_progress_allows_one_packet_of_sampling():
     assert near["status"] == "PASS" and near["progress_m"] == 0.9
     short = said_at(6850)           # 0.8 m: the moment had not come
     assert short["status"] == "FAIL"
+
+
+def test_going_means_moving_at_the_cue_not_over_half_a_second():
+    """Sprint 2a: the controller fires on the target's instantaneous speed (> 0.2 m/s). The full check's guided A0
+    escort said its cue as Robot R slowed into a corner of its route: still moving, but under 0.1 m in the 500 ms
+    before. 'Going' is now the speed over the 200 ms around the cue (at least 0.1 m/s); a target that has stopped
+    still fails."""
+    def said(speed_before, speed_after):
+        j = J()
+        x = 15.0
+        for t in range(0, 20001, 100):
+            if 6000 < t <= 9000:
+                x += 0.1                                     # 1 m/s from 6 s to 9 s: progress 3 m
+            elif 9000 < t <= 9800:
+                x += speed_before * 0.1 if t > 9600 else 0.0  # a pause, then slow again just before the cue
+            elif t > 9800:
+                x += speed_after * 0.1
+            j.pose(t, "robot_r", x, 10.0, yaw=-math.pi / 2)
+            j.pose(t, "visitor_x", x - 2.0, 10.0)
+        j.add("SCENARIO_EVENT", 9800, "visitor_x", {"event_type": "participant_cue", "actor_id": "visitor_x",
+                                                  "reason_code": "OK", "index": 1})
+        j.said(9800, "visitor_x", CUE["text"])
+        return st.stimulus_checks(j.journal(), [CUE], "visitor_x")["scenario"]["checks"][0]
+    slow = said(0.3, 0.3)          # 0.3 m/s at the cue after a pause: under 0.1 m in the 500 ms before
+    assert slow["going"] and slow["status"] == "PASS"
+    stopped = said(0.0, 0.0)
+    assert not stopped["going"] and stopped["status"] == "FAIL"

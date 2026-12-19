@@ -49,6 +49,8 @@ ARRIVE_SLACK_M = 0.3            # a walker stops about 0.2 m short of its point 
 CLAIM_MS = 300                  # a step's own request is resolved within this of its time
 CUE_BEHIND_RAD = 2.0            # as the participant controller (participant_controller.gd)
 CUE_TOLERANCE_RAD = 0.25        # packets are 100 ms apart: the head may have turned a little since
+GOING_WINDOW_MS = 200           # "still moving" at the cue: the speed over two packets ...
+GOING_MIN_SPEED = 0.1           # ... at least half the controller's 0.2 m/s
 CUE_PROGRESS_TOL_M = 0.15       # ... and the target may have moved up to a packet's worth (1.5 m/s x 100 ms) unseen
 STOP_SETTLE_MS = 500            # sprint 2a R2: a stopped body has come to rest this long after the stop ...
 STOP_STILL_M = 0.2              # ... and moves less than this over the next second
@@ -293,12 +295,17 @@ def _cue_geometry(journal: list[dict[str, Any]], step: dict[str, Any], cue: dict
         return out
     t = cue["sim_time_ms"]
     tp, mp = _poses(journal, target), _poses(journal, avatar)
-    start, now, before, me = _pose_at(tp, armed_ms), _pose_at(tp, t), _pose_at(tp, t - 500), _pose_at(mp, t)
+    start, now, before, me = _pose_at(tp, armed_ms), _pose_at(tp, t), _pose_at(tp, t - GOING_WINDOW_MS), _pose_at(mp, t)
+    after = _pose_at(tp, t + GOING_WINDOW_MS)
     if None in (start, now, before, me):
         out.update(status=INCONCLUSIVE, detail="no pose for the target or the participant at the cue")
         return out
     progress = math.dist(_xz(start), _xz(now))
-    going = math.dist(_xz(before), _xz(now)) >= 0.1
+    # Sprint 2a: the controller fires on the target's instantaneous speed (> 0.2 m/s); packets give the speed over
+    # the 200 ms before or after the cue, judged at half that (sampling). A target that has stopped still fails.
+    span = GOING_WINDOW_MS / 1000
+    speeds = [math.dist(_xz(before), _xz(now)) / span] + ([math.dist(_xz(now), _xz(after)) / span] if after else [])
+    going = max(speeds) >= GOING_MIN_SPEED
     dx, dz = me["x"] - now["x"], me["z"] - now["z"]
     head = now["yaw_rad"] + now.get("head_yaw_rad", 0.0)
     off = abs((math.atan2(-dx, -dz) - head + math.pi) % (2 * math.pi) - math.pi)
