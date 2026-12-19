@@ -24,6 +24,7 @@ A checklist is YAML (contract in this docstring, checked on load):
         accept:   [CRITERION, ...]  # all must hold for PASS (a run item also needs its summary.json)
         inconclusive_if: [CRITERION, ...]   # any holding makes the item INCONCLUSIVE (the stimulus never came)
         report:   [dotted.path, ...]        # values copied into results.json (numbers and short codes only)
+        report_from: results/ab/X.json      # report from this typed file instead of the run's summary.json
         collect:  [glob, ...]       # files (relative to the repo) copied into the evidence, privacy-filtered
         look_for: ...               # OWNER: what the person checks
 
@@ -464,8 +465,12 @@ def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path, local: 
         bad = [c for c in checks if not c["holds"]]
         status, reason = FAIL, "; ".join(f"{c['criterion']}: got {c['value']}" for c in bad[:3])
     report = {}
+    source = summary or {}
+    if it.get("report_from"):
+        f = REPO / _fill(str(it["report_from"]), values)
+        source = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
     for path in it.get("report") or []:
-        found, value = lookup(summary or {}, path)
+        found, value = lookup(source, path)
         report[path] = typed(value) if found else None
     return {"status": status, "reason": scrub(reason), "exit": code, "seconds": seconds, "checks": checks, "report": report,
             "run_dir": str(run_dir.relative_to(REPO)) if run_dir is not None and run_dir.is_relative_to(REPO) else None}
@@ -508,6 +513,8 @@ def run_checklist(data: dict[str, Any], only: list[str] | None, allow_load: bool
                   "stamp": stamp, "review_dir": str(review_dir)}
         print(f"  ...      {it['id']}: {it['title']}", flush=True)
         row.update(run_item(it, values, review_dir / "evidence" / it["id"], review_dir / "local"))
+        if it.get("timing"):
+            row["meaning"] = "PASS means the batch ran; its D-87 verdict is reported separately"
         if it.get("timing") and load is not None:
             row["provisional"] = True
             row["provisional_reason"] = f"run under GPU load (baseline {load} MiB)"

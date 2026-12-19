@@ -188,3 +188,25 @@ def test_the_final_archive_is_audited_and_refused_on_a_leak(tmp_path):
     (tmp_path / "evidence" / "a" / "facts.json").write_text('{"where": "C:\\\\Users\\\\x\\\\run"}', encoding="utf-8")
     assert rr.privacy_problems(tmp_path) and rr.pack_audited(tmp_path) is None
     assert not (tmp_path / "review_package.zip").exists()
+
+
+def test_a_timing_item_reports_its_verdict_beside_its_execution(tmp_path, clean, monkeypatch):
+    """The Sprint 2a Windows review: the timing item's PASS meant the batch ran while D-87 was NOT MET; the
+    verdict is now reported from the batch's typed record, beside the execution status."""
+    monkeypatch.setattr(rr, "REPO", tmp_path)
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "results").mkdir()
+    rec = {"arms": {"default": {"performance": {"verdict": "NOT MET (more than 5% timed out: p95 censored at the deadline)",
+                                                "verdict_code": "NOT_MET_CENSORED", "fallback_decisions": 13,
+                                                "eligible_decisions": 79}}}}
+    (tmp_path / "results" / "b.json").write_text(json.dumps(rec), encoding="utf-8")
+    items = [{"id": "timing", "kind": "AUTO", "title": "batch", "timing": True, "command": ["{python}", "-c", "pass"],
+              "accept": [{"exit": 0}], "report_from": "results/b.json",
+              "report": ["arms.default.performance.verdict", "arms.default.performance.verdict_code",
+                         "arms.default.performance.fallback_decisions"]}]
+    _, doc = rr.run_checklist(_checklist(items), None, False, tmp_path / "review", stamp="t1")
+    row = doc["items"][0]
+    assert row["status"] == "PASS" and "batch ran" in row["meaning"]
+    assert row["report"]["arms.default.performance.fallback_decisions"] == 13
+    assert row["report"]["arms.default.performance.verdict"] == "<withheld>"   # free text never leaves ...
+    assert row["report"]["arms.default.performance.verdict_code"] == "NOT_MET_CENSORED"   # ... the code does

@@ -109,3 +109,38 @@ def test_intervals_resample_whole_runs_s2_5():
 def test_main_prints_planned_ids_on_a_dry_run(capsys):
     assert ab_runs.main(["--dry-run", "--batch", "x", "--runs", "1"]) == 0
     assert "planned run ids: x_01_default x_02_tail" in capsys.readouterr().out
+
+
+# ---------- The Sprint 2a Windows review: D-87 at full precision, censored everywhere, separate fields ----------
+
+def test_d87_compares_counts_at_full_precision():
+    row = {"total_ms_p95": 3000, "timeout_share": 0.0, "npc": NPC, "fallbacks": 21}
+    assert ab_runs.d87_verdict(dict(row, decisions=210, calls=210), True) in ("MET", "BORDERLINE (MET, repeat)")
+    assert ab_runs.d87_verdict(dict(row, decisions=209, calls=209), True).startswith(("NOT MET", "BORDERLINE (NOT MET"))
+    assert ab_runs.fallback_share({"fallbacks": 21, "decisions": 209}) > 0.10
+
+
+def test_the_headline_table_censors_p95_too():
+    row = {"arm": "default", "runs": 5, "calls": 81, "timeouts": 13, "timeout_share": 13 / 81, "total_ms_p95": 3998,
+           "generated_tokens_p50": 60, "generated_tokens_max": 120, "npc": {}, "vram": {"other_programs_mib_max": None,
+           "free_after_start_mib_min": None}, "vram_warnings": 0, "fallbacks": 13, "decisions": 79}
+    text = "\n".join(ab_runs.lines([row]))
+    assert "3998" not in text and "censored" in text
+
+
+def test_the_verdict_record_keeps_execution_performance_load_and_sample_apart():
+    row = {"arm": "default", "runs": 5, "calls": 81, "timeouts": 13, "timeout_share": 13 / 81, "total_ms_p95": 3998,
+           "npc": NPC, "fallbacks": 13, "decisions": 79, "vram": {"other_programs_mib_max": 3247, "free_after_start_mib_min": 2237},
+           "per_run": [(20, 3), (10, 1), (17, 5), (19, 3), (13, 1)]}
+    rec = ab_runs.verdict_record(row, complete=True, planned=5)
+    assert rec["execution"] == {"complete": True, "runs_planned": 5, "runs_completed": 5}
+    p = rec["performance"]
+    assert p["verdict"].startswith("NOT MET") and p["fallback_decisions"] == 13 and p["eligible_decisions"] == 79
+    assert p["verdict_code"] == "NOT_MET_CENSORED"
+    assert [ab_runs.verdict_code(v) for v in ("MET", "NOT MET", "BORDERLINE (MET, repeat)", "BORDERLINE (NOT MET, repeat)",
+                                              "INCOMPLETE", "INCONCLUSIVE")] == [
+        "MET", "NOT_MET", "BORDERLINE_MET", "BORDERLINE_NOT_MET", "INCOMPLETE", "INCONCLUSIVE"]
+    assert p["limit"] == 0.10 and p["p95_ms"] is None and p["p95_censored"] is True
+    assert rec["load"] == {"other_programs_mib_max": 3247, "free_after_start_mib_min": 2237,
+                           "baseline_mib_limit": ab_runs.BASELINE_MIB, "under_load": True}
+    assert rec["sample"]["sufficient_for_a_default_change"] is False and rec["sample"]["interval"]["runs"] == 5
