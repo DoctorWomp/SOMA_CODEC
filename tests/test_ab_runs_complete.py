@@ -52,7 +52,7 @@ def test_an_arm_with_zero_of_three_fails_and_is_listed(tmp_path):
     joined = "\n".join(text)
     assert code == 1
     assert "| tail | 3: b_02_tail, b_04_tail, b_06_tail | 0: – | 3: b_02_tail (Godot wrote no journal" in joined
-    assert "| tail | – | – | INCOMPLETE (no run completed) |" in joined
+    assert "| tail | – | – | – | – | INCOMPLETE (no run completed) |" in joined
     assert "| default | 3 |" in joined                     # the partial diagnostics are kept
     assert "INCOMPLETE: arm(s) tail lost runs" in joined
 
@@ -69,11 +69,41 @@ def test_an_arm_with_two_of_three_fails(tmp_path):
     assert "b_04_tail" not in joined.split("Diagnose exactly these runs:")[1]
 
 
+NPC = {"C2": {"calls": 10}}      # an NPC model ran: D-87's 10% limit
+
+
 def test_d87_verdicts():
-    assert ab_runs.d87_verdict({"total_ms_p95": 3000, "calls": 20, "fallbacks": 1}, True) == "MET"
-    assert ab_runs.d87_verdict({"total_ms_p95": 4100, "calls": 20, "fallbacks": 1}, True) == "BORDERLINE (NOT MET, repeat)"
-    assert ab_runs.d87_verdict({"total_ms_p95": 3000, "calls": 20, "fallbacks": 4}, True) == "NOT MET"
-    assert ab_runs.d87_verdict({"total_ms_p95": 3000, "calls": 20, "fallbacks": 1}, False) == "INCOMPLETE"
+    assert ab_runs.d87_verdict({"total_ms_p95": 3000, "calls": 20, "fallbacks": 1, "npc": NPC}, True) == "MET"
+    assert ab_runs.d87_verdict({"total_ms_p95": 4100, "calls": 20, "fallbacks": 1, "npc": NPC}, True) == "BORDERLINE (NOT MET, repeat)"
+    assert ab_runs.d87_verdict({"total_ms_p95": 3000, "calls": 20, "fallbacks": 4, "npc": NPC}, True) == "NOT MET"
+    assert ab_runs.d87_verdict({"total_ms_p95": 3000, "calls": 20, "fallbacks": 1, "npc": NPC}, False) == "INCOMPLETE"
+
+
+def test_d87_uses_the_approved_limits_alone_and_with_an_npc_model():
+    """D-87 as approved (owner): at most 5% for Robot R alone, at most 10% with an NPC model."""
+    row = {"total_ms_p95": 3000, "calls": 100, "decisions": 100, "fallbacks": 8}
+    assert ab_runs.d87_verdict(dict(row, npc=NPC), True) == "MET"
+    assert ab_runs.d87_verdict(dict(row, npc={}), True) == "NOT MET"
+
+
+def test_a_p95_censored_by_timeouts_is_not_a_latency_s2_5():
+    row = {"total_ms_p95": 4001, "calls": 48, "decisions": 47, "fallbacks": 17, "timeouts": 17,
+           "timeout_share": round(17 / 48, 3), "npc": NPC}
+    assert ab_runs.p95_censored(row) and ab_runs.d87_verdict(row, True).startswith("NOT MET (more than 5% timed out")
+
+
+def test_intervals_resample_whole_runs_s2_5():
+    # Three runs cannot give an interval; five can, and runs that differ widen it (design effect above 1).
+    assert ab_runs.cluster_interval([(16, 6)] * 3) is None
+    even = ab_runs.cluster_interval([(30, 3)] * 5)
+    assert even["low"] == even["high"] == 0.1 and even["runs"] == 5 and even["decisions"] == 150
+    uneven = ab_runs.cluster_interval([(30, 0), (30, 9), (30, 1), (30, 8), (30, 2)])
+    assert uneven["low"] < 0.13 < uneven["high"] and uneven["design_effect"] > 1.5
+    # A difference needs both arms resampled, at least 150 decisions each and an interval away from zero.
+    small = ab_runs.difference_interval([(16, 6)] * 5, [(16, 1)] * 5)
+    assert small["excludes_zero"] and not small["supports_a_change"]          # 80 decisions per arm: too few
+    big = ab_runs.difference_interval([(40, 14)] * 5, [(40, 3)] * 5)
+    assert big["supports_a_change"] and big["high"] < 0
 
 
 def test_main_prints_planned_ids_on_a_dry_run(capsys):

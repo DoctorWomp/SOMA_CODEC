@@ -1821,7 +1821,8 @@ def review_probes(godot: str) -> int:
     """The independent reviews' Godot probes, as handed over: exit 0 passes, 3 is the reproduced defect.
     Headless always; windowed too when a display is available (the G5b defect showed only in a window)."""
     for probe in REVIEW_PROBES:
-        modes = [["--headless"]] + ([["--resolution", "640x360"]] if os.environ.get("DISPLAY") else [])
+        windowed = os.name == "nt" or sys.platform == "darwin" or bool(os.environ.get("DISPLAY"))
+        modes = [["--headless"]] + ([["--resolution", "640x360"]] if windowed else [])
         for mode in modes:
             code, out = _run([godot, *mode, "--path", str(PROJECT_DIR), "--fixed-fps", "60", "--script", str(probe)],
                              timeout=300)

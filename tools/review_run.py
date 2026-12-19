@@ -1,0 +1,524 @@
+"""Run an owner checklist end to end and pack what a reviewer needs (G5 sprint 2a, S2-8).
+
+    uv run python tools/review_run.py docs/gates/G5_S2A_CHECKLIST.yaml            # every AUTO item
+    uv run python tools/review_run.py CHECKLIST.yaml --only escort_guided_a0       # one item (repeatable)
+    uv run python tools/review_run.py CHECKLIST.yaml --allow-load                  # under GPU load: timing PROVISIONAL
+    uv run python tools/review_run.py CHECKLIST.yaml --list | --dry-run
+
+A checklist is YAML (contract in this docstring, checked on load):
+
+    checklist_id: G5_S2A            # letters, digits, _
+    title: ...
+    reviewed_sha: 0123abc           # the build under review: main must contain it (precondition at_sha)
+    preconditions:                  # named; an item lists the ones it requires
+      NAME: {kind: git_contains | git_clean | godot_found | display | command_ok | gpu_baseline, ...}
+    items:
+      - id: NAME
+        kind: AUTO | OWNER
+        title: ...
+        requires: [PRECONDITION, ...]
+        command: [argv, ...]        # AUTO. Placeholders: {python} {run_dir} {stamp} {review_dir} {repo}
+        run: true                   # the command writes a run folder at {run_dir}; criteria read its summary.json
+        timeout_s: 1800
+        timing: true                # a timing result: PROVISIONAL when run under GPU load (--allow-load)
+        accept:   [CRITERION, ...]  # all must hold for PASS (a run item also needs its summary.json)
+        inconclusive_if: [CRITERION, ...]   # any holding makes the item INCONCLUSIVE (the stimulus never came)
+        report:   [dotted.path, ...]        # values copied into results.json (numbers and short codes only)
+        collect:  [glob, ...]       # files (relative to the repo) copied into the evidence, privacy-filtered
+        look_for: ...               # OWNER: what the person checks
+
+    CRITERION: {exit: 0} | {path: a.b.c, eq|ne|in|lt|le|gt|ge: VALUE} | {path: a.b, exists: true}
+             | {prompts_with: TEXT, agent: robot_r, eq|le|ge|in: N}   # counts the agent's prompts in the run
+                                                                       # folder holding TEXT; only the count leaves
+
+Statuses: **PASS**, **FAIL**, **INCONCLUSIVE** (the item ran, but what it tests did not happen),
+**BLOCKED** (a precondition failed; the item did not run, and says why), **NOT RUN** (left out by --only, or
+an OWNER item). A timing item run under load keeps its status and carries ``provisional: true`` with the GPU
+baseline it ran against (owner, 2026-12-19): functional results are not affected by load, timing verdicts are.
+
+Writes ``review/<checklist_id>_<sha7>_<stamp>/``: ``results.json``, ``environment.json``, ``REVIEW.md``,
+``evidence/<item>/`` and ``review_package.zip``. **Nothing private leaves**: no prompts, transcripts, speech,
+memory or ``horizon/``; evidence files pass a privacy filter (track ids and long strings redacted, private keys
+dropped, private file names refused) before they are packed. Run folders stay under ``runs/``, local.
+
+Exit code: 0 when no AUTO item is FAIL or BLOCKED, 1 otherwise, 2 for a bad checklist.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import fnmatch
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+REPO = Path(__file__).resolve().parent.parent
+PASS, FAIL, INCONCLUSIVE, BLOCKED, NOT_RUN = "PASS", "FAIL", "INCONCLUSIVE", "BLOCKED", "NOT RUN"
+ID = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+PRECONDITION_KINDS = ("git_contains", "git_clean", "godot_found", "display", "command_ok", "gpu_baseline")
+OPS = ("eq", "ne", "in", "lt", "le", "gt", "ge", "exists")
+TRACK = re.compile(r"\banon_[a-z0-9]{4,32}\b")
+PRIVATE_KEYS = {"line", "reply", "text", "prompt", "prompts", "words", "transcript", "memory", "raw", "answer", "said"}
+PRIVATE_NAMES = ("prompts", "transcript", "agent_memory", "horizon", "sidecar_received", "sidecar_sent",
+                 "journal", "decision_records", "cuts", "inputs", "ratings")
+MAX_STR = 160
+LOG_LINES = 40
+
+
+class ChecklistError(ValueError):
+    pass
+
+
+# ---------- loading ----------
+
+def load_checklist(path: Path) -> dict[str, Any]:
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    problems = validate(data)
+    if problems:
+        raise ChecklistError(f"{path}: " + "; ".join(problems[:5]))
+    return data
+
+
+def validate(data: Any) -> list[str]:
+    if not isinstance(data, dict):
+        return ["not a mapping"]
+    out = []
+    for key in ("checklist_id", "title", "items"):
+        if key not in data:
+            out.append(f"missing {key}")
+    if out:
+        return out
+    if not ID.match(str(data["checklist_id"])):
+        out.append("checklist_id must be letters, digits and _")
+    pre = data.get("preconditions") or {}
+    for name, p in pre.items():
+        if not isinstance(p, dict) or p.get("kind") not in PRECONDITION_KINDS:
+            out.append(f"precondition {name}: kind must be one of {PRECONDITION_KINDS}")
+    seen = set()
+    for i, it in enumerate(data["items"]):
+        where = f"item {i} ({it.get('id', '?')})"
+        if not ID.match(str(it.get("id", ""))) or it["id"] in seen:
+            out.append(f"{where}: id missing, malformed or repeated")
+        seen.add(it.get("id"))
+        if it.get("kind") not in ("AUTO", "OWNER"):
+            out.append(f"{where}: kind must be AUTO or OWNER")
+        for r in it.get("requires") or []:
+            if r not in pre:
+                out.append(f"{where}: requires unknown precondition {r}")
+        if it.get("kind") == "AUTO":
+            if not isinstance(it.get("command"), list) or not it["command"]:
+                out.append(f"{where}: an AUTO item needs a command (a list)")
+            for c in (it.get("accept") or []) + (it.get("inconclusive_if") or []):
+                out += [f"{where}: {x}" for x in _criterion_problems(c)]
+            if not it.get("accept"):
+                out.append(f"{where}: an AUTO item needs accept criteria")
+    return out
+
+
+def _criterion_problems(c: Any) -> list[str]:
+    if not isinstance(c, dict):
+        return ["a criterion is a mapping"]
+    if "exit" in c:
+        return [] if isinstance(c["exit"], int) else ["exit needs an integer"]
+    if "path" not in c and "prompts_with" not in c:
+        return ["a criterion needs exit, path or prompts_with"]
+    if not any(op in c for op in OPS):
+        return [f"a criterion needs one of {OPS}"]
+    return []
+
+
+# ---------- the environment and preconditions ----------
+
+def _git(*args: str) -> tuple[int, str]:
+    try:
+        p = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, timeout=30)
+        return p.returncode, p.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, str(exc)
+
+
+def gpu_baseline_mib() -> tuple[int | None, str | None]:
+    """GPU memory in use now (before any of this checklist's runs), or None with the reason."""
+    from range_service.eval.bakeoff import gpu_memory_mib   # noqa: PLC0415
+    used, _total, why = gpu_memory_mib()
+    return used, why
+
+
+def gpu_processes() -> list[str]:
+    """Names (not paths, not ids) of the programs holding GPU memory, if nvidia-smi can say."""
+    exe = shutil.which("nvidia-smi")
+    if exe is None:
+        return []
+    try:
+        out = subprocess.run([exe, "--query-compute-apps=process_name", "--format=csv,noheader"], capture_output=True,
+                             text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return sorted({Path(x.strip()).name for x in out.splitlines() if x.strip()})
+
+
+def environment() -> dict[str, Any]:
+    from tools.godot_check import find_godot   # noqa: PLC0415
+    code, sha = _git("rev-parse", "HEAD")
+    _, dirty = _git("status", "--porcelain", "--untracked-files=no")
+    godot = find_godot()
+    gv = None
+    if godot:
+        try:
+            gv = subprocess.run([godot, "--version"], capture_output=True, text=True, timeout=60).stdout.strip()[:80]
+        except (OSError, subprocess.TimeoutExpired):
+            gv = None
+    from range_service.eval.bakeoff import gpu_memory_mib   # noqa: PLC0415
+    used, total, why = gpu_memory_mib()
+    gpu_name = None
+    if shutil.which("nvidia-smi"):
+        try:
+            gpu_name = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"],
+                                      capture_output=True, text=True, timeout=20).stdout.strip().splitlines()[0][:120]
+        except (OSError, subprocess.TimeoutExpired, IndexError):
+            gpu_name = None
+    from range_service.horizon.lanes import cpu_clock   # noqa: PLC0415
+    return {"sha": sha if code == 0 else None, "dirty": bool(dirty), "os": platform.platform(),
+            "python": platform.python_version(), "godot": gv, "gpu": gpu_name,
+            "gpu_used_mib": used, "gpu_total_mib": total, "gpu_note": why, "gpu_processes": gpu_processes(),
+            "cpu_clock": cpu_clock()}
+
+
+def check_precondition(name: str, p: dict[str, Any], allow_load: bool, cache: dict[str, Any]) -> dict[str, Any]:
+    """{"ok": bool, "why": str, "load": bool} for one precondition (cached per run of the checklist)."""
+    if name in cache:
+        return cache[name]
+    kind = p["kind"]
+    res: dict[str, Any] = {"ok": True, "why": "", "load": False}
+    if kind == "git_contains":
+        sha = str(p.get("sha", ""))
+        code, _ = _git("merge-base", "--is-ancestor", sha, "HEAD")
+        res = {"ok": code == 0, "why": "" if code == 0 else f"HEAD does not contain {sha}", "load": False}
+    elif kind == "git_clean":
+        _, out = _git("status", "--porcelain", "--untracked-files=no")
+        res = {"ok": not out, "why": "" if not out else "tracked files are modified", "load": False}
+    elif kind == "godot_found":
+        from tools.godot_check import find_godot   # noqa: PLC0415
+        ok = find_godot() is not None
+        res = {"ok": ok, "why": "" if ok else "Godot not found (GODOT_BIN)", "load": False}
+    elif kind == "display":
+        ok = os.name == "nt" or sys.platform == "darwin" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+        res = {"ok": ok, "why": "" if ok else "no display: a windowed item cannot run here", "load": False}
+    elif kind == "command_ok":
+        cmd = [_fill(str(x), {}) for x in p.get("command") or []]
+        try:
+            code = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=int(p.get("timeout_s", 300))).returncode
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            code, cmd = -1, [str(exc)]
+        res = {"ok": code == 0, "why": "" if code == 0 else f"{p.get('what', ' '.join(cmd))} failed (exit {code})",
+               "load": False}
+    elif kind == "gpu_baseline":
+        used, why = gpu_baseline_mib()
+        limit = int(p.get("max_mib", 1024))
+        if used is None:
+            res = {"ok": False, "why": f"GPU baseline unknown: {why}", "load": False}
+        elif used <= limit:
+            res = {"ok": True, "why": f"GPU baseline {used} MiB", "load": False, "baseline_mib": used}
+        elif allow_load:
+            res = {"ok": True, "why": f"GPU baseline {used} MiB > {limit} (run with --allow-load: timing PROVISIONAL)",
+                   "load": True, "baseline_mib": used}
+        else:
+            res = {"ok": False, "why": f"GPU baseline {used} MiB > {limit}: close what holds it, or --allow-load",
+                   "load": False, "baseline_mib": used}
+    cache[name] = res
+    return res
+
+
+# ---------- criteria ----------
+
+def lookup(obj: Any, path: str) -> tuple[bool, Any]:
+    cur = obj
+    for part in path.split("."):
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+            cur = cur[int(part)]
+        else:
+            return False, None
+    return True, cur
+
+
+def _compare(value: Any, c: dict[str, Any]) -> bool:
+    for op in OPS:
+        if op not in c:
+            continue
+        want = c[op]
+        try:
+            return {"eq": lambda: value == want, "ne": lambda: value != want, "in": lambda: value in want,
+                    "lt": lambda: value < want, "le": lambda: value <= want, "gt": lambda: value > want,
+                    "ge": lambda: value >= want, "exists": lambda: True}[op]()
+        except TypeError:
+            return False
+    return False
+
+
+def count_prompts(run_dir: Path, agent: str, text: str) -> int | None:
+    """How many of ``agent``'s prompts in the run hold ``text`` (case-insensitive). Only the count leaves."""
+    path = run_dir / "sidecar" / "prompts.jsonl"
+    if not path.is_file():
+        return None
+    n = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            if str(row.get("decision_id", "")).startswith(f"dec_{agent}_") and text.lower() in str(row.get("prompt", "")).lower():
+                n += 1
+    return n
+
+
+def evaluate(c: dict[str, Any], exit_code: int | None, summary: dict[str, Any] | None,
+             run_dir: Path | None) -> tuple[bool, Any, str]:
+    """(holds, the value read, a short description)."""
+    if "exit" in c:
+        return exit_code == c["exit"], exit_code, f"exit == {c['exit']}"
+    if "prompts_with" in c:
+        n = count_prompts(run_dir, str(c.get("agent", "robot_r")), str(c["prompts_with"])) if run_dir else None
+        op = next(o for o in OPS if o in c)
+        return (n is not None and _compare(n, c)), n, f"{c.get('agent', 'robot_r')} prompts with the cue {op} {c[op]}"
+    found, value = lookup(summary or {}, c["path"])
+    op = next(o for o in OPS if o in c)
+    if op == "exists":
+        return found == bool(c["exists"]), found, f"{c['path']} exists"
+    return found and _compare(value, c), value if found else None, f"{c['path']} {op} {c[op]}"
+
+
+# ---------- privacy ----------
+
+def redact(obj: Any) -> Any:
+    """Track ids out, long strings cut, private keys dropped (the reviewer gets counts and codes, not words)."""
+    if isinstance(obj, dict):
+        return {k: redact(v) for k, v in obj.items() if str(k).lower() not in PRIVATE_KEYS}
+    if isinstance(obj, list):
+        return [redact(v) for v in obj]
+    if isinstance(obj, str):
+        s = TRACK.sub("anon_…", obj)
+        return s if len(s) <= MAX_STR else s[:MAX_STR] + "…"
+    return obj
+
+
+def private_file(path: Path) -> bool:
+    return any(part.startswith(PRIVATE_NAMES) for part in path.parts[-3:]) or path.suffix.lower() in (".gguf", ".wav")
+
+
+def privacy_problems(root: Path) -> list[str]:
+    """Anything in the package that should not leave: private file names, or a track id in any text file."""
+    out = []
+    for f in sorted(root.rglob("*")):
+        if not f.is_file():
+            continue
+        rel = f.relative_to(root)
+        if private_file(rel):
+            out.append(f"{rel}: a private file")
+            continue
+        try:
+            text = f.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if TRACK.search(text):
+            out.append(f"{rel}: holds a track id")
+    return out
+
+
+# ---------- running ----------
+
+def _fill(s: str, values: dict[str, str]) -> str:
+    base = {"python": sys.executable, "repo": str(REPO)}
+    base.update(values)
+    for k, v in base.items():
+        s = s.replace("{" + k + "}", v)
+    return s
+
+
+def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path) -> dict[str, Any]:
+    cmd = [_fill(str(x), values) for x in it["command"]]
+    run_dir = Path(values["run_dir"]) if it.get("run") else None
+    started = _dt.datetime.now()
+    try:
+        p = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=int(it.get("timeout_s", 1800)),
+                           encoding="utf-8", errors="replace")
+        code, out = p.returncode, (p.stdout or "") + (p.stderr or "")
+    except subprocess.TimeoutExpired as exc:
+        code, out = None, f"timed out after {exc.timeout} s"
+    except OSError as exc:
+        code, out = None, f"could not start: {exc}"
+    seconds = round((_dt.datetime.now() - started).total_seconds(), 1)
+    evidence.mkdir(parents=True, exist_ok=True)
+    tail = [redact(x) for x in out.strip().splitlines()[-LOG_LINES:]]
+    (evidence / "log_tail.txt").write_text("\n".join(tail) + "\n", encoding="utf-8")
+    summary = None
+    if run_dir is not None and (run_dir / "summary.json").is_file():
+        summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+        (evidence / "summary.json").write_text(json.dumps(redact(summary), indent=1, sort_keys=True), encoding="utf-8")
+    for pattern in it.get("collect") or []:
+        for f in sorted(REPO.glob(_fill(pattern, values))):
+            if f.is_file() and not private_file(f.relative_to(REPO)):
+                dest = evidence / f.name
+                if f.suffix == ".json":
+                    dest.write_text(json.dumps(redact(json.loads(f.read_text(encoding="utf-8"))), indent=1), encoding="utf-8")
+                elif f.suffix in (".md", ".txt", ".csv"):
+                    dest.write_text(TRACK.sub("anon_…", f.read_text(encoding="utf-8")), encoding="utf-8")
+                elif f.suffix == ".png":
+                    shutil.copyfile(f, dest)
+    checks = []
+    for c in it.get("accept") or []:
+        ok, value, what = evaluate(c, code, summary, run_dir)
+        checks.append({"criterion": what, "value": redact(value), "holds": ok})
+    inconclusive = []
+    for c in it.get("inconclusive_if") or []:
+        ok, value, what = evaluate(c, code, summary, run_dir)
+        if ok:
+            inconclusive.append({"criterion": what, "value": redact(value)})
+    if run_dir is not None and summary is None:
+        status, reason = FAIL, "the run wrote no summary.json"
+    elif inconclusive:
+        status, reason = INCONCLUSIVE, "; ".join(f"{x['criterion']} ({x['value']})" for x in inconclusive)
+    elif all(c["holds"] for c in checks):
+        status, reason = PASS, ""
+    else:
+        bad = [c for c in checks if not c["holds"]]
+        status, reason = FAIL, "; ".join(f"{c['criterion']}: got {c['value']}" for c in bad[:3])
+    report = {}
+    for path in it.get("report") or []:
+        found, value = lookup(summary or {}, path)
+        report[path] = redact(value) if found else None
+    return {"status": status, "reason": reason, "exit": code, "seconds": seconds, "checks": checks, "report": report,
+            "run_dir": str(run_dir.relative_to(REPO)) if run_dir is not None and run_dir.is_relative_to(REPO) else None}
+
+
+def run_checklist(data: dict[str, Any], only: list[str] | None, allow_load: bool, out_root: Path,
+                  stamp: str | None = None) -> tuple[Path, dict[str, Any]]:
+    env = environment()
+    stamp = stamp or _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    sha7 = (env["sha"] or "nosha")[:7]
+    review_dir = out_root / f"{data['checklist_id']}_{sha7}_{stamp}"
+    (review_dir / "evidence").mkdir(parents=True, exist_ok=True)
+    cache: dict[str, Any] = {}
+    pre = data.get("preconditions") or {}
+    results = []
+    for it in data["items"]:
+        row: dict[str, Any] = {"id": it["id"], "kind": it["kind"], "title": it["title"]}
+        if it["kind"] == "OWNER":
+            row.update(status=NOT_RUN, reason="for the owner", look_for=it.get("look_for", ""))
+            results.append(row)
+            continue
+        if only and it["id"] not in only:
+            row.update(status=NOT_RUN, reason="left out by --only")
+            results.append(row)
+            continue
+        blocked = []
+        load = None
+        for name in it.get("requires") or []:
+            r = check_precondition(name, pre[name], allow_load, cache)
+            if not r["ok"]:
+                blocked.append(f"{name}: {r['why']}")
+            if r.get("load"):
+                load = r.get("baseline_mib")
+        if blocked:
+            row.update(status=BLOCKED, reason="; ".join(blocked))
+            results.append(row)
+            print(f"  BLOCKED  {it['id']}: {row['reason']}")
+            continue
+        values = {"run_dir": str((REPO / "runs" / f"review_{data['checklist_id']}_{it['id']}_{stamp}").resolve()),
+                  "stamp": stamp, "review_dir": str(review_dir)}
+        print(f"  ...      {it['id']}: {it['title']}", flush=True)
+        row.update(run_item(it, values, review_dir / "evidence" / it["id"]))
+        if it.get("timing") and load is not None:
+            row["provisional"] = True
+            row["provisional_reason"] = f"run under GPU load (baseline {load} MiB)"
+        results.append(row)
+        print(f"  {row['status']:<8} {it['id']}{' (PROVISIONAL)' if row.get('provisional') else ''}"
+              f"{': ' + row['reason'] if row['reason'] else ''}")
+    counts = {s: sum(1 for r in results if r["status"] == s) for s in (PASS, FAIL, INCONCLUSIVE, BLOCKED, NOT_RUN)}
+    doc = {"checklist_id": data["checklist_id"], "title": data["title"], "reviewed_sha": data.get("reviewed_sha"),
+           "head_sha": env["sha"], "stamp": stamp, "allow_load": allow_load, "counts": counts,
+           "preconditions": {k: {kk: vv for kk, vv in v.items() if kk != "load"} for k, v in cache.items()},
+           "items": results}
+    (review_dir / "results.json").write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
+    (review_dir / "environment.json").write_text(json.dumps(env, indent=1, sort_keys=True), encoding="utf-8")
+    (review_dir / "REVIEW.md").write_text(review_md(doc, env), encoding="utf-8")
+    problems = privacy_problems(review_dir)
+    if problems:
+        (review_dir / "PRIVACY_REFUSED.txt").write_text("\n".join(problems) + "\n", encoding="utf-8")
+        print(f"  the package was NOT made: {len(problems)} privacy problem(s), first: {problems[0]}")
+    else:
+        pack(review_dir)
+    return review_dir, doc
+
+
+def review_md(doc: dict[str, Any], env: dict[str, Any]) -> str:
+    lines = [f"# {doc['title']}", "",
+             f"Checklist `{doc['checklist_id']}` · reviewed SHA `{doc.get('reviewed_sha')}` · HEAD `{(env['sha'] or '?')[:12]}`"
+             f"{' (modified)' if env['dirty'] else ''} · {doc['stamp']}", "",
+             f"{env['os']} · Python {env['python']} · {env['godot'] or 'no Godot'} · GPU {env['gpu'] or 'none'}"
+             f" ({env['gpu_used_mib']} of {env['gpu_total_mib']} MiB in use at start)", "",
+             "| Item | Status | Reason | Seconds |", "|---|---|---|---|"]
+    for r in doc["items"]:
+        st = r["status"] + (" (PROVISIONAL)" if r.get("provisional") else "")
+        lines.append(f"| {r['id']}: {r['title']} | {st} | {str(r.get('reason', '')).replace('|', '/')} | {r.get('seconds', '')} |")
+    owner = [r for r in doc["items"] if r["kind"] == "OWNER"]
+    if owner:
+        lines += ["", "## For the owner", ""] + [f"- **{r['id']}**: {r['title']}. {r.get('look_for', '')}" for r in owner]
+    reported = [r for r in doc["items"] if r.get("report")]
+    if reported:
+        lines += ["", "## Reported values", ""]
+        for r in reported:
+            lines.append(f"- **{r['id']}**: " + "; ".join(f"`{k}` = {json.dumps(v)}" for k, v in r["report"].items()))
+    lines += ["", f"Counts: {json.dumps(doc['counts'])}", ""]
+    return "\n".join(lines)
+
+
+def pack(review_dir: Path) -> Path:
+    zpath = review_dir / "review_package.zip"
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(review_dir.rglob("*")):
+            if f.is_file() and f != zpath:
+                z.write(f, f.relative_to(review_dir))
+    return zpath
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("checklist", type=Path)
+    ap.add_argument("--only", action="append", default=None, help="run only this item id (repeatable)")
+    ap.add_argument("--allow-load", action="store_true", help="run timing items under GPU load (marked PROVISIONAL)")
+    ap.add_argument("--out", type=Path, default=REPO / "review")
+    ap.add_argument("--list", action="store_true", help="list the items and exit")
+    ap.add_argument("--dry-run", action="store_true", help="check the preconditions and show what would run")
+    args = ap.parse_args(argv)
+    try:
+        data = load_checklist(args.checklist)
+    except (ChecklistError, OSError, yaml.YAMLError) as exc:
+        print(f"bad checklist: {exc}")
+        return 2
+    if args.list or args.dry_run:
+        cache: dict[str, Any] = {}
+        for it in data["items"]:
+            pre = [f"{n}: {'ok' if (r := check_precondition(n, data['preconditions'][n], args.allow_load, cache))['ok'] else 'BLOCKED ' + r['why']}"
+                   for n in it.get("requires") or []] if args.dry_run else []
+            print(f"  {it['kind']:<5} {it['id']}: {it['title']}" + (f"  [{'; '.join(pre)}]" if pre else ""))
+        return 0
+    review_dir, doc = run_checklist(data, args.only, args.allow_load, args.out)
+    print(f"\n{json.dumps(doc['counts'])}\nwrote {review_dir}")
+    bad = [r for r in doc["items"] if r["kind"] == "AUTO" and r["status"] in (FAIL, BLOCKED)]
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    sys.exit(main())

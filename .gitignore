@@ -34,3 +34,6 @@ Thumbs.db
 
 # Tools downloaded by tools/install_godot.py
 .tools/
+
+# tools/review_run.py packages (sprint 2a, S2-8): kept local until shared
+review/
