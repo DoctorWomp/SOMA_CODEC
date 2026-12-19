@@ -188,6 +188,8 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-178 | Movement checks at every sample and by request tick; the cue's armed and fired times; both halves of the end handshake (amends D-175, D-171) | PROPOSED (2026-12-19) |
 | D-179 | D-87 reports compare exact counts, censor p95 in every table, and keep execution, performance, load and sample apart; a timing item's PASS means it ran (amends D-173) | PROPOSED (2026-12-19) |
 | D-180 | The escort's phases, measured: initiate, arrive together, recognize, and what came after by source (evaluator-level; the goal zone is evaluator truth) | PROPOSED (2026-12-19) |
+| D-181 | Sprint 2b instruments, measurement only: streamed answers (time to first token, tokens before a timeout), timeouts by kind, completion by trigger, the NPC-free and deadline-probe arms, frames beside model calls, GPU utilisation | PROPOSED (2026-12-19) |
+| D-182 | PRISM preparation: evaluator truth per heard line (TO_ME, TO_OTHER, NOT_A_BID) from the journal, no words | PROPOSED (2026-12-19) |
 
 ---
 
@@ -2068,3 +2070,21 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Why:** in the review's natural escort Robot R first moved at 25.6 s, reached the chairs at 36.1 s with the visitor at 38.9 s, then made 14 more moves over about 14 m; whether they served a purpose cannot be read from one number.
 - **Measure** (`range_service/eval/escort.py`, `summary.json` `participant.escort` when the scenario names `evaluator_only.escort_goal_zone`): the follower's ask; the leader's first move it chose itself (not a survey, return to post, escort rule or guided route); each one's arrival in the zone; arriving together (both in the zone within 3 m); the leader's first line after; every later move by source (CHOSEN, SURVEY, RETURN_TO_POST, ESCORT_GO, GUIDED), the distance, the first exit from the zone, the last move; and the runtime's escort events (start, wait and why, resume, end and why). Measures only, no verdict. The goal zone is evaluator truth (`chair_corner` in both SB-12 scenarios); Godot's data are unchanged.
 - **Tests:** `tests/test_escort_phases.py`; the S2a checklist reports them for the natural escort.
+
+## D-181 — Sprint 2b instruments, measurement only: streamed answers (time to first token, tokens before a timeout), timeouts by kind, completion by trigger, the NPC-free and deadline-probe arms, frames beside model calls, GPU utilisation
+**Status:** PROPOSED (2026-12-19), sprint 2b. Built on the owner's instruction to proceed with 2b once the 2a fixes were in (2026-12-19); S2-3 (these conditions) itself still awaits the owner. Nothing here changes a default.
+
+- **Streaming** (`--model-stream on`, `Conditions.model_stream`, the `stream` arm): the same request with `stream: true`; the deltas are joined into the same answer. Each call record gains `stream.first_token_ms` (from the provider's start, after the queue) and `stream.tokens`, also when the deadline cancels the call (the Sprint 2a review: timed-out calls had no token count).
+- **Where the time went** (`live_diag.inference_diagnosis`; `ab_runs.py` JSON and table): timeouts PREFILL_BOUND (no token yet), GENERATION_BOUND (cut while generating) or UNKNOWN (not streamed); first-token p50 and p95; tokens before a timeout; per trigger category (addressed speech, other speech, partner, pulse review, wake, result, other) the decisions, fallbacks and the share completed by 2, 3, 4 and 6 s.
+- **Arms:** `npc_none` (NPCs on templates: no NPC inference; D-87's 5% limit applies); `deadline_probe` (`--deadline-probe MS`, `Conditions.focal_deadline_ms`, 12 s: Robot R's latency curve uncensored; the world's 6.5 s stale window still refuses later answers; journaled as DEADLINE_PROBE in the inference events).
+- **Frames beside the calls:** `frames.json` records each frame's sim time and how many frames had no window focus; `summary.json` `render.frames_beside_calls` gives frame p95 while Robot R's (and the NPCs') calls were in flight against between them; `ab_runs.py` reports frame p95, render settings, the unfocused share and Robot R's packet age beside the timings.
+- **GPU:** the sampler reads `utilization.gpu` with memory in one nvidia-smi query (`render.vram.util_pct`).
+- **Checklist:** [G5_S2B_CHECKLIST.yaml](gates/G5_S2B_CHECKLIST.yaml) runs X1 (F3 alone offline), X2 (NPC-driven against NPC-free, 10 runs each), X4 (the probe), X5 (headless against rendered). X3 (memory held by another program) has no allocator yet: run the checklist on a clean baseline and again with `--allow-load`.
+- **Tests:** `tests/test_llama_provider.py` (a streamed answer is the same answer; a cancelled one says how far it got), `tests/test_inference_diagnosis.py`, `tests/test_ab_runs_complete.py`.
+
+## D-182 — PRISM preparation: evaluator truth per heard line (TO_ME, TO_OTHER, NOT_A_BID) from the journal, no words
+**Status:** PROPOSED (2026-12-19), PRISM preparation (shadow only; S2-4 still awaits the owner).
+
+- `range_service/eval/utterance_labels.py`: for each line an observer heard (the COMMS event's `delivered_to`), the speaker, the true addressee and the candidate label TO_ME, TO_OTHER or NOT_A_BID; event ids, no words. AMBIGUOUS is written by hand per scenario once S2-4 is approved.
+- **First reading:** today's SB-12 runs hold almost only lines meant for Robot R (3 TO_ME; 1 NOT_A_BID in the guided A0 run), so the Q-A corpus needs scenes built for TO_OTHER and NOT_A_BID (G5_SPRINT2_PLAN §5.3).
+- **Tests:** `tests/test_utterance_labels.py`.
