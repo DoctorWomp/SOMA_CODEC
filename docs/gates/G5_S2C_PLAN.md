@@ -1,0 +1,260 @@
+# G5 sprint 2c: the Sprint 2b review, an evaluator for PRISM, and the next questions
+
+**2026-12-19 · cloud session · draft PR, nothing merged · PRISM Q-A not built (S2-4 is not approved)**
+
+Inputs: the owner's prompt (`docs/gates/S2b_review/`: Codex's Windows review of `6976f02`, its probes, its frame patch,
+and the HORIZON × BET orchestration survey v0.1). The concept images, the timing lab and the survey's numbers are
+treated as approximate references: no approval, sensor capability or performance guarantee is read from them.
+
+## 1. Baseline
+
+| | Commit | Note |
+|---|---|---|
+| Tested by Codex | `6976f02` | #64 merged into `claude/g5-sprint2a-fixes` |
+| Main at start | `b83f167` | #63 and #65 merged; **2b missing** (FN-23) |
+| This branch | main + merge of `6976f02` + the fixes below | every 2b tool, plus #65's reference sheets |
+
+Live defaults are unchanged throughout: senses AO, tracks drop, GPU guard off, Robot R's cap 200, continuity off,
+the four-second deadline. Every default scenario journal and prompt is main's (§8).
+
+## 2. What reproduced
+
+| Finding (Codex) | Reproduced here | Fixed |
+|---|---|---|
+| Probe: an unlisted single word reaches the archive | yes (probe: 4 unexpected on this tree before the fixes) | strings leave only as enumerated values; the run summary stays local (D-183) |
+| Probe: p95 not censored at 6/119 | yes | censoring on raw counts; shares exact everywhere (D-183) |
+| Probe: the sample flag true for incomplete or loaded batches | yes | `sample.size_met` alone; `default_change` names every missing condition; the old key means all held (D-183) |
+| Every frame time -1 in stock rendered runs, comparison still "available" | yes: SB-04 LIVE, 5,397 frames, all unset | Codex's patch, plus wall-clock frames and calls (D-184); after: 0 unset, sim 133–90,050 ms (Codex's numbers exactly) |
+| Stream counter counts chunks, not tokens | yes (by reading; the stand-in sends one token per chunk) | `content_chunks`, `first_content_ms`, `server_tokens`; timeouts NO_CONTENT_YET / CONTENT_STARTED (D-184) |
+| Per-trigger completion misses repaired answers | yes (synthetic) | completion counts the repair; first attempt beside it; FN1 holds apart (D-184) |
+| The rear cue scored NOT_A_BID | yes: guided A0 fake run, `12316 ms visitor_x None NOT_A_BID` | three evaluator facts (D-186) |
+| A first line after arrival is not recognition; a last command is not rest | agreed | `first_line_after_ms`; rest from poses (D-185) |
+
+**Found here, not in the review:** streamed decision records broke the `decision_record` contract (FN-25); with
+`--continuity partner`, Robot R kept a line its partner said to someone else (FN-26); and an always-abstaining reader
+passes every PRISM gate proposed in §5.5 of the sprint 2 plan (§5 below).
+
+## 3. Where I differ from Codex, and the smallest test that would settle it
+
+**3.1 "Defer new NPC generation while R answers" is already built, and was measured worse once.** It is the focal-first
+GPU guard (D-78, with D-89's DECISIONS hold). On the owner's PC (D-135) it gave 14 of 52 Robot R timeouts against 11
+of 52, and NPC C2 p95 3835 → 4851 ms, so it stayed off. That run had 3 runs per arm, well under S2-5's rule (5 runs,
+150 decisions), so it was inconclusive rather than negative. Codex's own evidence points at the limit of the guard: all
+33 X2 timeouts had already received content (CONTENT_STARTED), and the guard stops new NPC starts, not NPC generation
+already running when Robot R's call begins. *Smallest test:* `ab_runs.py --arms stream stream_guard --runs 10` on a
+clean baseline (the new arm is the guard with streaming on, nothing else changed), reading Robot R's fallbacks and
+first content beside the NPCs' timeouts and p95, and `other_busy_timeouts` (the other server's share of each timed-out
+call). If the guard cuts the overlap but not the timeouts, the cause is not admission.
+
+**3.2 The deadline sits on the steep part of the curve, so small slowdowns look like big effects.** X4 (12 s probe):
+107 of 141 decisions finished by 4 s and 138 by 6 s. Codex measured generation at 47.1 tokens/s with N3 against
+57.4 without, a 22% slowdown. An answer that takes 3.3 s alone takes about 4.0 s at that rate, so a modest change in
+generation speed moves many calls across the deadline. X2's 20.4% against 2.2% is consistent with that alone, before
+prompt mix or headroom. *Smallest test:* already in the data: the completion curve per arm (`completed_by_ms`, now
+repair-inclusive) shifted by the measured rate ratio should predict the other arm's fallback share; if it does, the
+lever is tokens per second or tokens per answer (the `tail` arm, D-147), not scheduling.
+
+**3.3 X5's rendering effect is confounded by time.** X5 (headless) ran as its own batch after X2 (rendered), with
+other programs' memory changing between them. Codex says so; I would not quote the 8.2-point gap at all until the two
+arms are interleaved in one batch. *Smallest test:* `ab_runs.py --arms stream` twice in one interleaved batch, one
+rendered and one `--headless`. ab_runs interleaves arms, but rendered and headless are a run option, not an arm, so
+this needs a `headless` arm (one line; not added until S2-3 is approved).
+
+**3.4 "Explicit addressing" from a participant is the world's choice, not the person's.** Enter sends to the person in
+front (`to_front`): the world picks the addressee from geometry. The label module calls that EXPLICIT, the same as a
+scripted `to:`. For a scripted participant that is what the author meant; for a live person it can be wrong (they
+pressed Enter facing someone they did not mean). Authored labels override it, and a disagreement is a CONFLICT, so this
+cannot silently corrupt a score, but live-participant lines should be authored before they are scored.
+
+**3.5 The escort's "explicit arrival signal" must reach the decision, not just the rule.** In #62's run the rule
+already ended with ARRIVED; the 13 later moves were model decisions after it. A signal only the escort rule sees
+changes nothing there. Codex's comparison (current task state against an explicit arrival signal) needs the arrival to
+appear in Robot R's decision context, which is a prompt change: a named condition, never a default, and journals
+change only under it. *Smallest test:* §6.2.
+
+**3.6 "Plausibly directed" does not belong in FOCUS.** The survey's notice path fires on "a salient, recent,
+plausibly directed cue". Directedness is PRISM's question. If FOCUS also judges it, the same evidence (a voice behind,
+a turn toward) votes twice: once to wake, once in PRISM's read. A notice should be driven by salience alone (onset,
+proximity, motion toward), and stay neutral in meaning (a listening light, a bounded glance), which is the survey's
+own rule for the cue itself.
+
+**3.7 Two things called HAZE.** In the code, HAZE is a set of named, seeded perturbations applied to the senses for
+tests (D-142). In the survey, L7 HAZE is the layer that reports what cannot be relied on. They must not merge: the
+layer must never read which perturbation is active (that is evaluator truth), only the evidence's age, gaps and
+conflicts. I propose calling the test conditions "haze conditions" in prose and the layer "L7 HAZE", and a test that
+no HORIZON module imports the conditions' configuration.
+
+**3.8 Beat forecasts may not bypass the gate.** Chart C sends HORIZON's provisional beat times straight to the host.
+Under CLAUDE.md's first rule, HORIZON only proposes. That holds if the gate first grants a bounded lease (one channel,
+one round, a time window) and the forecast may only move the action's time inside that window, never choose the
+action or extend the lease. §6.4 writes it that way.
+
+**3.9 At RANGE's packet rate, prediction needs the onset's own timestamp.** A0 packets arrive at 10 Hz. If an onset is
+timed by the packet that carried it, beat-four prediction is late by half a packet on average and its error is wide.
+A quick offline simulation (scratch, not committed; 15 ms human jitter, median-interval predictor): +50 ms mean
+error and 145 ms p95 at 10 Hz against +8 ms and 60 ms at 60 Hz, at 80, 120 and 160 beats/min alike. The fix is the
+"occurred" time the owner asked for (G5_SPRINT2_PLAN §10.2): speech already carries `started_at_ms`; gesture onsets
+need the same before any rhythm bench means anything. The survey's 40 ms reserve and 140 ms primitive are below what
+arrival-timed 10 Hz sensing can resolve.
+
+**Agreed without reservation:** keep the defaults; keep PRISM in shadow; separate execution status from D-87 verdicts
+from evidence for a default change; treat all loaded timing as provisional; keep follower tracking unchanged until a
+matched test; telegraph the shared count and conceal the private choice.
+
+## 4. What changed (this branch)
+
+- **Reporting (D-183):** censoring on raw counts; exact timeout shares in bakeoff and NPC rows; `sample.size_met`;
+  `default_change` {eligible, missing: INCOMPLETE, UNDER_LOAD, LOAD_UNKNOWN, SAMPLE_TOO_SMALL, NO_COMPARISON,
+  COMPARISON_INCONCLUSIVE}, the comparison run-resampled against the batch's first arm. The review export: strings only
+  from an enumerated list (codes, cast ids, a resolution), field-shaped keys, the run's summary local, the final
+  archive audited.
+- **Measurement (D-184):** frames and calls on one wall clock, invalid timelines refused with a reason; stream fields
+  renamed to what they count, the server's own count beside them; timeouts by what was seen; completion with repairs;
+  the decision-record contract carries `stream` and `wall`.
+- **Escort (D-185):** first line after arrival (renamed), first and final rest from the poses, distance after
+  arrival by the move's source, the rule's events after arrival, the follower's distance.
+- **Evaluator (D-186):** intent, explicit addressing and ambiguity per heard line; `configs/labels/` (SB-12 guided
+  and natural, SB-15); coverage; a reads scorer with the always-abstain result; SB-15, six matched cases and a positive
+  continuity control; isolation tested (imports, and a full rerun with every label flipped: same journal and prompts).
+- **Tools:** `tools/labels_report.py RUN [--marker 4471]`; `ab_runs.py --arms stream stream_guard`;
+  [G5_S2C_CHECKLIST.yaml](G5_S2C_CHECKLIST.yaml).
+
+## 5. PRISM Q-A, scoped to one question (design only: S2-4 is not approved)
+
+*Who is this line for?* A read is formed at the decision time from the cut (the evidence available to this observer
+then), and scored against the label at the moment a reply was due.
+
+| Layer | Supplies to Q-A | Rule |
+|---|---|---|
+| L0 ANCHOR | self pose, task, current partner | context, never evidence about the speaker |
+| L1 HALO | where people are, what sector is blind | a blind sector is UNKNOWN, never "nobody" |
+| L2 ECHO | onset, bearing, placed or unplaced voice | a bearing alone never names a speaker |
+| L3 WAKE | turns and approaches | form, not intent |
+| L4 FOCUS | what to look at next | adds no evidence of its own (§3.6) |
+| L5 CONTOUR | groups, audience | a group may explain speech nearby |
+| L7 HAZE | age, gaps, conflicts | lowers coverage, never support |
+| L8 TRAIL | recent dialogue, who just spoke to whom | history with provenance |
+
+**Count once.** Every support item carries the id of the observation it came from; a family's support is the
+strongest item per observation, and an observation that reached Q-A through two layers (a turn that is both a WAKE
+event and a CONTOUR change) counts once. A revision is appended with its cause and may ask FOCUS for a later
+observation; the original read is never rewritten.
+
+**Recipient and strength stay apart:** candidate (TO_ME, TO_OTHER(track), NOT_A_BID, UNKNOWN) and strength (COMMIT,
+LEAN, HELD_OPEN, UNKNOWN). TO_GROUP is an evaluator label only in v0 (an announcement includes the observer and
+solicits no reply); whether PRISM should have it as a candidate is part of S2-4.
+
+**Measures,** on held-out scenes at reply time: false engagement (COMMIT/LEAN TO_ME on a clear line not for the
+observer), missed bids, **abstention on clear positives**, ambiguous lines held open, revisions (with cause and time),
+and clarification opportunities (a HELD_OPEN read when a reply was due, graded against the label).
+
+**The always-abstain result.** `score_reads` (`tests/test_utterance_labels.py`): a reader that never commits has 0%
+false engagement, 0% missed bids (a miss needs a committed wrong read) and 100% of ambiguous lines held open. It
+passes every gate in the sprint 2 plan's §5.5. **Recommendation for S2-4:** add a limit on abstention on clear
+positives (I suggest at most 20%, a starting point), and count a HELD_OPEN read on a clear bid that got no reply by
+the deadline as a miss.
+
+**Gates still proposed (S2-4):** FP ≤ 5% on clear negatives; FN ≤ A0's interim rate; ≥ 70% held open on ambiguous
+lines; the abstention limit above; p95 ≤ 1 ms CPU per update on a resolved clock; 0 model calls; exact replay;
+journals and prompts byte-identical to main.
+
+**What is ready for it:** the label shape, SB-15's six cases and its continuity control, the scorer, the isolation
+tests. What is not: the corpus (SB-15 is a seed; strategy §7 asks for scenes in pairs differing in one evidence
+family), the hypothesis contract 1.1, the rules file, and the layer itself.
+
+## 6. Follow-ups, each proposed separately (none built beyond what §4 lists)
+
+### 6.1 Inference: a matched scheduling test
+
+- **Arms:** `stream` (the default, streamed) against `stream_guard` (new NPC generation held during Robot R's real
+  decisions), interleaved, 10 runs each, SB-04 rendered with F3 + N3, the same seed and scripted visitors, a clean
+  baseline (no `--allow-load`), the window focused.
+- **Robot R:** fallback share against D-87's 10%, first content, content chunks before a timeout, completion by
+  2/3/4/6 s with repairs, `other_busy_timeouts`.
+- **The NPCs' cost:** their calls, timeouts, p95 against their deadlines (C2 6 s, C1 3 s), and stale replies.
+- **Context:** frame p95 in and between Robot R's calls (now on the wall clock), unfocused share, GPU utilisation,
+  other programs' memory.
+- **Reading:** the guard is worth a default only if `default_change.eligible` holds (complete, unloaded, enough
+  decisions, the run-resampled difference excludes zero) and the NPCs stay within their deadlines.
+- **If it does not help:** the next lever is tokens per answer (`tail`, D-147) or a pre-emptive arm (cancel NPC
+  generation in flight), which would be new code and a new decision.
+
+### 6.2 Escort: what happens after arriving together
+
+- **Condition (proposed, not built):** `--escort-arrival note`: when the escort rule ends ARRIVED, Robot R's next
+  decisions carry one labelled line, "You have brought Visitor X to the chairs; that request is complete", until the
+  visitor makes a new request or the conversation ends. A prompt change, so a named condition whose journals differ
+  only under it.
+- **Arms:** the natural escort, F3 + N3, current against the condition, 10 runs each, interleaved.
+- **Scores:** arriving together (yes/no, time); final rest after arrival (from the poses); distance after arrival by
+  source (CHOSEN against the rule's); renewed leading (ESCORT_START after arrival, and the follower's own distance);
+  the first line after arrival kept as a time only.
+- **Left open:** the cause. If the condition removes the CHOSEN distance, the cause was task state; if not, it is
+  elsewhere (the pulse's survey, or the model's reading of a nearby person).
+
+### 6.3 BET and movement: noticing, interpreting, authorizing, executing
+
+| Stage | Who | Output | May it move the base? |
+|---|---|---|---|
+| Notice | FOCUS (salience only) | a reversible attention request, with expiry | no |
+| Interpret | PRISM | a read with strength, expiry, what would resolve it | no |
+| Convey | BET | advice: channel, intensity, timing (earliest, desired visible landmark, latest useful), expiry, cancel-if | no |
+| Authorize | agent policy, then the host's action gate | accepted, modified, deferred, declined | the gate decides |
+| Execute | host scheduler and body | actual channel, onset, first visible change, completion, refusal reason | the host only |
+
+- **A neutral cue shows awareness, not agreement:** a listening light or a bounded glance, never a nod (which can read
+  as yes), and never a base turn on a body whose head cannot turn.
+- **The interface (proposed contract, 2d):** an advisory carries `event_id`, `revision`, observer-local target,
+  reason code, suggested primitive, permitted channels, strength (D-10's categories), earliest, desired landmark and
+  latest useful time (each with its clock), cancel conditions and evidence references. No joint angles or velocities
+  cross it. The host answers ACCEPTED, MODIFIED, DEFERRED, DECLINED, CANCELLED or COMPLETED with the actual timing.
+- **Times:** the five times stay (occurred, sensed, available, decided, executed). A sixth is added only for motion:
+  the first visible change, from rendered frames or pose events, never from a socket receipt.
+- **Measure apart:** time to the first visible response; time to useful content.
+- **Retargeting from actual motion** (measured pose and velocity, bounded jerk and yaw rate, planted feet kept,
+  wheels blending speed and curvature) is the host's and belongs to the rig track (S2-7, E-phases), not to BET.
+
+### 6.4 Shared rhythm: an isolated marker bench
+
+- **What:** a Python bench first, then a Godot marker (a light on a post), never a rigged hand in this step. Synthetic,
+  timestamped partner onsets ("one, two, three") carry their occurred time.
+- **Arms:** *reactive* (start the reveal when beat four is sensed) against *predictive* (schedule beat four from the
+  median of accepted intervals: launch = predicted landmark − primitive lead − a scheduling reserve).
+- **Sweep:** 80, 120 and 160 beats/min; jitter; tempo drift; a dropped onset; an unrelated voice; sensing at 10 and
+  60 Hz; onsets timed by arrival against by occurrence (§3.9).
+- **Scores, over all offered rounds:** mean signed error and p95 absolute error against the agreed target; offset
+  against the partner's observed landmark; skipped and cancelled rounds with their reasons (a skipped hard round is
+  counted, never dropped).
+- **Fairness:** the private choice is fixed before the count and hidden from the partner, the observer's inference and
+  the evaluator until scoring. A choice-specific tell before the landmark is scored (first motion, first
+  choice-specific tell, first readable pose).
+- **Cancel** on withdrawal, a missed scheduling deadline, lost lock, a channel conflict or a hazard; settle and offer a
+  restart. No language-model call in the beat loop.
+- **The gate:** a joint activity is a lease (one channel, one round, a window) granted through the action gate; the
+  forecast moves timing inside the window only (§3.8).
+- **Deferred:** games, dance, live motor changes, PRISM inferring that a game is on.
+
+## 7. Not verified
+
+- Nothing here ran with real models or on Windows. Every timing statement above about F3 + N3 is Codex's measurement
+  (provisional, under load) or arithmetic on it.
+- The frame fix is verified headless with frame stats on (cloud, Xvfb not used); a focused, rendered pair on the owner's
+  PC is the S2C checklist's `frames_rendered`.
+- The natural escort's new measures have only run with the fake model, which still stalls 4 m out (FN-22).
+- The rhythm numbers in §3.9 are a scratch simulation, not a committed bench.
+
+## 8. Checks
+
+See the PR. `uv run python tools/check.py --require-godot`, and the default journals and prompts compared with main.
+
+## 9. Decisions for the owner
+
+| # | Decision | Recommendation | If it waits |
+|---|---|---|---|
+| D-183 to D-186 | This branch's fixes (reporting, measurement, escort measures, the evaluator's three facts) | Approve | The S2C checklist still runs; its numbers carry no approved meaning |
+| S2-3 | The 2b conditions (streaming, `npc_none`, the probe, GPU sampling) and the new `stream_guard` arm | Approve as measurement only | §6.1 cannot be run as an approved comparison |
+| S2-4 | PRISM Q-A in shadow: the hypothesis contract 1.1, rules, the label shape of D-186, §5.5's gates **plus an abstention limit on clear positives** (20% suggested), TO_GROUP kept evaluator-only | Approve with the abstention limit | PRISM stays unbuilt; 2c is evaluator work only |
+| S2-6 | BET-ACK as a named condition, with §6.3's split: a neutral notice cue that never steers the base or implies agreement | Approve the condition; the advisory contract when its PR is ready | 2d waits |
+| New: escort | `--escort-arrival note` as a named condition (§6.2) | Approve building it as a condition | the later movement stays unexplained |
+| New: rhythm | The marker bench (§6.4), Python first, no rig | Approve, after S2-4 | nothing blocks; it waits |
+| Earlier | D-137 to D-182 as recorded | unchanged | unchanged |

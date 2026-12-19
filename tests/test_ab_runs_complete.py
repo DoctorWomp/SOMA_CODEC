@@ -156,3 +156,39 @@ def test_render_summary_sets_frames_beside_the_calls():
     assert r["frame_p95_ms_median"] == 32.0 and r["frame_p95_ms_max"] == 32.1 and r["packet_age_p95_ms_max"] == 4.2
     assert r["unfocused_share_max"] == 0.25 and r["frame_p95_in_robot_calls_median"] == 36.0
     assert r["frame_p95_between_robot_calls_median"] == 30.0 and len(r["render_settings"]) == 1
+
+
+def test_p95_is_censored_on_the_raw_counts_not_a_rounded_share():
+    """The S2b Windows review: 6/119 is 5.04%; rounded to three places it read as 5.0% and was not censored."""
+    assert ab_runs.p95_censored({"calls": 119, "timeouts": 6, "timeout_share": round(6 / 119, 3)})
+    assert not ab_runs.p95_censored({"calls": 120, "timeouts": 6, "timeout_share": 0.05})
+    assert ab_runs.p95_censored({"timeout_share": 0.051})          # no counts: the share decides
+    assert not ab_runs.p95_censored({"calls": 0, "timeouts": 0, "timeout_share": None})
+
+
+def _clean(**over):
+    row = dict(arm="x", per_run=[(30, 0)] * 5, runs=5, calls=150, timeouts=0, decisions=150, fallbacks=0,
+               timeout_share=0.0, total_ms_p95=2700, npc={}, vram={"other_programs_mib_max": 512})
+    row.update(over)
+    return row
+
+
+def test_a_default_change_needs_completeness_no_load_a_sample_and_a_comparison():
+    """The S2b Windows review: the sample flag was true for incomplete or loaded batches. size_met is the sample
+    alone; default_change names every missing condition, and the old key now means all of them held."""
+    good = {"supports_a_change": True, "low": 0.05, "high": 0.2, "excludes_zero": True, "decisions": [150, 150]}
+    rec = ab_runs.verdict_record(_clean(), True, 5, good)
+    assert rec["sample"]["size_met"] and rec["default_change"]["eligible"] and rec["default_change"]["missing"] == []
+    assert rec["sample"]["sufficient_for_a_default_change"] is True
+    cases = [(dict(complete=False), "INCOMPLETE"), (dict(row=_clean(vram={"other_programs_mib_max": 3100})), "UNDER_LOAD"),
+             (dict(row=_clean(vram={})), "LOAD_UNKNOWN"), (dict(comparison=None), "NO_COMPARISON"),
+             (dict(comparison=dict(good, supports_a_change=False)), "COMPARISON_INCONCLUSIVE"),
+             (dict(row=_clean(per_run=[(20, 0)] * 5, decisions=100)), "SAMPLE_TOO_SMALL")]
+    for over, reason in cases:
+        rec = ab_runs.verdict_record(over.get("row", _clean()), over.get("complete", True), 5,
+                                     over.get("comparison", good) if "comparison" in over else good)
+        assert rec["default_change"]["eligible"] is False and reason in rec["default_change"]["missing"], reason
+        assert rec["sample"]["sufficient_for_a_default_change"] is False
+    # Without a comparison passed in (a single arm), nothing is eligible.
+    assert ab_runs.verdict_record(_clean(), True, 5)["default_change"]["missing"] == ["NO_COMPARISON"]
+    assert ab_runs.verdict_record(_clean(), True, 5)["sample"]["size_met"] is True

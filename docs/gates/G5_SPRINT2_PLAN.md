@@ -393,3 +393,8 @@ Codex ran the merged checklist on the owner's PC with `--allow-load` ([S2a_revie
 - **The faced-partner positive control for continuity.** Agreed, not yet built: it needs a scene where the partner speaks while Robot R faces them, a marker tied to one line through its event id, a later eligible decision, and a clearing boundary. I propose it with PRISM's corpus (2c), where the same scenes serve Q-A.
 
 **Sprint 2b** (measurement only, built after these fixes): see `G5_S2B_CHECKLIST.yaml` and D-181.
+
+
+## 13. Sprint 2c (2026-12-19)
+
+The Sprint 2b Windows review, its reproduction, the fixes, the counterpoints and the follow-up designs are in [G5_S2C_PLAN.md](G5_S2C_PLAN.md). Sprint 2b had not reached main (FN-23). §5.5's proposed gates let an always-abstaining reader pass; S2-4 should add an abstention limit on clear positives (G5_S2C_PLAN §5). PRISM Q-A is not built until S2-4 is approved.

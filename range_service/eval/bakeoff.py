@@ -706,7 +706,7 @@ def scenario_summary(rows: list[dict]) -> list[dict]:
         o = robot["outcomes"]
         timeouts = o["TIMEOUT_AT_MODEL"] + o["TIMEOUT_IN_QUEUE"]
         out.append({"scenario": scenario, "arm": arm, "rendered": rendered, "runs": len(rs), "calls": robot["calls"],
-                    "timeouts": timeouts, "timeout_share": round(timeouts / robot["calls"], 3) if robot["calls"] else None,
+                    "timeouts": timeouts, "timeout_share": timeouts / robot["calls"] if robot["calls"] else None,
                     "queue_timeouts": o["TIMEOUT_IN_QUEUE"], "held_by_fn1": robot["held_by_fn1"],
                     "total_ms_p95": robot["total_ms_p95"], "generation_ms_p95": robot["generation_ms_p95"],
                     "generated_tokens_p50": robot["generated_tokens_p50"], "generated_tokens_max": robot["generated_tokens_max"],

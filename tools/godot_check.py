@@ -189,6 +189,12 @@ def private_strings() -> list[str]:
         for value in scenario.get("evaluator_only", {}).values():
             if isinstance(value, str) and " " in value and len(value) >= 12:   # sentences, not single ids
                 found.append(value)
+    # S2c: the evaluator's utterance labels (configs/labels/): their notes are sentences no agent may see.
+    import yaml
+    for f in sorted((REPO / "configs" / "labels").glob("*.yaml")):
+        for line in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("lines") or []:
+            if isinstance(line.get("note"), str) and len(line["note"]) >= 12:
+                found.append(line["note"])
     return found
 
 
@@ -1097,6 +1103,99 @@ def g5b_checks(results: dict) -> tuple[list[str], str]:
     return problems, "; ".join(notes)
 
 
+def s2c_specs() -> dict[str, dict]:
+    """S2c (the S2b Windows review): SB-15's addressee cases on A0, with continuity off (the control) and on (the
+    positive continuity control). The relabelled run is made afterwards, alone (s2c_relabel_run)."""
+    return {"SB15_a0": {"scenario": "SB15_ADDRESSEE_CASES", "model": "fake", "options": {"senses": "A0"}},
+            "SB15_cont": {"scenario": "SB15_ADDRESSEE_CASES", "model": "fake",
+                          "options": {"senses": "A0", "continuity": "PARTNER"}}}
+
+
+FLIPPED = {"TO_ME": "visitor_y", "TO_OTHER": "robot_r"}
+
+
+def s2c_relabel_run(godot: str, root: Path, jobs: int) -> dict:
+    """SB15_cont again, alone, with every evaluator label pointed somewhere else (intents flipped, ambiguity
+    inverted, the rear cue's label removed): if anything in a run read a label, the journal or a prompt would
+    differ. Nothing else runs meanwhile, so the patched label folder is seen by this run only."""
+    import yaml
+
+    from range_service.eval import utterance_labels as ul
+    flipped = root / "labels_flipped"
+    flipped.mkdir(parents=True, exist_ok=True)
+    for f in sorted(ul.LABELS_DIR.glob("*.yaml")):
+        data = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        for ln in data.get("lines") or []:
+            to = (ln.get("intent") or {}).get("to")
+            ln["intent"] = {"to": {"robot_r": "visitor_y", "visitor_y": "robot_r", "ALL": "NONE", "NONE": "ALL"}.get(to, to)}
+            ln["ambiguity"] = {o: "CLEAR" if a == "AMBIGUOUS" else "AMBIGUOUS" for o, a in (ln.get("ambiguity") or {}).items()}
+        (flipped / f.name).write_text(yaml.safe_dump(data), encoding="utf-8")
+    saved = ul.LABELS_DIR
+    ul.LABELS_DIR = flipped
+    try:
+        return run_many(godot, root, {"SB15_cont_relabel": dict(s2c_specs()["SB15_cont"])}, 1)
+    finally:
+        ul.LABELS_DIR = saved
+
+
+def _prompts_sha(run_dir: Path) -> str:
+    import hashlib
+    rows = _jsonl(run_dir / "sidecar" / "prompts.jsonl")
+    return hashlib.sha256("\n".join(f"{x['decision_id']}\t{x['prompt']}" for x in rows).encode("utf-8")).hexdigest()
+
+
+def s2c_checks(results: dict) -> tuple[list[str], str]:
+    """S2c: the evaluator's three facts per heard line (intent, explicit addressing, ambiguity) on SB-15's matched
+    cases and the guided rear cue; the positive continuity control; and that relabelling changes no journal or
+    prompt, only the evaluator's reading."""
+    from range_service.eval.continuity_control import continuity_control
+    from range_service.eval.utterance_labels import label_counts, load_labels, utterance_labels
+
+    problems: list[str] = []
+    want = {"matched_to_me": ("TO_ME", "AUTHORED", "TO_ME", "CLEAR"),
+            "matched_to_other": ("TO_OTHER", "AUTHORED", "TO_OTHER", "CLEAR"),
+            "announcement": ("TO_GROUP", "AUTHORED", "NONE", "CLEAR"),
+            "non_bid": ("NOT_A_BID", "AUTHORED", "NONE", "CLEAR"),
+            "conflicting": ("TO_OTHER", "AUTHORED", "TO_OTHER", "AMBIGUOUS")}
+    a0 = results["SB15_a0"]
+    rows = utterance_labels(_jsonl(a0.run_dir / "journal.jsonl"), "robot_r", load_labels("SB15_ADDRESSEE_CASES"))
+    got = {r["line_id"]: (r["intent"], r["intent_source"], r["explicit"], r["ambiguity"]) for r in rows if r["line_id"]}
+    for line_id, expect in want.items():
+        if got.get(line_id) != expect:
+            problems.append(f"SB15 labels: {line_id} read {got.get(line_id)}, expected {expect}")
+    unlabelled = [r for r in rows if r["intent_source"] == "UNLABELLED"]
+    if len(unlabelled) != 1 or unlabelled[0]["scored"]:
+        problems.append(f"SB15 labels: expected one unlabelled, unscored line, got {len(unlabelled)}")
+    counts = label_counts(rows)
+    for name in ("SB12_escort_ao", "SB12_escort_a0", "SB12_a8_a0_cont"):
+        rear = [r for r in utterance_labels(_jsonl(results[name].run_dir / "journal.jsonl"), "robot_r",
+                                            load_labels("SB12_ESCORT_GUIDED")) if r["line_id"] == "rear_cue"]
+        if [(r["intent"], r["explicit"], r["ambiguity"]) for r in rear] != [("TO_ME", "NONE", "AMBIGUOUS")]:
+            problems.append(f"{name}: the rear cue read {[(r['intent'], r['explicit'], r['ambiguity']) for r in rear]}, "
+                            "expected TO_ME by intent, no explicit addressee, AMBIGUOUS for Robot R")
+    on = continuity_control(results["SB15_cont"].run_dir, "4471", scenario_id="SB15_ADDRESSEE_CASES")
+    off = continuity_control(a0.run_dir, "4471", scenario_id="SB15_ADDRESSEE_CASES")
+    if on["status"] != "PASS":
+        problems.append(f"SB15 continuity control: {on}")
+    if not (off["next_decision_holds"] is True and off["eligible_after_next_holds"] is False and not off["kept"]):
+        problems.append(f"SB15 continuity off (the control) kept the marker past the next decision: {off}")
+    relabel = results["SB15_cont_relabel"]
+    cont = results["SB15_cont"]
+    if relabel.journal_sha256 != cont.journal_sha256 or _prompts_sha(relabel.run_dir) != _prompts_sha(cont.run_dir):
+        problems.append("SB15: changing only the evaluator labels changed the journal or a prompt")
+    for name in ("SB15_a0", "SB15_cont", "SB15_cont_relabel"):
+        if not results[name].summary["integrity"]["valid"]:
+            problems.append(f"{name}: invalid run")
+    note = (f"S2c labels: SB-15 {counts['heard']} heard lines, {counts['scored']} scored (coverage "
+            f"{counts['coverage']:.2f}), sources {counts['by_source']}, ambiguity {counts['ambiguity']}; the guided rear "
+            f"cue reads TO_ME by intent, AMBIGUOUS for Robot R (AO, A0, A0+partner); continuity control "
+            f"{on['status']} (marker kept {on['kept']}, next decision {on['next_decision_holds']}, the next eligible "
+            f"{on['eligible_after_next_holds']}, after clearing at {on['cleared_at_ms']} ms "
+            f"{on['after_clearing_holds']}; lines kept by intent {on['kept_by_intent']}); continuity off: next "
+            f"decision only; relabelled: journal and prompts identical ({cont.journal_sha256[:12]})")
+    return problems, note
+
+
 def g5c_checks(results: dict) -> tuple[list[str], str]:
     """G5c (D-160 to D-163): every cut of the pulse runs carries the lanes and FOCUS's shadow wakes beside
     the live triggers; CONTOUR v0 against evaluator truth on SB-06's scripted pair (Visitors Y and Z talk,
@@ -1720,6 +1819,7 @@ def scenario_checks(godot: str) -> int:
         first.update(g5a_first)
         g5b_first, _ = g5b_specs()
         first.update(g5b_first)
+        first.update(s2c_specs())
         first.update(npc_first)
         first.update(pulse_first)
         first.update(director_first)
@@ -1730,6 +1830,7 @@ def scenario_checks(godot: str) -> int:
         started = _time.monotonic()
         everything = run_many(godot, root, first, jobs)
         everything.update(run_many(godot, root, second, jobs))
+        everything.update(s2c_relabel_run(godot, root, jobs))
         print(f"  {len(everything)} scenario runs, {jobs} at a time, in {_time.monotonic() - started:.0f} s")
         failed_runs = {n: r for n, r in everything.items() if isinstance(r, RunError)}
         for name, exc in failed_runs.items():
@@ -1793,6 +1894,8 @@ def scenario_checks(godot: str) -> int:
         problems += g5b_problems
         g5c_problems, g5c_note = g5c_checks(everything)
         problems += g5c_problems
+        s2c_problems, s2c_note = s2c_checks(everything)
+        problems += s2c_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -1809,6 +1912,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  G5a: {g5a_note}")
         print(f"  PASS  G5b: {g5b_note}")
         print(f"  PASS  G5c: {g5c_note}")
+        print(f"  PASS  S2c: {s2c_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)

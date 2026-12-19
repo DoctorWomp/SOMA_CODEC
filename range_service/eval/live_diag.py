@@ -224,55 +224,85 @@ def trigger_class(triggers: list[str] | None) -> str:
     return next((name for key, name in TRIGGER_CLASSES if key in first), "other")
 
 
-def inference_diagnosis(records: list[dict[str, Any]], agent_id: str = ROBOT) -> dict[str, Any]:
-    """Sprint 2b (measurement only): where the time went in an agent's model calls.
+def _stream_fields(s: dict[str, Any]) -> tuple[int | None, int]:
+    """(first content ms, content chunks) from a call's stream block; older 2b records named them first_token_ms
+    and tokens."""
+    first = s.get("first_content_ms", s.get("first_token_ms"))
+    return first, int(s.get("content_chunks", s.get("tokens")) or 0)
 
-    - **timeouts by kind**: a timed-out call that never produced a token was spent waiting for the prompt to be
-      processed (PREFILL_BOUND; queue time is apart), one that had produced tokens was cut while generating
-      (GENERATION_BOUND); without streaming the kind is UNKNOWN;
-    - **first token**: time to the first token (from the provider's start, so after the queue) for completed and
-      timed-out calls; tokens produced before a timeout;
-    - **by trigger**: per decision category, the decisions, the fallbacks, and the share whose first call
-      completed within 2, 3, 4 and 6 s (a completion curve, never a censored p95)."""
+
+def inference_diagnosis(records: list[dict[str, Any]], agent_id: str = ROBOT) -> dict[str, Any]:
+    """Sprint 2b (measurement only; S2c corrections from the S2b Windows review): where the time went in an
+    agent's model calls.
+
+    - **timeouts by what was seen**: a timed-out streamed call with no content yet (NO_CONTENT_YET: prompt
+      processing, waiting in the server and buffered output cannot be told apart from this alone), one whose
+      content had started (CONTENT_STARTED); without streaming the kind is UNKNOWN. Queue drops are apart;
+    - **first content**: time to the first non-empty content delta (from the provider's start, after the queue),
+      for completed and timed-out calls; content chunks before a timeout. Chunks are not tokens: where the server
+      reported its own count on completed calls, ``server_tokens_minus_chunks`` gives the difference;
+    - **by trigger**: per decision category, the decisions, the fallbacks, and the share completed within 2, 3, 4
+      and 6 s counting the repair (the time is every call up to and including the valid one; the review found the
+      first-attempt curve missed repaired answers), with the first-attempt curve beside it. Decisions held on
+      purpose (FN1_HELD) are counted apart, outside both curves."""
     recs = [r for r in records if r.get("agent_id") == agent_id and r.get("model_calls")]
-    kinds = {"PREFILL_BOUND": 0, "GENERATION_BOUND": 0, "UNKNOWN": 0}
-    ttft_done, ttft_cut, tokens_cut = [], [], []
+    kinds = {"NO_CONTENT_YET": 0, "CONTENT_STARTED": 0, "UNKNOWN": 0}
+    first_done, first_cut, chunks_cut, extra_tokens = [], [], [], []
     streamed = 0
     by: dict[str, dict[str, Any]] = {}
     for r in recs:
-        first = r["model_calls"][0]
+        calls = r["model_calls"]
         cls = trigger_class(r.get("triggers"))
-        row = by.setdefault(cls, {"decisions": 0, "fallbacks": 0, "_done_ms": []})
-        row["decisions"] += 1
-        if r.get("fallback") and r["fallback"].get("reason") != "FN1_HELD":
-            row["fallbacks"] += 1
-        if first.get("outcome") == "VALID":
-            row["_done_ms"].append((first.get("timings") or {}).get("total_ms"))
-        for c in r["model_calls"]:
+        row = by.setdefault(cls, {"decisions": 0, "fallbacks": 0, "held": 0, "_done_ms": [], "_first_ms": []})
+        held = bool(r.get("fallback")) and r["fallback"].get("reason") == "FN1_HELD"
+        if held:
+            row["held"] += 1
+        else:
+            row["decisions"] += 1
+            if r.get("fallback"):
+                row["fallbacks"] += 1
+            if calls[0].get("outcome") == "VALID":
+                row["_first_ms"].append((calls[0].get("timings") or {}).get("total_ms"))
+            spent = 0
+            for c in calls:
+                spent += (c.get("timings") or {}).get("total_ms") or 0
+                if c.get("outcome") == "VALID":
+                    row["_done_ms"].append(spent)
+                    break
+        for c in calls:
             s = c.get("stream")
-            if s is not None:
-                streamed += 1
-            if c.get("outcome") == "TIMEOUT" and "dropped before reaching the model" not in str(c.get("error")):
-                if s is None:
+            if s is None:
+                if c.get("outcome") == "TIMEOUT" and "dropped before reaching the model" not in str(c.get("error")):
                     kinds["UNKNOWN"] += 1
-                elif s.get("tokens"):
-                    kinds["GENERATION_BOUND"] += 1
-                    tokens_cut.append(s["tokens"])
-                    if s.get("first_token_ms") is not None:
-                        ttft_cut.append(s["first_token_ms"])
+                continue
+            streamed += 1
+            first, chunks = _stream_fields(s)
+            if c.get("outcome") == "TIMEOUT" and "dropped before reaching the model" not in str(c.get("error")):
+                if chunks:
+                    kinds["CONTENT_STARTED"] += 1
+                    chunks_cut.append(chunks)
+                    if first is not None:
+                        first_cut.append(first)
                 else:
-                    kinds["PREFILL_BOUND"] += 1
-            elif s is not None and s.get("first_token_ms") is not None:
-                ttft_done.append(s["first_token_ms"])
+                    kinds["NO_CONTENT_YET"] += 1
+            elif first is not None:
+                first_done.append(first)
+                server = s.get("server_tokens", c.get("generated_tokens") if c.get("outcome") == "VALID" else None)
+                if isinstance(server, int) and chunks:
+                    extra_tokens.append(server - chunks)
     for row in by.values():
-        done = [t for t in row.pop("_done_ms") if t is not None]
         n = row["decisions"]
-        row["completed_by_ms"] = {str(d): round(sum(1 for t in done if t <= d) / n, 3) for d in DEADLINE_STEPS_MS} if n else {}
+        for key, name in (("_done_ms", "completed_by_ms"), ("_first_ms", "first_attempt_by_ms")):
+            done = [t for t in row.pop(key) if t is not None]
+            row[name] = {str(d): sum(1 for t in done if t <= d) / n for d in DEADLINE_STEPS_MS} if n else {}
     return {"calls_streamed": streamed, "timeouts_by_kind": kinds,
-            "first_token_ms": {"completed_p50": _pct(ttft_done, 0.5), "completed_p95": _pct(ttft_done, 0.95),
-                               "timed_out_p50": _pct(ttft_cut, 0.5)},
-            "tokens_before_timeout": {"n": len(tokens_cut), "p50": _pct(tokens_cut, 0.5),
-                                      "max": max(tokens_cut) if tokens_cut else None},
+            "first_content_ms": {"completed_p50": _pct(first_done, 0.5), "completed_p95": _pct(first_done, 0.95),
+                                 "timed_out_p50": _pct(first_cut, 0.5)},
+            "content_chunks_before_timeout": {"n": len(chunks_cut), "p50": _pct(chunks_cut, 0.5),
+                                              "max": max(chunks_cut) if chunks_cut else None},
+            "server_tokens_minus_chunks": {"n": len(extra_tokens), "p50": _pct(extra_tokens, 0.5),
+                                           "min": min(extra_tokens) if extra_tokens else None,
+                                           "max": max(extra_tokens) if extra_tokens else None},
             "by_trigger": dict(sorted(by.items()))}
 
 
@@ -299,7 +329,7 @@ def npc_breakdown(records: list[dict[str, Any]], deadlines_ms: dict[str, int] | 
             row["_t"].append((c.get("timings") or {}).get("total_ms"))
     for tier, row in out.items():
         t = row.pop("_t")
-        row.update(timeout_share=round(row["timeouts"] / row["calls"], 3) if row["calls"] else None,
+        row.update(timeout_share=row["timeouts"] / row["calls"] if row["calls"] else None,
                    total_ms_p50=_pct(t, 0.5), total_ms_p95=_pct(t, 0.95), deadline_ms=deadlines_ms.get(tier))
     return dict(sorted(out.items()))
 

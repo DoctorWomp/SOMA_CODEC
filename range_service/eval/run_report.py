@@ -90,37 +90,73 @@ def frame_summary(path: Path) -> dict[str, Any]:
     }
 
 
+WARM_UP_MS = 1000          # the first second of the frame timeline is loading
+
+
+def _timeline_problem(at: list[Any], frames: list[Any]) -> str | None:
+    """Why a frame timeline cannot be set beside calls, or None. The S2b Windows review: every frame time was -1 in
+    all 35 stock rendered runs (FrameStats.world was never set on the scenario path) and the comparison was still
+    reported as available."""
+    if not frames:
+        return "no frames"
+    if len(at) != len(frames):
+        return "the frame times and frame lengths differ in count"
+    good = [t for t in at if isinstance(t, (int, float)) and t >= 0]
+    if not good:
+        return "no usable frame times (all unset)"
+    if any(b < a for a, b in zip(good, good[1:])):
+        return "the frame times go backwards"
+    if not any(t >= good[0] + WARM_UP_MS for t in good):
+        return "no usable frame times after the warm-up"
+    return None
+
+
 def frames_beside_calls(path: Path, records: list[dict[str, Any]]) -> dict[str, Any]:
-    """Sprint 2b (measurement only): frame times while a model call was in flight against frames between calls,
-    for Robot R's calls and the NPCs' (the Sprint 2a Windows review: frame p95 about 32 ms where earlier runs had
-    about 18 ms). A call spans its decision's based-on time to that plus the call's total time, in sim ms (LIVE
-    runs at wall speed). Needs frames.json with frame_sim_ms (rendered runs with frame stats)."""
+    """Sprint 2b (measurement only; S2c corrections): frame times while a model call was in flight against frames
+    between calls, for Robot R's calls and the NPCs'. Kept apart from the run's overall frame statistics.
+
+    - ``clock: WALL`` (S2c): each frame's wall-clock time against each call's actual wall-clock start and end
+      (the gateway's ``wall`` block), a common clock;
+    - ``clock: SIM_ESTIMATE``: older records without ``wall``: a call spans its decision's based-on time plus the
+      call's total, in sim ms (approximate: LIVE runs at wall speed, the decision starts after its tick);
+    - ``available: False`` with a reason when the timeline is empty or invalid (never a comparison built on
+      unset times)."""
     if not path.is_file():
         return {"available": False, "reason": "no frames.json"}
     data = json.loads(path.read_text(encoding="utf-8"))
-    frames, at = data.get("frame_ms") or [], data.get("frame_sim_ms") or []
-    if not frames or len(at) != len(frames):
-        return {"available": False, "reason": "frames.json has no frame_sim_ms (an older build)"}
+    frames = data.get("frame_ms") or []
+    wall_at = data.get("frame_unix_ms") or []
+    calls = [(r, c) for r in records for c in (r.get("model_calls") or [])]
+    use_wall = bool(wall_at) and bool(calls) and all(isinstance(c.get("wall"), dict) for _, c in calls)
+    at = wall_at if use_wall else (data.get("frame_sim_ms") or [])
+    if not at and not use_wall:
+        return {"available": False, "reason": "frames.json has no frame times (an older build)"}
+    problem = _timeline_problem(at, frames)
+    if problem:
+        return {"available": False, "reason": problem}
     spans: dict[str, list[tuple[float, float]]] = {"robot_r": [], "npc": []}
     for r in records:
         t = 0.0
         start = float(r.get("based_on_tick_id") or 0) * 1000 / 60
+        who = "robot_r" if r.get("agent_id") == "robot_r" else "npc"
         for c in r.get("model_calls") or []:
+            if use_wall:
+                w = c["wall"]
+                spans[who].append((float(w["started_unix_ms"]), float(w["ended_unix_ms"])))
+                continue
             total = float((c.get("timings") or {}).get("total_ms") or 0)
-            spans["robot_r" if r.get("agent_id") == "robot_r" else "npc"].append((start + t, start + t + total))
+            spans[who].append((start + t, start + t + total))
             t += total
-    out: dict[str, Any] = {"available": True}
+    first = next(t for t in at if t >= 0)
+    out: dict[str, Any] = {"available": True, "clock": "WALL" if use_wall else "SIM_ESTIMATE"}
     for who, ss in spans.items():
         ss.sort()
         inside, outside = [], []
-        j = 0
         for f, t in zip(frames, at):
-            if t < 1000:
-                continue                                   # the first second is loading
-            while j < len(ss) and ss[j][1] < t:
-                j += 1
-            (inside if j < len(ss) and ss[j][0] <= t <= ss[j][1] else outside).append(float(f))
-        out[who] = {"in_calls": {"frames": len(inside), "p95_ms": _pct(inside, 0.95)},
+            if t < 0 or t < first + WARM_UP_MS:
+                continue
+            (inside if any(a <= t <= b for a, b in ss) else outside).append(float(f))
+        out[who] = {"calls": len(ss), "in_calls": {"frames": len(inside), "p95_ms": _pct(inside, 0.95)},
                     "between": {"frames": len(outside), "p95_ms": _pct(outside, 0.95)}}
     return out
 

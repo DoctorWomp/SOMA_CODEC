@@ -129,6 +129,9 @@ def validate(data: Any) -> list[str]:
                 out += [f"{where}: {x}" for x in _criterion_problems(c)]
             if not it.get("accept"):
                 out.append(f"{where}: an AUTO item needs accept criteria")
+            then = it.get("then") or []
+            if not isinstance(then, list) or any(not isinstance(c, list) or not c for c in then):
+                out.append(f"{where}: then is a list of commands (each a list)")
     return out
 
 
@@ -326,18 +329,60 @@ def evaluate(c: dict[str, Any], exit_code: int | None, summary: dict[str, Any] |
 
 # ---------- privacy ----------
 
+# The S2b Windows review: a single unfamiliar word passed the token check. A string now leaves only when it is one
+# of these enumerated values (or a cast id from configs/scenarios, or a resolution); anything else is withheld,
+# visibly, so a reviewer who needs a new code extends this list in a reviewed commit. Keys must look like a field
+# name. The run's own summary stays local (facts.json is no longer written into evidence/).
+EXPORT_VALUES = frozenset("""
+PASS FAIL INCONCLUSIVE BLOCKED NOT_RUN PROVISIONAL HOLD NO_OPPORTUNITY RESOLVED UNRESOLVED OK MISSING
+MET NOT_MET NOT_MET_CENSORED BORDERLINE_MET BORDERLINE_NOT_MET INCOMPLETE UNKNOWN
+UNDER_LOAD LOAD_UNKNOWN SAMPLE_TOO_SMALL NO_COMPARISON COMPARISON_INCONCLUSIVE
+NO_CONTENT_YET CONTENT_STARTED PREFILL_BOUND GENERATION_BOUND TIMEOUT_AT_MODEL TIMEOUT_IN_QUEUE
+first_ask follow_up pulse_review wake other
+KEEP NOT_KEPT CLEARED NOT_THE_PARTNER IDENTITY_UNCERTAIN NOT_FACING NO_RECENT_EXCHANGE COMPETING_SPEAKER TIMEOUT
+PARTNER_CHANGE PARTNER_LEFT CONVERSATION_ENDED INTERACTION_ENDED
+CHOSEN GUIDED HOST SURVEY RETURN_TO_POST ESCORT_GO ESCORT_START ESCORT_WAIT ESCORT_END ESCORT_LOOK_BACK ESCORT_RESUME
+ARRIVED
+TO_ME TO_OTHER TO_GROUP NOT_A_BID AMBIGUOUS CLEAR AUTHORED EXPLICIT UNLABELLED CONFLICT
+SPEAK MOVE_TO YIELD TURN_TO GESTURE WAVE
+perf_counter process_time thread_time monotonic time
+v0 v1 drop reassociate partner off on default stream npc_none deadline_probe tail guard
+""".split())
+RESOLUTION = re.compile(r"^\d{3,5}x\d{3,5}$")
+CODED = re.compile(r"^ESCORT_[A-Z_]{2,24}(:[A-Z_]{2,32})?$")   # escort events with their reason code
+FIELD = re.compile(r"^[A-Za-z][A-Za-z0-9_.:]{0,47}$")
+
+
+def _cast_ids() -> frozenset[str]:
+    ids: set[str] = set()
+    for f in sorted((REPO / "configs" / "scenarios").glob("*.yaml")):
+        try:
+            ids |= set(((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("cast") or {}).keys())
+        except (OSError, yaml.YAMLError):
+            continue
+    return frozenset(i for i in ids if isinstance(i, str))
+
+
+CAST_IDS = _cast_ids()
+
+
+def exportable(s: str) -> bool:
+    return s in EXPORT_VALUES or s in CAST_IDS or bool(RESOLUTION.match(s)) or bool(CODED.match(s))
+
+
 def typed(obj: Any) -> Any:
-    """What may leave: numbers, booleans, nulls, and strings that are a single code-like token (PASS, robot_r,
-    RESOLVED, 0.94); every other string, every track id and every path is withheld; private keys are dropped."""
+    """What may leave: numbers, booleans, nulls, and strings from the enumerated values (exportable); every other
+    string is withheld; private keys, keys that do not look like a field name and track ids are dropped."""
     if isinstance(obj, dict):
         return {str(k): typed(v) for k, v in obj.items()
-                if str(k).lower() not in PRIVATE_KEYS and str(k).lower() != "what" and TOKEN.match(str(k))}
+                if str(k).lower() not in PRIVATE_KEYS and str(k).lower() != "what" and FIELD.match(str(k))
+                and not TRACK.search(str(k))}
     if isinstance(obj, (list, tuple)):
         return [typed(v) for v in obj]
     if obj is None or isinstance(obj, (bool, int, float)):
         return obj
     s = str(obj)
-    return s if TOKEN.match(s) and not TRACK.search(s) else WITHHELD
+    return s if exportable(s) and not TRACK.search(s) else WITHHELD
 
 
 def scrub(text: str) -> str:
@@ -416,14 +461,22 @@ def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path, local: 
     cmd = [_fill(str(x), values) for x in it["command"]]
     run_dir = Path(values["run_dir"]) if it.get("run") else None
     started = _dt.datetime.now()
-    try:
-        p = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=int(it.get("timeout_s", 1800)),
-                           encoding="utf-8", errors="replace")
-        code, out = p.returncode, (p.stdout or "") + (p.stderr or "")
-    except subprocess.TimeoutExpired as exc:
-        code, out = None, f"timed out after {exc.timeout} s"
-    except OSError as exc:
-        code, out = None, f"could not start: {exc}"
+    # S2c: ``then`` runs further commands after the main one, with the same placeholders (a check of the same run
+    # folder, say); the item's exit is the first non-zero one, and a failed step stops the rest.
+    code, out = 0, ""
+    for step in [cmd] + [[_fill(str(x), values) for x in c] for c in (it.get("then") or [])]:
+        try:
+            p = subprocess.run(step, cwd=REPO, capture_output=True, text=True, timeout=int(it.get("timeout_s", 1800)),
+                               encoding="utf-8", errors="replace")
+            step_code, step_out = p.returncode, (p.stdout or "") + (p.stderr or "")
+        except subprocess.TimeoutExpired as exc:
+            step_code, step_out = None, f"timed out after {exc.timeout} s"
+        except OSError as exc:
+            step_code, step_out = None, f"could not start: {exc}"
+        out += step_out
+        if step_code != 0:
+            code = step_code
+            break
     seconds = round((_dt.datetime.now() - started).total_seconds(), 1)
     evidence.mkdir(parents=True, exist_ok=True)
     # The Sprint 2a Windows review: the log, collected text files and anything not typed stay local (next to the
@@ -436,7 +489,9 @@ def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path, local: 
     summary = None
     if run_dir is not None and (run_dir / "summary.json").is_file():
         summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
-        (evidence / "facts.json").write_text(json.dumps(typed(summary), indent=1, sort_keys=True), encoding="utf-8")
+        # The run's summary stays local; only the fields the checklist names (report, checks) are exported.
+        (local / f"{evidence.name}.facts.json").write_text(json.dumps(typed(summary), indent=1, sort_keys=True),
+                                                           encoding="utf-8")
     for pattern in it.get("collect") or []:
         for f in sorted(REPO.glob(_fill(pattern, values))):
             if not f.is_file() or private_file(f.relative_to(REPO)):

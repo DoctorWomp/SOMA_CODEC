@@ -1,0 +1,47 @@
+diff --git a/godot_app/scripts/main.gd b/godot_app/scripts/main.gd
+index 3047fa8..8379c10 100644
+--- a/godot_app/scripts/main.gd
++++ b/godot_app/scripts/main.gd
+@@ -250,6 +250,8 @@ func _run_scenario() -> void:
+ 	world.posing_enabled = posing
+ 	world.presence_override = presence_amplitude
+ 	add_child(world)
++	if frame_stats != null:
++		frame_stats.world = world
+ 	world.sensing_enabled = false
+ 	if not world.build(String(scen["map"]), ScenarioPlayer.body_ids(scen, body_overrides)):
+ 		_fail("main: could not build the world for %s" % scenario_id)
+diff --git a/range_service/eval/run_report.py b/range_service/eval/run_report.py
+index 90921bb..476d3da 100644
+--- a/range_service/eval/run_report.py
++++ b/range_service/eval/run_report.py
+@@ -101,6 +101,8 @@ def frames_beside_calls(path: Path, records: list[dict[str, Any]]) -> dict[str,
+     frames, at = data.get("frame_ms") or [], data.get("frame_sim_ms") or []
+     if not frames or len(at) != len(frames):
+         return {"available": False, "reason": "frames.json has no frame_sim_ms (an older build)"}
++    if not any(t >= 1000 for t in at):
++        return {"available": False, "reason": "no usable simulation timestamps after frame warm-up"}
+     spans: dict[str, list[tuple[float, float]]] = {"robot_r": [], "npc": []}
+     for r in records:
+         t = 0.0
+diff --git a/tests/test_inference_diagnosis.py b/tests/test_inference_diagnosis.py
+index e9d6b4f..6043193 100644
+--- a/tests/test_inference_diagnosis.py
++++ b/tests/test_inference_diagnosis.py
+@@ -34,6 +34,16 @@ def test_trigger_classes():
+                                                                        "pulse_review", "wake", "other"]
+ 
+ 
++def test_frames_without_a_scenario_clock_are_unavailable(tmp_path):
++    import json
++    from range_service.eval.run_report import frames_beside_calls
++
++    path = tmp_path / "frames.json"
++    for ticks in ([-1, -1, -1], [-1, 0, 999]):
++        path.write_text(json.dumps({"frame_ms": [16, 16, 16], "frame_sim_ms": ticks}), encoding="utf-8")
++        assert frames_beside_calls(path, [])["available"] is False
++
++
+ def test_frames_are_set_beside_the_model_calls(tmp_path):
+     import json
+     from range_service.eval.run_report import frames_beside_calls

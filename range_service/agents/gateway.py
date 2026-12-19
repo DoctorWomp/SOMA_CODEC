@@ -468,13 +468,14 @@ class ModelGateway:
     async def _one(self, request: ModelRequest, deadline_ms: int, background: bool = False,
                    label: dict[str, Any] | None = None) -> tuple[ModelResponse | None, dict[str, Any]]:
         started = time.perf_counter()
+        started_unix_ms = round(time.time() * 1000)
         response: ModelResponse | None = None
         outcome, error = "VALID", None
         queue_ms = 0
         from .scheduler import Dropped   # noqa: PLC0415
 
         if getattr(self.provider, "stream", False):
-            request.progress = {"tokens": 0, "first_token_ms": None}
+            request.progress = {"content_chunks": 0, "first_content_ms": None, "server_tokens": None}
 
         try:
             async with asyncio.timeout(deadline_ms / 1000):
@@ -540,8 +541,14 @@ class ModelGateway:
         if request.progress is not None:
             # Sprint 2b: how far the model got, also when the deadline cancelled it (time to the first token from
             # the provider's start, so it excludes the queue; tokens streamed before the end or the cancellation).
-            call["stream"] = {"first_token_ms": request.progress.get("first_token_ms"),
-                              "tokens": int(request.progress.get("tokens", 0))}
+            # The S2b Windows review: chunks and first content are named as such; server_tokens is the server's
+            # count when a chunk carried one (null when the call was cancelled before any did).
+            call["stream"] = {"first_content_ms": request.progress.get("first_content_ms"),
+                              "content_chunks": int(request.progress.get("content_chunks", 0)),
+                              "server_tokens": request.progress.get("server_tokens")}
+        # S2c: the call on the wall clock (Unix ms), so frames can be set beside actual call intervals on a common
+        # clock (the S2b Windows review: spans estimated from decision ticks were approximate).
+        call["wall"] = {"started_unix_ms": started_unix_ms, "ended_unix_ms": started_unix_ms + total_ms}
         recent = self.recent_totals.setdefault(request.tier, [])
         recent.append(total_ms)
         del recent[:-8]

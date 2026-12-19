@@ -130,7 +130,7 @@ items:
       - {path: participant.guided, eq: []}
     report: [participant.agent_first_move_ms.robot_r, participant.stimuli.holds, participant.escort.initiated_ms,
              participant.escort.leader_arrived_ms, participant.escort.follower_arrived_ms, participant.escort.together_ms,
-             participant.escort.recognized_ms, participant.escort.after, participant.escort.escort_events,
+             participant.escort.first_line_after_ms, participant.escort.after, participant.escort.escort_events,
              participant.escort.moves_by_source]
 
   - id: horizon_cost

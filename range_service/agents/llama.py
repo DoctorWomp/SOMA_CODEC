@@ -258,11 +258,15 @@ class LlamaProvider:
 
     async def _post_stream(self, body: dict[str, Any], progress: dict[str, Any] | None) -> dict[str, Any]:
         """Sprint 2b: the same request with ``stream: true``; the deltas are joined into the one reply ``complete``
-        reads. ``progress`` (the gateway's) gets ``first_token_ms`` (from when this call started) and ``tokens``
-        (content deltas so far, one per token in llama-server), so a cancelled call still says how far it got."""
+        reads. ``progress`` (the gateway's) gets ``first_content_ms`` (from when this call started to the first
+        non-empty content delta), ``content_chunks`` (non-empty content deltas so far) and ``server_tokens`` (the
+        server's own count of generated tokens, when a chunk carries one), so a cancelled call still says how far it
+        got. The S2b Windows review: chunks are not tokens (completed calls reported six more server tokens than
+        chunks, the template's own tokens), and the first content is not the first token: a timeout before any
+        content cannot tell prompt processing, waiting in the server and buffered output apart."""
         started = time.perf_counter()
         prog = progress if progress is not None else {}
-        prog.setdefault("tokens", 0)
+        prog.setdefault("content_chunks", 0)
         text, finish, timings, usage = [], None, {}, {}
         status = None
         try:
@@ -283,15 +287,19 @@ class LlamaProvider:
                 choice = (chunk.get("choices") or [{}])[0] if isinstance(chunk, dict) else {}
                 piece = (choice.get("delta") or {}).get("content")
                 if piece:
-                    if prog.get("first_token_ms") is None:
-                        prog["first_token_ms"] = round((time.perf_counter() - started) * 1000)
-                    prog["tokens"] += 1
+                    if prog.get("first_content_ms") is None:
+                        prog["first_content_ms"] = round((time.perf_counter() - started) * 1000)
+                    prog["content_chunks"] += 1
                     text.append(piece)
                 finish = choice.get("finish_reason") or finish
                 if isinstance(chunk.get("timings"), dict):
                     timings = chunk["timings"]
+                    if isinstance(timings.get("predicted_n"), int):
+                        prog["server_tokens"] = timings["predicted_n"]
                 if isinstance(chunk.get("usage"), dict):
                     usage = chunk["usage"]
+                    if isinstance(usage.get("completion_tokens"), int):
+                        prog["server_tokens"] = usage["completion_tokens"]
         except localhttp.HttpError as exc:
             raise ProviderError(f"llama-server: {exc}") from exc
         if status is not None and status != 200:

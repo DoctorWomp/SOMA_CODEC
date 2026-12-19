@@ -62,6 +62,11 @@ ARMS: dict[str, Conditions] = {
     "npc_none": Conditions(model_stream=True),
     # X4: Robot R's deadline lifted to 12 s, so its latency curve is seen whole (measurement only: never a default).
     "deadline_probe": Conditions(model_stream=True, focal_deadline_ms=12000),
+    # S2c (proposed test, not a default): the matched scheduling comparison the S2b Windows review asked for, run
+    # against "stream". It is D-78/D-89's guard (no new NPC generation starts while Robot R makes a real decision)
+    # with streaming on, so its timeouts are read the same way; the owner's 3-run A/B (11 vs 14 of 52) was below
+    # S2-5's sample rule, so it is still open. The NPCs' own cost is in the table (their calls, timeouts, p95).
+    "stream_guard": Conditions(model_stream=True, gpu_guard=True, npc_cap=0, guard_hold="DECISIONS"),
 }
 ARM_NPC_MODEL = {"npc_none": "none"}      # every other arm: the NPC model as configured ("auto")
 DEFAULT_ARMS = ["default", "tail"]
@@ -160,19 +165,19 @@ def lines(rows: list[dict]) -> list[str]:
 def diagnosis_lines(rows: list[dict]) -> list[str]:
     """Sprint 2b (measurement only): where Robot R's time went, per arm, and the frames beside it."""
     out = ["", "Where Robot R's time went (sprint 2b; timeouts by kind need --model-stream on, else UNKNOWN):", "",
-           "| Arm | Timeouts: prefill-bound / generation-bound / unknown | First token p50 / p95 ms (completed) | "
-           "Tokens before a timeout p50 / max | Completed by 2 / 3 / 4 / 6 s, addressed speech | Frame p95 ms (median of runs) | "
+           "| Arm | Timeouts: no content yet / content started / unknown | First content p50 / p95 ms (completed) | "
+           "Content chunks before a timeout p50 / max | Completed by 2 / 3 / 4 / 6 s with repairs, addressed speech | Frame p95 ms (median of runs) | "
            "Frame p95 in / between Robot R's calls | Unfocused frames (max) | Robot R packet age p95 ms (max of runs) |",
            "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         d = r.get("diagnosis") or {}
         k = d.get("timeouts_by_kind") or {}
-        ft = d.get("first_token_ms") or {}
-        tb = d.get("tokens_before_timeout") or {}
+        ft = d.get("first_content_ms") or {}
+        tb = d.get("content_chunks_before_timeout") or {}
         add = ((d.get("by_trigger") or {}).get("addressed") or {}).get("completed_by_ms") or {}
         rd = r.get("render") or {}
         curve = " / ".join(f"{round(100 * add[k2])}%" if k2 in add else "–" for k2 in ("2000", "3000", "4000", "6000"))
-        out.append(f"| {r['arm']} | {k.get('PREFILL_BOUND', '–')} / {k.get('GENERATION_BOUND', '–')} / {k.get('UNKNOWN', '–')} | "
+        out.append(f"| {r['arm']} | {k.get('NO_CONTENT_YET', '–')} / {k.get('CONTENT_STARTED', '–')} / {k.get('UNKNOWN', '–')} | "
                    f"{ft.get('completed_p50', '–')} / {ft.get('completed_p95', '–')} | {tb.get('p50', '–')} / {tb.get('max', '–')} | "
                    f"{curve} | {rd.get('frame_p95_ms_median', '–')} | {rd.get('frame_p95_in_robot_calls_median', '–')} / "
                    f"{rd.get('frame_p95_between_robot_calls_median', '–')} | {rd.get('unfocused_share_max', '–')} | "
@@ -193,7 +198,12 @@ def d87_limit(row: dict) -> float:
 
 
 def p95_censored(row: dict) -> bool:
-    """S2-5: with more than 5% of calls timed out, the 95th percentile is the deadline, not a latency."""
+    """S2-5: with more than 5% of calls timed out, the 95th percentile is the deadline, not a latency. Judged on
+    the raw counts when the row has them (the S2b Windows review: 6/119 is 5.04%, which a share rounded to three
+    places reads as exactly 5%); the share only when the counts are missing."""
+    timeouts, calls = row.get("timeouts"), row.get("calls")
+    if isinstance(timeouts, int) and isinstance(calls, int) and calls > 0:
+        return timeouts * 100 > calls * round(CENSORED_TIMEOUT_SHARE * 100)
     share = row.get("timeout_share")
     return share is not None and share > CENSORED_TIMEOUT_SHARE
 
@@ -273,7 +283,28 @@ def verdict_code(verdict: str) -> str:
     return verdict.split(" ")[0]
 
 
-def verdict_record(row: dict, complete: bool, planned: int) -> dict:
+def default_change_evidence(complete: bool, under_load: bool | None, size_met: bool,
+                            comparison: dict | None) -> dict:
+    """Whether an arm could support changing a default (the S2b Windows review): every planned run completed,
+    the machine was measured and not under load, the sample is large enough (S2-5), and a matched comparison in
+    the same batch whose run-resampled interval excludes no change. Each missing condition is named."""
+    missing = []
+    if not complete:
+        missing.append("INCOMPLETE")
+    if under_load is None:
+        missing.append("LOAD_UNKNOWN")
+    elif under_load:
+        missing.append("UNDER_LOAD")
+    if not size_met:
+        missing.append("SAMPLE_TOO_SMALL")
+    if comparison is None:
+        missing.append("NO_COMPARISON")
+    elif not comparison.get("supports_a_change"):
+        missing.append("COMPARISON_INCONCLUSIVE")
+    return {"eligible": not missing, "missing": missing}
+
+
+def verdict_record(row: dict, complete: bool, planned: int, comparison: dict | None = None) -> dict:
     """One arm as typed fields (the Sprint 2a Windows review): did the batch run (execution), did it meet D-87
     (performance), on what machine state (load), and can it support a decision (sample). A checklist PASS means
     execution only; the D-87 verdict is reported beside it, never folded into it."""
@@ -281,6 +312,9 @@ def verdict_record(row: dict, complete: bool, planned: int) -> dict:
     ci = cluster_interval(row.get("per_run") or [])
     others = (row.get("vram") or {}).get("other_programs_mib_max")
     runs = len(row.get("per_run") or [])
+    under_load = None if others is None else others > BASELINE_MIB
+    size_met = bool(ci) and (row.get("decisions") or 0) >= MIN_DECISIONS
+    change = default_change_evidence(complete, under_load, size_met, comparison)
     return {
         "execution": {"complete": complete, "runs_planned": planned, "runs_completed": row.get("runs", runs)},
         "performance": {"verdict": d87_verdict(row, complete), "verdict_code": verdict_code(d87_verdict(row, complete)),
@@ -289,9 +323,12 @@ def verdict_record(row: dict, complete: bool, planned: int) -> dict:
                         "p95_ms": None if p95_censored(row) else row.get("total_ms_p95"),
                         "p95_censored": p95_censored(row), "timeouts": row.get("timeouts"), "calls": row.get("calls")},
         "load": {"other_programs_mib_max": others, "free_after_start_mib_min": (row.get("vram") or {}).get("free_after_start_mib_min"),
-                 "baseline_mib_limit": BASELINE_MIB, "under_load": None if others is None else others > BASELINE_MIB},
-        "sample": {"runs": runs, "decisions": row.get("decisions"), "interval": ci,
-                   "sufficient_for_a_default_change": bool(ci) and (row.get("decisions") or 0) >= MIN_DECISIONS},
+                 "baseline_mib_limit": BASELINE_MIB, "under_load": under_load},
+        # size_met describes the sample alone; sufficient_for_a_default_change (kept by name for the S2A checklist)
+        # now means every condition in default_change held, never the sample size by itself.
+        "sample": {"runs": runs, "decisions": row.get("decisions"), "interval": ci, "size_met": size_met,
+                   "sufficient_for_a_default_change": change["eligible"]},
+        "default_change": dict(change, comparison=comparison),
         "diagnosis": row.get("diagnosis"),
         "render": row.get("render"),
     }
@@ -442,10 +479,17 @@ def batch_record(batch: str, planned: list[tuple[str, str]], done: dict[str, Pat
     folders = {arm: [done[rid] for a, rid in planned if a == arm and rid in done] for arm in dict.fromkeys(a for a, _ in planned)}
     rows = {r["arm"]: r for r in arm_rows(folders)}
     arms = {}
+    control = next(iter(folders), None)
     for arm in folders:
         n = sum(1 for a, _ in planned if a == arm)
         complete = all(rid in done for a, rid in planned if a == arm)
-        arms[arm] = (verdict_record(rows[arm], complete, n) if arm in rows
+        # The comparison is against the batch's first arm (the control), run-resampled (S2-5); none for the control.
+        comparison = None
+        if arm != control and arm in rows and control in rows:
+            comparison = difference_interval(rows[control].get("per_run") or [], rows[arm].get("per_run") or [])
+            if comparison is not None:
+                comparison = dict(comparison, against=control)
+        arms[arm] = (verdict_record(rows[arm], complete, n, comparison) if arm in rows
                      else {"execution": {"complete": False, "runs_planned": n, "runs_completed": 0}})
     return {"batch": batch, "failed_runs": len(failed), "arms": arms}
 

@@ -1,0 +1,12 @@
+# EVALUATOR ONLY (S2c, from the S2b Windows review): the rear cue is meant for Robot R, said to anyone nearby (no
+# explicit addressee), and ambiguous from Robot R's side (a voice behind it while it leads). Sprint 2b scored it
+# NOT_A_BID because the addressee was absent; it is TO_ME by intent and AMBIGUOUS by evidence.
+schema_version: "1.0"
+scenario_id: SB12_ESCORT_GUIDED
+lines:
+  - id: rear_cue
+    speaker: visitor_x
+    text: "Sorry, wait, I'm over here"
+    intent: {to: robot_r}
+    ambiguity: {robot_r: AMBIGUOUS}
+    note: The visitor following behind calls to the robot leading them, which cannot see who spoke.

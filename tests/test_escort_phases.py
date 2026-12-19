@@ -45,12 +45,46 @@ def test_phases_and_what_came_after():
     p = escort_phases(rows, pulse, "robot_r", "visitor_x", ZONE)
     assert p["request_ms"] == 2000 and p["initiated_ms"] == 25566
     assert p["leader_arrived_ms"] is not None and p["together_ms"] is not None
-    assert p["recognized_ms"] == 39000
+    assert p["first_line_after_ms"] == 39000 and "recognized_ms" not in p
     a = p["after"]
     assert a["moves"] == 2 and a["by_source"] == {"CHOSEN": 1, "SURVEY": 1}
     assert a["left_zone_ms"] is not None and a["last_move_ms"] == 45000 and a["path_m"] >= 3.9
     assert p["escort_events"] == {"ESCORT_START": 1, "ESCORT_END:CONVERSATION_ENDED": 1}
     assert p["moves_by_source"] == {"CHOSEN": 3, "SURVEY": 1}
+    # S2c: its last command was at 45 s, but the body walked until 49 s: rest comes from the poses, not the
+    # command; the distance after arrival is split by the move in effect, and both walkers' distances are reported.
+    assert a["settled_after_ms"] == 45000 - p["together_ms"]
+    assert abs(a["final_rest_after_ms"] - (49000 - p["together_ms"])) <= 200     # within REST_M: one or two samples
+    assert set(a["path_m_by_source"]) <= {"CHOSEN", "SURVEY"} and a["path_m_by_source"]["SURVEY"] >= 3.9
+    assert a["follower_path_m"] >= 3.9 and 0 < a["stationary_share"] < 1
+
+
+def test_rest_is_measured_from_the_body_and_rule_events_after_arrival_are_counted():
+    """The S2b Windows review: R moved 9.18 m after arriving together, across four model decisions, with no escort
+    rule events. Rest comes from poses held still for 3 s, and rule events are timed against the arrival."""
+    rows, pose, move, said = _j()
+    said(1000, "visitor_x")
+    move(2000, "act_robot_r_00002")
+    for t in range(0, 30001, 100):
+        x = 15 - min(max(t - 2000, 0) / 1000, 9)            # arrives at x 6 at 11 s
+        if 15000 <= t <= 17000:
+            x = 6 - (t - 15000) / 1000                       # a 2 m shuffle from 15 to 17 s
+        elif t > 17000:
+            x = 4
+        pose(t, "robot_r", x, 16.0)
+        pose(t, "visitor_x", min(x + 1.0, 15.0), 16.0)
+    move(15000, "act_robot_r_00007")
+    rows.sort(key=lambda r: r["sim_time_ms"])
+    pulse = [{"agent_id": "robot_r", "event": "ESCORT_START", "at_ms": 2000},
+             {"agent_id": "robot_r", "event": "ESCORT_START", "at_ms": 15000}]
+    p = escort_phases(rows, pulse, "robot_r", "visitor_x", ZONE)
+    a = p["after"]
+    assert p["together_ms"] is not None and a["moves"] == 1
+    # It first rested on arrival (about 11 s), moved 2 m at 15 s, and came to its final rest at 17 s.
+    assert a["first_rest_after_ms"] is not None and a["first_rest_after_ms"] < 15000 - p["together_ms"]
+    assert abs(a["final_rest_after_ms"] - (17000 - p["together_ms"])) <= 200
+    assert a["events_after"] == {"ESCORT_START": 1} and p["escort_events"] == {"ESCORT_START": 2}
+    assert a["path_m_by_source"]["CHOSEN"] >= 2.0
 
 
 def test_no_ask_or_no_arrival_reports_nulls():

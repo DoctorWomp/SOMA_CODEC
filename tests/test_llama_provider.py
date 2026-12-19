@@ -283,8 +283,12 @@ def test_a_streamed_answer_is_the_same_answer_with_its_first_token_timed(stand_i
     streamed = decide(ModelGateway(provider))
     assert streamed.actions == plain.actions and streamed.fallback is None
     call = streamed.model_calls[0]
-    assert call["outcome"] == "VALID" and call["stream"]["first_token_ms"] is not None
-    assert call["stream"]["tokens"] == call["generated_tokens"] > 1
+    assert call["outcome"] == "VALID" and call["stream"]["first_content_ms"] is not None
+    # The stand-in sends one chunk per token, so here chunks and the server's count agree; on llama-server they
+    # need not (the S2b Windows review), which is why both are kept.
+    assert call["stream"]["content_chunks"] == call["generated_tokens"] > 1
+    assert call["stream"]["server_tokens"] in (None, call["generated_tokens"])
+    assert call["wall"]["ended_unix_ms"] >= call["wall"]["started_unix_ms"] > 1_700_000_000_000
     assert call["timings"]["prefill_ms"] == round(12.5)            # the last event's timings, as without streaming
     assert s.b.requests[-1]["stream"] is True and "stream" not in s.b.requests[0]
     assert "stream" not in plain.model_calls[0]                     # off by default: the record is main's
@@ -300,4 +304,22 @@ def test_a_cancelled_streamed_call_says_how_far_it_got(stand_in):
     result = decide(gw)
     call = result.model_calls[0]
     assert call["outcome"] == "TIMEOUT" and result.fallback is not None
-    assert call["stream"]["first_token_ms"] is not None and 2 <= call["stream"]["tokens"] <= 8
+    assert call["stream"]["first_content_ms"] is not None and 2 <= call["stream"]["content_chunks"] <= 8
+
+
+def test_a_streamed_call_record_meets_the_decision_record_contract(stand_in):
+    """S2c: sprint 2b wrote a ``stream`` block the contract did not allow (model_call has no additional
+    properties), so every streamed record failed decision_record. The block and the wall-clock times are now in
+    the contract (optional, additive)."""
+    import json
+    from pathlib import Path
+    from range_service import contracts
+
+    s = stand_in()
+    provider = LlamaProvider.attach(s.port, s.key, warm_up=False)
+    provider.stream = True
+    call = decide(ModelGateway(provider)).model_calls[0]
+    root = Path(__file__).resolve().parents[1] / "contracts" / "examples" / "decision_record" / "valid"
+    record = json.loads((root / "model_decision.json").read_text(encoding="utf-8"))
+    record["model_calls"] = [dict(call, provider=record["model_calls"][0]["provider"])]
+    contracts.validate("decision_record", record)

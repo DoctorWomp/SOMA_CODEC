@@ -190,6 +190,10 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-180 | The escort's phases, measured: initiate, arrive together, recognize, and what came after by source (evaluator-level; the goal zone is evaluator truth) | PROPOSED (2026-12-19) |
 | D-181 | Sprint 2b instruments, measurement only: streamed answers (time to first token, tokens before a timeout), timeouts by kind, completion by trigger, the NPC-free and deadline-probe arms, frames beside model calls, GPU utilisation | PROPOSED (2026-12-19) |
 | D-182 | PRISM preparation: evaluator truth per heard line (TO_ME, TO_OTHER, NOT_A_BID) from the journal, no words | PROPOSED (2026-12-19) |
+| D-183 | Timing and export reports v3: censoring on raw counts, a default change needs every condition named, exported strings enumerated | PROPOSED (2026-12-19) |
+| D-184 | Frames and model calls on one clock; streamed progress named for what it counts; completion counts the repair | PROPOSED (2026-12-19) |
+| D-185 | The escort after arrival: rest from the body, distance by source, the rule's events after arrival | PROPOSED (2026-12-19) |
+| D-186 | Evaluator truth per heard line: intent, explicit addressing and the observer's ambiguity kept apart; SB-15 and the positive continuity control | PROPOSED (2026-12-19) |
 
 ---
 
@@ -2088,3 +2092,40 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - `range_service/eval/utterance_labels.py`: for each line an observer heard (the COMMS event's `delivered_to`), the speaker, the true addressee and the candidate label TO_ME, TO_OTHER or NOT_A_BID; event ids, no words. AMBIGUOUS is written by hand per scenario once S2-4 is approved.
 - **First reading:** today's SB-12 runs hold almost only lines meant for Robot R (3 TO_ME; 1 NOT_A_BID in the guided A0 run), so the Q-A corpus needs scenes built for TO_OTHER and NOT_A_BID (G5_SPRINT2_PLAN §5.3).
 - **Tests:** `tests/test_utterance_labels.py`.
+
+## D-183 — Timing and export reports v3: censoring on raw counts, a default change needs every condition named, exported strings enumerated
+**Status:** PROPOSED (2026-12-19), S2c (the Sprint 2b Windows review; [G5_S2C_PLAN.md](gates/G5_S2C_PLAN.md)). Amends D-179 and D-177.
+
+- **Censoring** (`ab_runs.p95_censored`): judged on the timeouts and calls when the row has them (6/119 = 5.04% is censored; a share rounded to three places read it as 5.0%). Timeout shares are exact in bakeoff and NPC rows.
+- **Sample against a default change** (`verdict_record`): `sample.size_met` is the sample alone (S2-5: 5 runs, 150 decisions, an interval by run). `default_change` = {eligible, missing, comparison}: eligible only when the arm is complete, its load was measured and below the 1,024 MiB baseline, the sample is large enough, and a run-resampled comparison against the batch's first arm excludes no change. Missing conditions are named: INCOMPLETE, UNDER_LOAD, LOAD_UNKNOWN, SAMPLE_TOO_SMALL, NO_COMPARISON, COMPARISON_INCONCLUSIVE. `sample.sufficient_for_a_default_change` keeps its name (the S2A checklist reports it) and now means `default_change.eligible`.
+- **Export** (`tools/review_run.py`): a string leaves only when it is one of the enumerated values (`EXPORT_VALUES`: statuses, verdict and reason codes, labels, sources, condition names), a cast id from `configs/scenarios/`, a resolution, or an escort event code; anything else is `<withheld>`, visibly. Keys must look like a field name. The run's summary (`facts.json`) stays local; only the fields an item names (report, checks) leave. The final archive is still audited and refused on any leak. Items may run `then` commands on the same run folder.
+- **Tests:** `tests/test_ab_runs_complete.py`, `tests/test_review_run.py`, and the review's `S2b_Independent_Probes.py` (0 unexpected; 4 on `6976f02`) in `tests/test_s2a_review_probes.py`.
+
+## D-184 — Frames and model calls on one clock; streamed progress named for what it counts; completion counts the repair
+**Status:** PROPOSED (2026-12-19), S2c. Amends D-181 (measurement only; nothing changes a default).
+
+- **Frames** (FN-24): `FrameStats.world` is attached in `_run_scenario` (Codex's patch) and each frame records its wall-clock time (`frame_unix_ms`); each model call records `wall.started_unix_ms` and `wall.ended_unix_ms`. `frames_beside_calls` aligns on the wall clock (`clock: WALL`), falls back to the sim estimate for older records (`SIM_ESTIMATE`), and refuses an empty, all-unset, backwards or warm-up-only timeline with a reason. Overall frame statistics stay in `render.frames`.
+- **Streaming** (`stream` on each call): `first_content_ms` (the first non-empty content delta), `content_chunks` (deltas, not tokens), `server_tokens` (the server's own count when a chunk carried one). Timeouts: NO_CONTENT_YET (prompt processing, waiting and buffering cannot be told apart from this alone), CONTENT_STARTED, UNKNOWN (not streamed). `server_tokens_minus_chunks` reports the difference on completed calls (the review: six).
+- **Completion by trigger:** a decision completes at the sum of its calls up to the valid one (repairs counted); the first-attempt curve is beside it; FN1 holds are counted apart, outside both.
+- **Contract** (FN-25): `decision_record` `model_call` gains optional `stream` and `wall` (additive, version unchanged); a valid and an invalid example.
+- **Arm** `stream_guard` in `ab_runs.py`: D-78/D-89's guard with streaming on, for G5_S2C_PLAN §6.1 (a proposed test; S2-3).
+- **Tests:** `tests/test_inference_diagnosis.py`, `tests/test_llama_provider.py` (a streamed record meets the contract).
+
+## D-185 — The escort after arrival: rest from the body, distance by source, the rule's events after arrival
+**Status:** PROPOSED (2026-12-19), S2c. Amends D-180.
+
+- `recognized_ms` becomes `first_line_after_ms` (a line after arrival does not show the leader recognized completion).
+- `after` gains `first_rest_after_ms` and `final_rest_after_ms` (the body within 0.15 m of one place for 3 s: the first such moment, and the start of the still period that lasted to the end of the run; null when it never did); `stationary_share`; `path_m_by_source` (the distance attributed to the move in effect); `events_after` (the escort rule's events after arriving together: a renewed lead shows as ESCORT_START); `follower_path_m`. `settled_after_ms` stays, labelled as the last command's time.
+- Measures only; follower tracking and the escort rule are unchanged. The proposed `--escort-arrival note` condition (G5_S2C_PLAN §6.2) is not built.
+- **Tests:** `tests/test_escort_phases.py` (a body that kept walking after its last command; one that rested, moved 2 m and rested again).
+
+## D-186 — Evaluator truth per heard line: intent, explicit addressing and the observer's ambiguity kept apart; SB-15 and the positive continuity control
+**Status:** PROPOSED (2026-12-19), S2c, PRISM preparation (shadow only; the label shape is part of S2-4, which awaits the owner). Amends D-182.
+
+- **Why:** sprint 2b labelled a line with no `addressee_id` NOT_A_BID, so all three real-model guided trials scored the owner's rear cue as no bid.
+- **Three facts** (`range_service/eval/utterance_labels.py`): **intent** from the scenario author's label (`configs/labels/<SCENARIO>.yaml`: `to:` a cast id, ALL or NONE; AUTHORED), else the world's explicit addressee (EXPLICIT), else UNLABELLED (excluded from scoring, reported as coverage); an authored label that disagrees with the explicit addressee is a CONFLICT, unscored. Per observer: TO_ME, TO_OTHER, TO_GROUP (an announcement; evaluator-only in v0), NOT_A_BID. **Explicit** addressing: TO_ME, TO_OTHER, NONE. **Ambiguity** for that observer at reply time: CLEAR or AMBIGUOUS, authored, else unlabelled. The rear cue: TO_ME, NONE, AMBIGUOUS.
+- **Isolation:** no agent, sense, HORIZON, link, comms, test-world or viewer module, nor the runner, `run_scenario.py` or the Godot export, names the labels (a test); `godot_check.py` reruns SB-15 with every label flipped and requires the same journal and prompts; label notes join the private-text canary.
+- **SB15_ADDRESSEE_CASES** (stepped, scripted): the same words to Robot R, to Visitor Y, and to no one while facing Y (unlabelled); an announcement; a non-bid; conflicting evidence (facing Robot R, speaking to Y). And the **positive continuity control**: a faced partner's marked line (4471) reaches the next decision on A0; with `--continuity partner` also the next eligible one; none after the clearing boundary (`range_service/eval/continuity_control.py`: PASS in the cloud). It also showed continuity keeping a line the partner said to someone else (FN-26; measured as `kept_by_intent`, not changed).
+- **Scoring** (`score_reads`): false engagement, missed bids, abstention on clear positives, ambiguous lines held open, against §5.5's proposed gates. An always-abstaining reader passes all of them; S2-4 should add an abstention limit (G5_S2C_PLAN §5).
+- **Tools:** `tools/labels_report.py RUN [--marker 4471]`, `tools/validate_run.py RUN`.
+- **Tests:** `tests/test_utterance_labels.py`; `godot_check.py` S2c checks.

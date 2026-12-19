@@ -81,7 +81,9 @@ def test_every_status_and_the_package(tmp_path, clean, monkeypatch):
     with zipfile.ZipFile(out / "review_package.zip") as z:
         names = z.namelist()
         text = "".join(z.read(n).decode("utf-8", "replace") for n in names)
-    assert "results.json" in names and "REVIEW.md" in names and "evidence/good/facts.json" in names
+    assert "results.json" in names and "REVIEW.md" in names
+    # The S2b Windows review: the run's summary stays local; only the fields the checklist names leave.
+    assert not any(n.endswith("facts.json") for n in names) and (out / "local" / "good.facts.json").is_file()
     assert "anon_abcd1234" not in text and "secret words" not in text and "over here" not in text.lower()
     assert not any("prompts" in n for n in names)
     assert json.loads((out / "results.json").read_text(encoding="utf-8"))["counts"]["PASS"] == 1
@@ -120,7 +122,7 @@ def test_the_privacy_filter_refuses_private_files_and_track_ids(tmp_path):
     assert any("track id" in p for p in problems) and any("free text" in p for p in problems)
 
 
-@pytest.mark.parametrize("name", ["G5_S2A_CHECKLIST.yaml", "G5_S2B_CHECKLIST.yaml"])
+@pytest.mark.parametrize("name", ["G5_S2A_CHECKLIST.yaml", "G5_S2B_CHECKLIST.yaml", "G5_S2C_CHECKLIST.yaml"])
 def test_the_sprint_2_checklists_are_valid(name):
     path = Path(rr.REPO) / "docs" / "gates" / name
     data = rr.load_checklist(path)
@@ -171,7 +173,7 @@ def test_no_free_text_leaves_in_the_package(tmp_path, clean, monkeypatch):
         names = z.namelist()
     assert CANARY not in text and "someone" not in text and "Users" not in text
     assert not any(n.endswith((".md", ".txt", ".log")) and n != "REVIEW.md" for n in names)
-    facts = json.loads(z_read(out, "evidence/run1/facts.json"))
+    facts = json.loads((out / "local" / "run1.facts.json").read_text(encoding="utf-8"))
     assert facts["n"] == 3 and facts["integrity"]["valid"] is True
     assert json.loads(z_read(out, "evidence/run1/verdict.json"))["verdict"] == "NOT_MET"
     # The raw log stays local, next to the package, never in it.
@@ -211,3 +213,47 @@ def test_a_timing_item_reports_its_verdict_beside_its_execution(tmp_path, clean,
     assert row["report"]["arms.default.performance.fallback_decisions"] == 13
     assert row["report"]["arms.default.performance.verdict"] == "<withheld>"   # free text never leaves ...
     assert row["report"]["arms.default.performance.verdict_code"] == "NOT_MET_CENSORED"   # ... the code does
+
+
+# ---------- The S2b Windows review: explicit fields and enumerated values ----------
+
+def test_a_single_unfamiliar_word_does_not_leave(tmp_path):
+    """The companion probe: {'debug_note': 'CANARY_SPEECH'} passed the token check. Strings now leave only when
+    they are enumerated codes, cast ids or a resolution; the final archive is inspected, not just the filter."""
+    assert rr.typed({"debug_note": "CANARY_SPEECH", "status": "PASS", "who": "robot_r", "res": "1920x1080",
+                     "ev": "ESCORT_END:ARRIVED", "n": 3, "share": 0.05, "ok": None}) == {
+        "debug_note": rr.WITHHELD, "status": "PASS", "who": "robot_r", "res": "1920x1080",
+        "ev": "ESCORT_END:ARRIVED", "n": 3, "share": 0.05, "ok": None}
+    for word in ("hello", "Heron", "CANARY", "over_here", "ESCORT", "anon_abcd1234"):
+        assert rr.typed(word) == rr.WITHHELD, word
+    # Keys that are not field-shaped (spaces, a sentence, a track id) are dropped, with their values.
+    assert rr.typed({"Sorry, wait": 1, "anon_abcd1234": 2, "a b": 3, "ok_key": 4}) == {"ok_key": 4}
+    f = tmp_path / "evidence" / "s" / "facts.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps(rr.typed({"debug_note": "CANARY_SPEECH"})), encoding="utf-8")
+    archive = rr.pack_audited(tmp_path)
+    with zipfile.ZipFile(archive) as z:
+        assert all(b"CANARY_SPEECH" not in z.read(n) for n in z.namelist())
+    # Written raw (not through typed), the same word is refused by the audit of the final files.
+    f.write_text(json.dumps({"debug_note": "CANARY_SPEECH"}), encoding="utf-8")
+    (tmp_path / "review_package.zip").unlink()
+    assert rr.pack_audited(tmp_path) is None and "free text" in (tmp_path / "PRIVACY_REFUSED.txt").read_text(encoding="utf-8")
+
+
+def test_then_runs_after_the_command_on_the_same_run_folder(tmp_path, clean, monkeypatch):
+    """S2c: an item can check its own run folder afterwards (``then``); a failing step fails the item."""
+    monkeypatch.setattr(rr, "REPO", tmp_path)
+    (tmp_path / "runs").mkdir()
+    write = ("import json,os,sys;d=sys.argv[1];os.makedirs(d,exist_ok=True);"
+             "open(d+'/summary.json','w',encoding='utf-8').write(json.dumps({'integrity':{'valid':True}}))")
+    check = "import os,sys;sys.exit(0 if os.path.isfile(sys.argv[1]+'/summary.json') else 4)"
+    items = [{"id": "ok", "kind": "AUTO", "title": "then passes", "run": True,
+              "command": ["{python}", "-c", write, "{run_dir}"], "then": [["{python}", "-c", check, "{run_dir}"]],
+              "accept": [{"exit": 0}]},
+             {"id": "bad", "kind": "AUTO", "title": "then fails", "run": True,
+              "command": ["{python}", "-c", write, "{run_dir}"], "then": [["{python}", "-c", "import sys;sys.exit(4)"]],
+              "accept": [{"exit": 0}]}]
+    _, doc = rr.run_checklist(_checklist(items), None, False, tmp_path / "review", stamp="t1")
+    assert {r["id"]: (r["status"], r["exit"]) for r in doc["items"]} == {"ok": ("PASS", 0), "bad": ("FAIL", 4)}
+    assert rr.validate({"checklist_id": "x", "title": "t", "items": [
+        {"id": "a", "kind": "AUTO", "command": ["x"], "accept": [{"exit": 0}], "then": "not a list"}]})
