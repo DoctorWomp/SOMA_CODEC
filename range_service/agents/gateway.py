@@ -86,8 +86,8 @@ class ModelRequest:
     # message, so a hybrid or sliding-window model can reuse it (llama-server makes its context
     # checkpoints at message starts). The prompt hash is the whole prompt's either way.
     prefix: str | None = None
-    # Sprint 2b: a streaming provider's progress (first_token_ms, tokens), read by the gateway even after a
-    # deadline cancelled the call. Never part of the prompt.
+    # Sprint 2b: a streaming provider's progress (S2c: first_content_ms, content_chunks, server_tokens), read by the
+    # gateway even after a deadline cancelled the call. Never part of the prompt.
     progress: dict[str, Any] | None = None
 
 
@@ -539,9 +539,9 @@ class ModelGateway:
         if self.activity is not None:
             call["other_server_busy_ms"] = self.activity.other_busy_ms(self.server or "?", started, time.perf_counter())
         if request.progress is not None:
-            # Sprint 2b: how far the model got, also when the deadline cancelled it (time to the first token from
-            # the provider's start, so it excludes the queue; tokens streamed before the end or the cancellation).
-            # The S2b Windows review: chunks and first content are named as such; server_tokens is the server's
+            # Sprint 2b: how far the model got, also when the deadline cancelled it: time to the first content from
+            # the provider's start (so it excludes the queue) and the content chunks streamed before the end or the
+            # cancellation. S2c (the S2b Windows review): chunks are not tokens; server_tokens is the server's own
             # count when a chunk carried one (null when the call was cancelled before any did).
             call["stream"] = {"first_content_ms": request.progress.get("first_content_ms"),
                               "content_chunks": int(request.progress.get("content_chunks", 0)),
