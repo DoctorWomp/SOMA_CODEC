@@ -120,8 +120,9 @@ def test_the_privacy_filter_refuses_private_files_and_track_ids(tmp_path):
     assert any("track id" in p for p in problems) and any("free text" in p for p in problems)
 
 
-def test_the_sprint_2a_checklist_is_valid():
-    path = Path(rr.REPO) / "docs" / "gates" / "G5_S2A_CHECKLIST.yaml"
+@pytest.mark.parametrize("name", ["G5_S2A_CHECKLIST.yaml", "G5_S2B_CHECKLIST.yaml"])
+def test_the_sprint_2_checklists_are_valid(name):
+    path = Path(rr.REPO) / "docs" / "gates" / name
     data = rr.load_checklist(path)
     ids = [it["id"] for it in data["items"]]
     assert len(ids) == len(set(ids)) and any(it["kind"] == "OWNER" for it in data["items"])

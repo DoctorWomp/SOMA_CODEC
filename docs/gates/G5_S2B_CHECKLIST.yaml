@@ -1,0 +1,103 @@
+# G5 sprint 2b: where Robot R's time goes, and the frames beside it (measurement only; G5_SPRINT2_PLAN §4).
+# Run by the reviewer on the owner's Windows PC, after G5_S2A_CHECKLIST.yaml has passed on the same build:
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2B_CHECKLIST.yaml [--allow-load]
+#
+# Nothing here changes a default. Every timing item is a batch whose PASS means it ran; its D-87 code and its
+# diagnosis (timeouts by kind, first token, completion by trigger, frames beside the calls) are reported beside it.
+# Under --allow-load every timing item is PROVISIONAL (the baseline it ran against is recorded). X3 (memory held by
+# another program) has no scripted allocator yet: run this checklist once on a clean baseline and once with
+# --allow-load under the usual load, and compare the two packages.
+checklist_id: G5_S2B
+title: "G5 sprint 2b: inference and rendering diagnosis"
+reviewed_sha: 20532cd
+
+preconditions:
+  at_sha: {kind: git_contains, sha: 20532cd}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  llama: {kind: llama_ready, models: [F3, N3]}
+  gpu: {kind: gpu_baseline, max_mib: 1024}
+
+items:
+  - id: check
+    kind: AUTO
+    title: "Every check (contracts, configs, Godot data, Python and Godot tests, scenario runs)"
+    requires: [at_sha, clean, godot]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: x1_floor
+    kind: AUTO
+    title: "X1: Robot R alone, no contention (F3 offline on prompts_v6): the floor for prefill and generation"
+    requires: [at_sha, llama]
+    timing: true
+    command: ["uv", "run", "python", "tools/bakeoff.py", "offline", "--models", "F3", "--kv", "q8_0",
+              "--set", "bakeoff/prompts_v6.jsonl", "--focal-answer", "LEAN"]
+    timeout_s: 3600
+    accept: [{exit: 0}]
+
+  - id: x2_contention
+    kind: AUTO
+    title: "X2: NPCs model-driven against NPCs on templates, both streamed, 10 runs each, interleaved"
+    requires: [at_sha, godot, llama, gpu]
+    timing: true
+    command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "stream", "npc_none", "--runs", "10",
+              "--batch", "s2b_x2_{stamp}"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+    collect: ["results/ab/s2b_x2_{stamp}.json", "results/ab/s2b_x2_{stamp}.md"]
+    report_from: "results/ab/s2b_x2_{stamp}.json"
+    report: [arms.stream.performance.verdict_code, arms.stream.performance.fallback_decisions,
+             arms.stream.performance.eligible_decisions, arms.stream.diagnosis.timeouts_by_kind,
+             arms.stream.diagnosis.first_token_ms, arms.stream.diagnosis.tokens_before_timeout,
+             arms.stream.render, arms.stream.load,
+             arms.npc_none.performance.verdict_code, arms.npc_none.performance.fallback_decisions,
+             arms.npc_none.performance.eligible_decisions, arms.npc_none.diagnosis.timeouts_by_kind,
+             arms.npc_none.diagnosis.first_token_ms, arms.npc_none.render, arms.npc_none.sample]
+
+  - id: x4_deadline_probe
+    kind: AUTO
+    title: "X4: Robot R's deadline lifted to 12 s (measurement only): the latency curve per trigger, uncensored"
+    requires: [at_sha, godot, llama, gpu]
+    timing: true
+    command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "deadline_probe", "--runs", "10",
+              "--batch", "s2b_x4_{stamp}"]
+    timeout_s: 5400
+    accept: [{exit: 0}]
+    collect: ["results/ab/s2b_x4_{stamp}.json", "results/ab/s2b_x4_{stamp}.md"]
+    report_from: "results/ab/s2b_x4_{stamp}.json"
+    report: [arms.deadline_probe.diagnosis.by_trigger, arms.deadline_probe.diagnosis.first_token_ms,
+             arms.deadline_probe.performance.eligible_decisions, arms.deadline_probe.render]
+
+  - id: x5_render_tax
+    kind: AUTO
+    title: "X5: the streamed default headless, against X2's rendered stream arm: what rendering costs Robot R"
+    requires: [at_sha, godot, llama, gpu]
+    timing: true
+    command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "stream", "--runs", "10", "--headless",
+              "--batch", "s2b_x5_{stamp}"]
+    timeout_s: 5400
+    accept: [{exit: 0}]
+    collect: ["results/ab/s2b_x5_{stamp}.json", "results/ab/s2b_x5_{stamp}.md"]
+    report_from: "results/ab/s2b_x5_{stamp}.json"
+    report: [arms.stream.performance.verdict_code, arms.stream.performance.fallback_decisions,
+             arms.stream.performance.eligible_decisions, arms.stream.diagnosis.timeouts_by_kind,
+             arms.stream.diagnosis.first_token_ms]
+
+  - id: look_frames
+    kind: OWNER
+    title: "The rendered window during X2"
+    look_for: >-
+      while x2_contention runs, the Godot window stays in front with focus (the table's unfocused share should read
+      0); note anything else running on the GPU. Frame p95 near 32 ms with v-sync on and 60 FPS cap means every
+      other frame is missed: say whether that matches what you see.
+
+  - id: approve
+    kind: OWNER
+    title: "What to change, if anything, after X1 to X5"
+    look_for: >-
+      nothing changes by default from this checklist. A proposal (a deadline per trigger category, BET-ACK, NPC
+      scheduling) comes back as a decision with these numbers, at least 150 eligible decisions per arm and intervals
+      by run (D-173).
