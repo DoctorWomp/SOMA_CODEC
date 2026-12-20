@@ -12,10 +12,10 @@
 # Proposals stay proposals; nothing here approves anything or changes a default.
 checklist_id: G5_S2C4
 title: "G5 sprint 2c recheck 4: the scorer's evidence clock, folder counting, opt-in selection"
-reviewed_sha: HEAD_OF_RECHECK
+reviewed_sha: b039ec3
 
 preconditions:
-  at_sha: {kind: git_contains, sha: HEAD_OF_RECHECK}
+  at_sha: {kind: git_contains, sha: b039ec3}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
 

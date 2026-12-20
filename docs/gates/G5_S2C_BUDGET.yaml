@@ -13,10 +13,10 @@
 # names carry the arm: give the rater the shuffled list, not the names.
 checklist_id: G5_S2C_BUDGET
 title: "The answer-budget comparison (proposed; opt-in)"
-reviewed_sha: HEAD_OF_RECHECK
+reviewed_sha: b039ec3
 
 preconditions:
-  at_sha: {kind: git_contains, sha: HEAD_OF_RECHECK}
+  at_sha: {kind: git_contains, sha: b039ec3}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
   llama: {kind: llama_ready, models: [F3, N3]}
