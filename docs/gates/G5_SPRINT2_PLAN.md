@@ -303,7 +303,7 @@ New, to be numbered when written into DECISIONS.md:
 |---|---|---|
 | S2-1 | Integrity v2: expected coverage, packet age at receipt, a drain handshake at the end of every run (an additive link message, minor version) | **APPROVED** (owner, 2026-12-19) |
 | S2-2 | The guided escort: Robot R's body follows a declared, journaled route in SB12_escort_guided while its mind stays the model. The scenario is marked "guided", so it never counts as Robot R choosing to lead. | **APPROVED** (owner, 2026-12-19) |
-| S2-3 | Inference diagnosis conditions: streaming transport, Demo-policy NPCs, a deadline probe arm, GPU sampling. All measurement only. | Approve before 2b |
+| S2-3 | Inference diagnosis conditions: streaming transport, Demo-policy NPCs, a deadline probe arm, GPU sampling. All measurement only. | **APPROVED** (owner, 2026-12-19), measurement only, with S2c's `stream_guard` |
 | S2-4 | PRISM v0 Q-A in shadow: the hypothesis contract 1.1, the rules file, evaluator labels with an AMBIGUOUS class, the acceptance numbers in §5.5 | Approve before 2c; the numbers are a starting point you may change |
 | S2-5 | Reporting rules for timing (§4.4): no p95 when more than 5% time out; at least 150 decisions per arm for a default change; intervals by run (cluster bootstrap) | **APPROVED** (owner, 2026-12-19) |
 | S2-6 | BET-ACK as a named condition; the fast acknowledgement made by rules, not the model | Approve the condition; whether it ever becomes a default is a later decision |

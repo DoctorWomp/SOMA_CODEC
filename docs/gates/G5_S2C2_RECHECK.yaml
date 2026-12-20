@@ -1,0 +1,91 @@
+# G5 sprint 2c, the narrow recheck after the Sprint 2c Windows review (G5_S2C_PLAN.md §10). On the owner's Windows PC:
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2C2_RECHECK.yaml [--allow-load]
+#
+# Changed contracts: decision_record only (additive, version unchanged): context.tokenizer has its own grammar
+# (llama_tokenize:<model>[@<revision>][+approx_fallback]) and model_call.provider gains SIMGPU (D-187).
+#
+# Expected output on a working head:
+#   check               PASS (contracts, configs, Godot data, Python and Godot tests, 58 scenario runs)
+#   old_runs_valid      PASS: the review's 22 real runs (stamps 20261219_200235 and 20261219_221205) now validate,
+#                       "22 run(s), 0 with problems"; before the fix every context-bearing record failed. These folders
+#                       are on the owner's PC only; the item is BLOCKED-free but fails with "no run folders found" if
+#                       they were deleted (then skip it and rely on the two new runs).
+#   frames_focused      PASS, PROVISIONAL above 1,024 MiB: valid records ("1 run(s), 0 with problems"),
+#                       frames_beside_calls comparable true with the window in front, clock WALL
+#   escort_completion   PASS for execution and records; a measure: participant.escort.completion reports the rule's
+#                       ARRIVED time, moves crossing completion and after it (no expected numbers)
+# Nothing here changes a default; the guard stays off. The budget comparison waits for the owner (§10.5).
+checklist_id: G5_S2C2
+title: "G5 sprint 2c recheck: real records validate, frames comparable, escort moves tied to decisions"
+reviewed_sha: HEAD_OF_RECHECK
+
+preconditions:
+  at_sha: {kind: git_contains, sha: HEAD_OF_RECHECK}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  display: {kind: display}
+  llama: {kind: llama_ready, models: [F3, N3]}
+
+items:
+  - id: check
+    kind: AUTO
+    title: "Every check (includes the tokenizer probe, the scorer matrix, frames overlap and direction tests)"
+    requires: [at_sha, clean, godot]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: old_runs_valid
+    kind: AUTO
+    title: "The review's real runs validate against the fixed contract (no rerun)"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/validate_run.py", "runs/review_G5_S2C_*_20261219_200235",
+              "runs/s2c_sched_20261219_221205_*"]
+    timeout_s: 900
+    accept: [{exit: 0}]
+
+  - id: frames_focused
+    kind: AUTO
+    title: "SB-04 rendered, focused, F3 + N3 streamed: comparable frames on one clock; records validate"
+    requires: [at_sha, godot, display, llama]
+    run: true
+    timing: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB04_POLITE_BID", "--mode", "live", "--model", "llama",
+              "--model-stream", "on", "--watch", "--resolution", "1920x1080", "--render-preset", "v0", "--out", "{run_dir}"]
+    then: [["uv", "run", "python", "tools/validate_run.py", "{run_dir}"]]
+    timeout_s: 1200
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: render.frames_beside_calls.comparable, eq: true}
+      - {path: render.frames_beside_calls.clock, eq: WALL}
+    report: [render.frames_beside_calls.robot_r.status, render.frames_beside_calls.robot_r.calls_overlapping,
+             render.frames_beside_calls.robot_r.in_calls, render.frames_beside_calls.robot_r.between,
+             render.frames_beside_calls.focus, render.frames.p95_ms, render.frames.max_ms]
+
+  - id: escort_completion
+    kind: AUTO
+    title: "Natural escort, F3 + N3 (a measure): later moves tied to their decisions; records validate"
+    requires: [at_sha, godot, llama]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB12_HUMAN_VISITOR", "--seat", "participant",
+              "--as", "visitor_x", "--model", "llama",
+              "--participant-script", "godot_app/tests/fixtures/participant/sb12_escort_natural.jsonl", "--out", "{run_dir}"]
+    then: [["uv", "run", "python", "tools/validate_run.py", "{run_dir}"]]
+    timeout_s: 1200
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: participant.stimuli.valid, eq: true}
+    report: [participant.escort.together_ms, participant.escort.completion.rule_arrived_ms,
+             participant.escort.completion.boundary, participant.escort.completion.moves_crossing,
+             participant.escort.completion.moves_after, participant.escort.completion.moves_unlinked,
+             participant.escort.after.final_rest_after_ms, participant.escort.after.path_m_by_source]
+
+  - id: approve
+    kind: OWNER
+    title: "The decisions in G5_S2C_PLAN.md §10.5"
+    look_for: >-
+      D-183 to D-190; S2-4 with D-188's scorer and §10.3's equivalence tests; the budget comparison (200 against 90);
+      the escort conditions; S2-6. Nothing changes a default.

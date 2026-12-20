@@ -149,13 +149,16 @@ def test_the_verdict_record_keeps_execution_performance_load_and_sample_apart():
 def test_render_summary_sets_frames_beside_the_calls():
     runs = [{"render": {"resolution": "1920x1080", "preset": "v0", "frames": {"p95_ms": p, "unfocused_share": u,
                                                                                "vsync_mode": 1, "max_fps": 60},
-                        "frames_beside_calls": {"robot_r": {"in_calls": {"p95_ms": p + 4}, "between": {"p95_ms": p - 2}}}},
+                        "frames_beside_calls": {"comparable": u == 0.0,
+                                                "robot_r": {"in_calls": {"p95_ms": p + 4}, "between": {"p95_ms": p - 2}}}},
              "integrity": {"agents": {"robot_r": {"packet_age_ms": {"p95": a}}}}}
             for p, u, a in ((32.0, 0.0, 3.8), (31.9, 0.0, 4.2), (32.1, 0.25, 3.6))]
     r = ab_runs.render_summary(runs)
     assert r["frame_p95_ms_median"] == 32.0 and r["frame_p95_ms_max"] == 32.1 and r["packet_age_p95_ms_max"] == 4.2
+    # S2c: the unfocused run (not comparable) is left out of the in/between medians and counted.
     assert r["unfocused_share_max"] == 0.25 and r["frame_p95_in_robot_calls_median"] == 36.0
     assert r["frame_p95_between_robot_calls_median"] == 30.0 and len(r["render_settings"]) == 1
+    assert (r["frames_beside_calls_comparable_runs"], r["frames_beside_calls_runs"]) == (2, 3)
 
 
 def test_p95_is_censored_on_the_raw_counts_not_a_rounded_share():
@@ -176,7 +179,8 @@ def _clean(**over):
 def test_a_default_change_needs_completeness_no_load_a_sample_and_a_comparison():
     """The S2b Windows review: the sample flag was true for incomplete or loaded batches. size_met is the sample
     alone; default_change names every missing condition, and the old key now means all of them held."""
-    good = {"supports_a_change": True, "low": 0.05, "high": 0.2, "excludes_zero": True, "decisions": [150, 150]}
+    # The difference is arm minus control in fallback share: negative is fewer fallbacks (better).
+    good = {"supports_a_change": True, "low": -0.2, "high": -0.05, "excludes_zero": True, "decisions": [150, 150]}
     rec = ab_runs.verdict_record(_clean(), True, 5, good)
     assert rec["sample"]["size_met"] and rec["default_change"]["eligible"] and rec["default_change"]["missing"] == []
     assert rec["sample"]["sufficient_for_a_default_change"] is True
@@ -192,3 +196,60 @@ def test_a_default_change_needs_completeness_no_load_a_sample_and_a_comparison()
     # Without a comparison passed in (a single arm), nothing is eligible.
     assert ab_runs.verdict_record(_clean(), True, 5)["default_change"]["missing"] == ["NO_COMPARISON"]
     assert ab_runs.verdict_record(_clean(), True, 5)["sample"]["size_met"] is True
+
+
+def test_a_clear_regression_is_never_eligible_for_promotion():
+    """The Sprint 2c Windows review: 1/20 to 6/20 fallbacks in every run gave eligible=true (+25 points). The
+    direction is reported, and only a favourable, D-87-meeting arm with acceptable NPC cost can be promoted."""
+    worse = ab_runs.difference_interval([(20, 1)] * 10, [(20, 6)] * 10)
+    rec = ab_runs.default_change_evidence(True, False, True, worse, True, True)
+    assert rec["direction"] == "WORSE" and not rec["eligible"] and "WORSE_THAN_CONTROL" in rec["missing"]
+    better = ab_runs.difference_interval([(20, 6)] * 10, [(20, 1)] * 10)
+    assert ab_runs.default_change_evidence(True, False, True, better, True, True) == {
+        "eligible": True, "missing": [], "direction": "BETTER"}
+    assert "D87_NOT_MET" in ab_runs.default_change_evidence(True, False, True, better, False, True)["missing"]
+    assert "NPC_COST" in ab_runs.default_change_evidence(True, False, True, better, True, False)["missing"]
+
+
+def test_npc_tiers_are_censored_on_raw_counts_everywhere():
+    """The review: C1's p95 printed as 2,996 ms beside 40% timeouts. A tier above 5% has no p95 in any table."""
+    from range_service.eval.live_diag import npc_breakdown
+    recs = [{"agent_id": "npc_a", "tier": "C1", "model_calls": [
+        {"outcome": "TIMEOUT" if i < 4 else "VALID", "timings": {"total_ms": 3000 if i < 4 else 900}}]} for i in range(10)]
+    row = npc_breakdown(recs, {"C1": 3000})["C1"]
+    assert row["p95_censored"] is True and row["total_ms_p95"] is None and row["timeout_share"] == 0.4
+    text = "\n".join(ab_runs.lines([dict(_clean(), npc={"C1": row}, timeouts=0, calls=150, generated_tokens_p50=1,
+                                         generated_tokens_max=1, other_busy=None, other_busy_timeouts=None,
+                                         cut=None, vram={"other_programs_mib_max": 512, "free_after_start_mib_min": 1},
+                                         vram_warnings=0)]))
+    assert "C1: 4 of 10 (40%), p95 censored" in text and "3000" not in text.split("C1:")[1].split("vs")[0]
+
+
+def test_counterbalanced_plans_alternate_which_arm_runs_first():
+    assert ab_runs.plan(["a", "b"], 3) == ["a", "b", "a", "b", "a", "b"]
+    assert ab_runs.plan(["a", "b"], 4, counterbalance=True) == ["a", "b", "b", "a", "a", "b", "b", "a"]
+
+
+def test_the_budget_arms_differ_only_in_the_cap():
+    a, b = ab_runs.ARMS["budget_200"], ab_runs.ARMS["budget_120"]
+    from dataclasses import asdict
+    diff = {k for k, v in asdict(a).items() if asdict(b)[k] != v}
+    assert diff == {"focal_cap"} and a.model_stream and a.salvage and a.gpu_guard is False
+
+
+def test_useful_replies_count_speech_on_time_not_latency_alone():
+    from range_service.eval.live_diag import useful_replies
+
+    def rec(n, calls, fallback=None, rids=("r1",)):
+        return {"agent_id": "robot_r", "triggers": ["ADDRESSED_SPEECH"], "model_calls": calls, "fallback": fallback,
+                "action_request_ids": [f"{r}_{n}" for r in rids]}
+    ok = rec(1, [{"outcome": "VALID", "timings": {"total_ms": 2000}}])
+    cut = rec(2, [{"outcome": "VALID", "timings": {"total_ms": 1500}, "cut_at_cap": 120, "salvaged": {"lost": "speech"}}])
+    late = rec(3, [{"outcome": "INVALID_OUTPUT", "timings": {"total_ms": 2500}},
+                   {"outcome": "VALID", "timings": {"total_ms": 2000}}])
+    held = rec(4, [{"outcome": "VALID", "timings": {"total_ms": 900}}], {"reason": "FN1_HELD"})
+    fell = rec(5, [{"outcome": "TIMEOUT", "timings": {"total_ms": 4000}}], {"reason": "TIMEOUT"})
+    actions = {"r1_1": "SPEAK", "r1_2": "WAIT", "r1_3": "SPEAK", "r1_4": "SPEAK"}
+    u = useful_replies([ok, cut, late, held, fell], actions)
+    assert (u["addressed_decisions"], u["useful"]) == (4, 1)
+    assert (u["no_speech"], u["late"], u["fallback"], u["cut_at_cap"], u["salvaged"], u["repaired"]) == (1, 1, 1, 1, 1, 1)

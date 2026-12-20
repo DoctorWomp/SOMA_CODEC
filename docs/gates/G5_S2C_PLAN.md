@@ -219,7 +219,7 @@ family), the hypothesis contract 1.1, the rules file, and the layer itself.
 - **What:** a Python bench first, then a Godot marker (a light on a post), never a rigged hand in this step. Synthetic,
   timestamped partner onsets ("one, two, three") carry their occurred time.
 - **Arms:** *reactive* (start the reveal when beat four is sensed) against *predictive* (schedule beat four from the
-  median of accepted intervals: launch = predicted landmark − primitive lead − a scheduling reserve).
+  median of accepted intervals: start = predicted landmark − the primitive's lead, submitted by start − a scheduling reserve; e.g. beat four at 1,500 ms, a 140 ms lead and a 40 ms reserve: submit by 1,320 ms, start at 1,360 ms, never at the submission deadline).
 - **Sweep:** 80, 120 and 160 beats/min; jitter; tempo drift; a dropped onset; an unrelated voice; sensing at 10 and
   60 Hz; onsets timed by arrival against by occurrence (§3.9).
 - **Scores, over all offered rounds:** mean signed error and p95 absolute error against the agreed target; offset
@@ -252,9 +252,91 @@ See the PR. `uv run python tools/check.py --require-godot`, and the default jour
 | # | Decision | Recommendation | If it waits |
 |---|---|---|---|
 | D-183 to D-186 | This branch's fixes (reporting, measurement, escort measures, the evaluator's three facts) | Approve | The S2C checklist still runs; its numbers carry no approved meaning |
-| S2-3 | The 2b conditions (streaming, `npc_none`, the probe, GPU sampling) and the new `stream_guard` arm | Approve as measurement only | §6.1 cannot be run as an approved comparison |
+| S2-3 | The 2b conditions (streaming, `npc_none`, the probe, GPU sampling) and the new `stream_guard` arm | **APPROVED** (owner, 2026-12-19, measurement only); run on the PC, see §10 | — |
 | S2-4 | PRISM Q-A in shadow: the hypothesis contract 1.1, rules, the label shape of D-186, §5.5's gates **plus an abstention limit on clear positives** (20% suggested), TO_GROUP kept evaluator-only | Approve with the abstention limit | PRISM stays unbuilt; 2c is evaluator work only |
 | S2-6 | BET-ACK as a named condition, with §6.3's split: a neutral notice cue that never steers the base or implies agreement | Approve the condition; the advisory contract when its PR is ready | 2d waits |
 | New: escort | `--escort-arrival note` as a named condition (§6.2) | Approve building it as a condition | the later movement stays unexplained |
 | New: rhythm | The marker bench (§6.4), Python first, no rig | Approve, after S2-4 | nothing blocks; it waits |
 | Earlier | D-137 to D-182 as recorded | unchanged | unchanged |
+
+## 10. The Sprint 2c Windows review (2026-12-20)
+
+Codex ran the S2C checklist on `847ff4b` ([S2c_review/](S2c_review/SOMA_S2c_Windows_Review.md)): the full check passed;
+the focused SB-04 failed only on record validation; the natural escort passed its input and integrity checks; the
+scheduling batch ran (10 runs per arm, both arms NOT_MET_CENSORED, provisional under load). **S2-3 is approved for
+measurement** (including `stream_guard`). The guard stays off.
+
+### 10.1 Reproduced and fixed
+
+| Finding | Reproduced here | Fix |
+|---|---|---|
+| All 742 context-bearing real records fail `context.tokenizer`, plus a second whole-context message | yes, offline with the review's probe (focal, NPC, fallback and long names all refused) | the field's own grammar, the producer within it, old names readable, one diagnostic per field (D-187, FN-27) |
+| — (found while validating a smoke batch) | `SIMGPU` records fail the provider enum | `SIMGPU` added (D-187, FN-28) |
+| A reader with no ambiguous output, or no output, passes | yes (probe matrix) | reads frozen at the reply deadline; MISSING, LATE, MALFORMED earn nothing; coverage gate; denominators; A0 required (D-188) |
+| A call wholly outside the frames reads as available | yes | per-side status, overlap, ≥ 100 frames per bin, focus, one warm-up cut; `comparable` (D-189) |
+| A clear regression is eligible for a default | yes (+25 points, eligible) | `direction`; promotion only when BETTER, D-87 met, no NPC tier censored (D-189) |
+| C1's p95 printed beside 40% timeouts | yes (by reading) | every tier censored on raw counts in every table (D-189) |
+| The focused item was not labelled provisional at 3,192 MiB | yes | every timing row records its load; PROVISIONAL above 1,024 MiB or unknown (D-189) |
+| The control always ran first | yes | `--counterbalance` (D-189) |
+| The first later move crossed the escort's end | (needs the PC's run) | each later move tied to its decision; `crossed_completion` (D-190) |
+
+### 10.2 Where I differ
+
+- **The separator control is not the fix.** Replacing `@` with `:` cleared the errors, but it would merge the model id and its
+  revision into one token, so a model id containing `:` could no longer be read back. The fix keeps `@`, with a grammar
+  only for this field. The review's probe now reports that control as refused, on purpose.
+- **A 120-token budget is probably not enough to test.** In the scheduling batch, Robot R's timed-out calls had about
+  110 content chunks at the deadline, after a first content at about 650 ms: about 33 chunks per second under load. A
+  120-token cap then ends near 4.3 s, still past the deadline, so 200 against 120 could show nothing even if budgets
+  matter. I added `budget_90` (ending near 3.4 s) and recommend 200 against 90. This is arithmetic on the review's
+  medians, not a measurement.
+- **The guard moved cost; it did not remove it.** Robot R's fallbacks went from 12.7% to 10.3%, with an interval of −7.2
+  to +2.9 points. Its overlap with the other server fell from 48% to 28%. But C1's timeouts went from 9.7% to 40%, with a
+  901 ms median queue. All 35 of Robot R's timeouts had content, with a median of 110 to 128 chunks. The time is going on
+  generation length, not admission, which agrees with Codex. The budget comparison is the next lever, before any
+  scheduling change.
+- **Coverage at 100%** is the strict reading of "absence earns nothing". In shadow, a read costs no model call, so
+  anything short of full coverage is a fault, not a choice. If the owner wants a tolerance, it belongs in S2-4 and must
+  be counted against the reader.
+
+### 10.3 What Robot R could have known (a requirement for PRISM, from the review's SB-15 counterfactual)
+
+Changing only the hidden recipient of a line changed none of Robot R's 539 observation payloads and none of its 13
+prompts: the input isolation holds. Changing the speaker's turn changed 82 payloads, through ECHO's level and onset
+sharpness only (no facing measurement exists). So:
+
+- equivalent observations with equivalent history must give equivalent reads, whatever the evaluator knows;
+- held-out scenes must vary voice level, range and orientation independently, so a loudness shortcut cannot pass;
+- observation ids stay out of PRISM's features.
+
+These are acceptance tests for S2-4, alongside D-188's scorer, frozen before any rule is tuned. The review's script
+(`S2c_review/S2c_SB15_Matched_Pair.py`) is the starting point.
+
+### 10.4 The escort: two conditions, proposed, not built
+
+- **Completion note:** a line in Robot R's next decisions after it reaches the place it was asked to go: "you reached
+  the place they asked for". The follower's arrival is stated only if Robot R's own senses place them there. Record
+  whether each prompt received the note.
+- **Recheck at dispatch:** the task revision is recorded at the decision's snapshot and again at dispatch. A move decided
+  before completion and dispatched after it is logged as stale, and not refused at first. Independent goals and urgent
+  actions are never touched.
+- **Arms:** note, recheck, both, and the control, 10 natural escorts each, counterbalanced.
+- **Report for every assigned run:**
+  - exposure: whether completion occurred, by the rule or by agent-visible progress; arriving together is evaluator
+    truth and stays out of prompts;
+  - D-190's crossing moves and moves after completion;
+  - final rest and distance by source.
+
+  A run with no exposure cannot settle anything.
+- In the review's run, the move decided at 39.7 s crossed the rule's end. Only the recheck could have caught it.
+
+### 10.5 Decisions for the owner (replaces §9 for what changed)
+
+| # | Decision | Recommendation | If it waits |
+|---|---|---|---|
+| D-183 to D-190 | The fixes and measures of both review rounds | Approve | The recheck still runs; the numbers carry no approved meaning |
+| S2-4 | PRISM Q-A in shadow, scored by D-188 (coverage 100%, FE ≤ 5%, abstention ≤ 20%, ambiguous held open ≥ 70%, effective miss ≤ A0's, ≥ 10 lines per group), with §10.3's equivalence tests frozen first | Approve | PRISM stays unbuilt |
+| Budget | `budget_200` against `budget_90`, 10 runs each, counterbalanced, clean baseline | Approve as measurement | the generation-length question stays open |
+| Escort | §10.4's two conditions | Approve building them as named conditions | later moves stay unexplained |
+| S2-6 | BET-ACK as a neutral notice cue (light or bounded glance, base still) | Approve the condition | 2d waits |
+| VIS | the Director VIS study (`S2c_review/SOMA_HORIZON_VIS_Prototype.html`) as a parallel viewer track; its opacity and FX controls never touch Robot R's cues and are off for timing baselines | Note only | nothing blocks |

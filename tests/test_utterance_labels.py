@@ -100,23 +100,57 @@ def test_no_agent_sense_or_world_code_can_read_a_label():
                    for p in (ROOT / "godot_app" / "data" / "scenarios").glob("*.json"))
 
 
-def test_an_always_abstaining_reader_passes_every_proposed_gate():
-    """The S2c question: could a reader that never commits pass §5.5? Yes: it engages no one wrongly, misses no bid
-    (a miss needs a committed wrong read) and holds every ambiguous line open. Only the abstention on clear
-    positives, which §5.5 does not gate, shows it; S2-4 should add a limit on it."""
+def _row(key, intent, ambiguity="CLEAR", at=1000):
+    return {"event_id": key, "intent": intent, "ambiguity": ambiguity, "scored": True, "at_ms": at}
+
+
+CASES = [_row("p", "TO_ME"), _row("n", "TO_OTHER"), _row("a", "TO_ME", "AMBIGUOUS")]
+GOOD = {"p": ("TO_ME", "COMMIT"), "n": ("TO_OTHER", "COMMIT"), "a": ("UNKNOWN", "HELD_OPEN")}
+
+
+def _score(reads, rows=CASES, a0=0.5, **kw):
     from range_service.eval.utterance_labels import score_reads
-    j = (_line(1, "visitor_x", "robot_r", ["robot_r"], t=1000) + _line(2, "visitor_x", "visitor_y", ["robot_r"], t=2000)
-         + _line(3, "visitor_y", None, ["robot_r"], t=3000, text="Hmm") + _line(4, "visitor_x", None, ["robot_r"], t=4000, text="You!"))
-    labels = {"schema_version": "1.0", "lines": [{"speaker": "visitor_y", "text": "Hmm", "intent": {"to": "NONE"}},
-                                                 {"speaker": "visitor_x", "text": "You!", "intent": {"to": "robot_r"},
-                                                  "ambiguity": {"robot_r": "AMBIGUOUS"}}]}
-    rows = utterance_labels(j, "robot_r", labels)
-    abstain = score_reads(rows, {}, a0_missed_share=0.0)
-    assert abstain["passes_proposed_gates"] is True and abstain["abstain_clear_positive"] == 1.0
-    assert abstain["false_engagement"] == 0.0 and abstain["missed_bids"] == 0.0 and abstain["ambiguous_held_open"] == 1.0
-    eager = score_reads(rows, {r["event_id"]: ("TO_ME", "COMMIT") for r in rows}, a0_missed_share=0.0)
-    assert eager["false_engagement"] == 1.0 and eager["passes_proposed_gates"] is False
-    good = {rows[0]["event_id"]: ("TO_ME", "COMMIT"), rows[1]["event_id"]: ("TO_OTHER", "LEAN"),
-            rows[2]["event_id"]: ("NOT_A_BID", "LEAN"), rows[3]["event_id"]: ("TO_ME", "HELD_OPEN")}
-    g = score_reads(rows, good, a0_missed_share=0.0)
-    assert g["passes_proposed_gates"] and g["abstain_clear_positive"] == 0.0
+    return score_reads(rows, reads, a0, min_lines=kw.pop("min_lines", 1), **kw)
+
+
+def test_absence_is_never_restraint():
+    """The Sprint 2c Windows review's matrix (S2c_Independent_Probes.py): the control passes; leaving out the
+    ambiguous read, giving no reads, or UNKNOWN everywhere all passed on 847ff4b and must not."""
+    ok = _score(GOOD)
+    assert ok["verdict"] == "PASS" and ok["coverage"] == 1.0 and ok["effective_miss"] == 0.0
+    no_amb = _score({k: v for k, v in GOOD.items() if k != "a"})
+    assert no_amb["verdict"] == "FAIL" and no_amb["gates"]["coverage"] is False
+    assert no_amb["ambiguous_held_open"] == 0.0 and no_amb["read_status"] == {"READ": 2, "MISSING": 1}
+    empty = _score({})
+    assert empty["verdict"] == "FAIL" and empty["coverage"] == 0.0 and empty["effective_miss_split"]["absent"] == 1
+    unknown = _score({k: ("UNKNOWN", "UNKNOWN") for k in GOOD})
+    assert unknown["verdict"] == "FAIL" and unknown["gates"]["abstain_clear_positive"] is False
+    assert unknown["effective_miss_split"] == {"wrong_commitment": 0, "explicit_abstention": 1, "absent": 0}
+
+
+def test_missing_denominators_and_unrated_ambiguity_are_not_success():
+    one_negative = _score(GOOD, rows=[CASES[1]])
+    assert one_negative["verdict"] == "INCONCLUSIVE" and one_negative["gates"]["effective_miss_vs_a0"] is None
+    unrated = _score(GOOD, rows=[_row("p", "TO_ME", None)])
+    assert unrated["lines"]["unrated"] == 1 and unrated["lines"]["clear_positive"] == 0 and unrated["verdict"] == "INCONCLUSIVE"
+    assert _score(GOOD, a0=None)["verdict"] == "INCONCLUSIVE"                 # no A0 comparison, no pass
+    assert _score(GOOD, min_lines=10)["short_groups"] == ["clear_positive", "clear_negative", "ambiguous"]
+    group = _score(GOOD, rows=CASES + [_row("g", "TO_GROUP")])
+    assert group["lines"]["to_group"] == 1 and group["verdict"] == "PASS"       # announcements reported apart
+
+
+def test_reads_are_frozen_at_the_reply_deadline_and_malformed_reads_count_as_absent():
+    late = dict(GOOD, p=[{"candidate": "TO_ME", "strength": "COMMIT", "at_ms": 1000 + 4500}])
+    r = _score(late)
+    assert r["read_status"]["LATE"] == 1 and r["verdict"] == "FAIL" and r["effective_miss_split"]["absent"] == 1
+    # The latest revision by the deadline counts; a later revision cannot rewrite it.
+    revised = dict(GOOD, p=[{"candidate": "UNKNOWN", "strength": "HELD_OPEN", "at_ms": 1200},
+                            {"candidate": "TO_ME", "strength": "LEAN", "at_ms": 3000},
+                            {"candidate": "TO_OTHER", "strength": "COMMIT", "at_ms": 9000}])
+    assert _score(revised)["verdict"] == "PASS"
+    for bad in (("TO_ME", "SURE"), ("SOMEONE", "COMMIT"), ("UNKNOWN", "COMMIT")):
+        assert _score(dict(GOOD, p=bad))["read_status"]["MALFORMED"] == 1
+    eager = _score({k: ("TO_ME", "COMMIT") for k in GOOD})
+    assert eager["false_engagement"] == 1.0 and eager["verdict"] == "FAIL"
+    worse_than_a0 = _score(dict(GOOD, p=("TO_OTHER", "LEAN")), a0=0.0)
+    assert worse_than_a0["gates"]["effective_miss_vs_a0"] is False

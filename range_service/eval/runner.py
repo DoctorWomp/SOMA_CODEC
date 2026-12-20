@@ -1112,8 +1112,10 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         area = next((z["area"] for z in cs.items["maps"][scenario["map"]]["zones"] if z["zone_id"] == goal), None)
         if area is not None and "robot_r" in runtimes:
             from range_service.eval.escort import escort_phases   # noqa: PLC0415
+            decisions = [json.loads(x) for x in (run_dir / "sidecar" / "decision_records.jsonl").read_text(
+                encoding="utf-8").splitlines() if x.strip()] if (run_dir / "sidecar" / "decision_records.jsonl").is_file() else []
             summary["participant"]["escort"] = dict(escort_phases(journal, pulse_rows, "robot_r", opts.participant_as,
-                                                                  area), goal_zone=goal)
+                                                                  area, decisions=decisions), goal_zone=goal)
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

@@ -23,6 +23,7 @@ import http.client
 import json
 import os
 import platform
+import re
 import secrets
 import socket
 import subprocess
@@ -436,6 +437,33 @@ class LlamaProvider:
         )
 
 
+TOKENIZER_NAME = re.compile(r"^(approx_chars_v1|llama_tokenize:[a-z0-9][a-z0-9_.-]{0,63}(@[0-9a-f]{1,12})?"
+                            r"(\+approx_fallback)?)$")
+
+
+def tokenizer_name(model_id: str, fallback: bool = False) -> str:
+    """The model's tokenizer name for decision records (S2c): the model id and its revision split at ``@``, each
+    reduced to the field's grammar (model: lowercase letters, digits, ``_ . -``, at most 64; revision: at most 12 hex
+    characters), then ``+approx_fallback`` when the estimate stood in for some text."""
+    model, _, rev = str(model_id).partition("@")
+    model = re.sub(r"[^a-z0-9_.-]", "_", model.lower()).lstrip("_.-")[:64] or "unknown"
+    rev = re.sub(r"[^0-9a-f]", "", rev.lower())[:12]
+    return f"llama_tokenize:{model}" + (f"@{rev}" if rev else "") + ("+approx_fallback" if fallback else "")
+
+
+def parse_tokenizer_name(name: str) -> dict[str, Any]:
+    """Read a recorded tokenizer name, new or old (before S2c the base was cut at 60 characters, so a revision may be
+    short): {kind: ESTIMATE | MODEL | UNKNOWN, model, revision, fallback}."""
+    fallback = name.endswith("+approx_fallback")
+    base = name[: -len("+approx_fallback")] if fallback else name
+    if base == "approx_chars_v1":
+        return {"kind": "ESTIMATE", "model": None, "revision": None, "fallback": fallback}
+    if base.startswith("llama_tokenize:"):
+        model, _, rev = base[len("llama_tokenize:"):].partition("@")
+        return {"kind": "MODEL", "model": model or None, "revision": rev or None, "fallback": fallback}
+    return {"kind": "UNKNOWN", "model": None, "revision": None, "fallback": fallback}
+
+
 class ServerTokenizer:
     """Token counts from the model's own tokenizer (llama-server ``/tokenize``), replacing the
     G3a estimate (D-51). Counts are cached per text. If the server cannot be reached, the
@@ -454,8 +482,11 @@ class ServerTokenizer:
 
     @property
     def name(self) -> str:
-        base = f"llama_tokenize:{self.model_id}"[:60]
-        return base + "+approx_fallback" if self.fallbacks else base
+        """``llama_tokenize:<model>[@<revision>][+approx_fallback]``, always within decision_record's grammar for this
+        field (S2c, FN-27: the earlier name, cut to 60 characters, carried an ``@`` and a ``+`` the contract never
+        allowed, so every real-model record failed it). The model keeps its identity and the revision its first 12
+        hex characters; a character outside the grammar becomes ``_``."""
+        return tokenizer_name(self.model_id, bool(self.fallbacks))
 
     def count(self, text: str) -> int:
         if not text:

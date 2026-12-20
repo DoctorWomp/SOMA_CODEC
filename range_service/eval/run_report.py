@@ -52,18 +52,25 @@ def _pct(values: list[float], q: float) -> float | None:
     return round(vals[min(len(vals) - 1, int(q * (len(vals) - 1) + 0.5))], 2)
 
 
+def warm_up_frames(frames: list[float], warm_up_ms: float = 1000) -> int:
+    """How many frames the first second of rendering takes (loading, not pacing). One cut for the overall frame
+    summary and for frames beside calls (the Sprint 2c Windows review: they used different cuts)."""
+    skip, total = 0, 0.0
+    for f in frames:
+        if total >= warm_up_ms:
+            break
+        total += float(f)
+        skip += 1
+    return skip
+
+
 def frame_summary(path: Path) -> dict[str, Any]:
     """Frame pacing from Godot's frames.json (the first second is skipped: loading, not pacing)."""
     if not path.is_file():
         return {"available": False, "reason": "no frames.json (run without --frame-stats, or Godot did not finish)"}
     data = json.loads(path.read_text(encoding="utf-8"))
     frames = [float(f) for f in data.get("frame_ms", [])]
-    skip, total = 0, 0.0
-    for f in frames:
-        if total >= 1000:
-            break
-        total += f
-        skip += 1
+    skip = warm_up_frames(frames)
     body = frames[skip:]
     spike_ms = FRAME_PERIOD_MS * SPIKE_FACTOR
     p95 = _pct(body, 0.95)
@@ -91,6 +98,8 @@ def frame_summary(path: Path) -> dict[str, Any]:
 
 
 WARM_UP_MS = 1000          # the first second of the frame timeline is loading
+MIN_BIN_FRAMES = 100       # S2c: a bin with fewer frames than this cannot carry a p95 comparison
+FOCUS_MAX_UNFOCUSED = 0.01  # S2c: above this share of unfocused frames the comparison is not comparable
 
 
 def _timeline_problem(at: list[Any], frames: list[Any]) -> str | None:
@@ -113,14 +122,17 @@ def _timeline_problem(at: list[Any], frames: list[Any]) -> str | None:
 
 def frames_beside_calls(path: Path, records: list[dict[str, Any]]) -> dict[str, Any]:
     """Sprint 2b (measurement only; S2c corrections): frame times while a model call was in flight against frames
-    between calls, for Robot R's calls and the NPCs'. Kept apart from the run's overall frame statistics.
+    between calls, for Robot R's calls and the NPCs'. Kept apart from the run's overall frame statistics, with the
+    same warm-up cut (``warm_up_frames``).
 
-    - ``clock: WALL`` (S2c): each frame's wall-clock time against each call's actual wall-clock start and end
-      (the gateway's ``wall`` block), a common clock;
-    - ``clock: SIM_ESTIMATE``: older records without ``wall``: a call spans its decision's based-on time plus the
-      call's total, in sim ms (approximate: LIVE runs at wall speed, the decision starts after its tick);
-    - ``available: False`` with a reason when the timeline is empty or invalid (never a comparison built on
-      unset times)."""
+    - ``clock: WALL``: each frame's wall-clock time against each call's actual wall-clock start and end;
+      ``SIM_ESTIMATE``: older records without ``wall`` (approximate);
+    - ``available: False`` with a reason when the timeline is empty or invalid;
+    - per side, ``status`` OK only when at least one call overlaps the sampled frames and both bins hold
+      ``MIN_BIN_FRAMES``; else INCONCLUSIVE with the reason (the Sprint 2c Windows review: a call wholly outside the
+      frames still read as available, with no frame inside any call);
+    - ``comparable``: Robot R's side OK and the window focused (at most ``FOCUS_MAX_UNFOCUSED`` of frames without
+      focus); ``focus`` says which."""
     if not path.is_file():
         return {"available": False, "reason": "no frames.json"}
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -147,17 +159,28 @@ def frames_beside_calls(path: Path, records: list[dict[str, Any]]) -> dict[str, 
             total = float((c.get("timings") or {}).get("total_ms") or 0)
             spans[who].append((start + t, start + t + total))
             t += total
-    first = next(t for t in at if t >= 0)
-    out: dict[str, Any] = {"available": True, "clock": "WALL" if use_wall else "SIM_ESTIMATE"}
+    skip = warm_up_frames(frames)
+    sampled = [(float(f), t) for f, t in list(zip(frames, at))[skip:] if t >= 0]
+    lo, hi = (sampled[0][1], sampled[-1][1]) if sampled else (None, None)
+    unfocused = data.get("unfocused_frames")
+    share = int(unfocused) / len(frames) if unfocused is not None and frames else None
+    focus = "UNKNOWN" if share is None else "FOCUSED" if share <= FOCUS_MAX_UNFOCUSED else "UNFOCUSED"
+    out: dict[str, Any] = {"available": True, "clock": "WALL" if use_wall else "SIM_ESTIMATE",
+                           "warm_up_frames": skip, "focus": focus, "unfocused_share": share}
     for who, ss in spans.items():
         ss.sort()
+        overlapping = [s for s in ss if lo is not None and s[1] >= lo and s[0] <= hi]
         inside, outside = [], []
-        for f, t in zip(frames, at):
-            if t < 0 or t < first + WARM_UP_MS:
-                continue
-            (inside if any(a <= t <= b for a, b in ss) else outside).append(float(f))
-        out[who] = {"calls": len(ss), "in_calls": {"frames": len(inside), "p95_ms": _pct(inside, 0.95)},
-                    "between": {"frames": len(outside), "p95_ms": _pct(outside, 0.95)}}
+        for f, t in sampled:
+            (inside if any(a <= t <= b for a, b in overlapping) else outside).append(f)
+        reason = ("no call overlaps the sampled frames" if not overlapping else
+                  f"fewer than {MIN_BIN_FRAMES} frames in a bin" if min(len(inside), len(outside)) < MIN_BIN_FRAMES
+                  else None)
+        out[who] = {"calls": len(ss), "calls_overlapping": len(overlapping),
+                    "in_calls": {"frames": len(inside), "p95_ms": _pct(inside, 0.95)},
+                    "between": {"frames": len(outside), "p95_ms": _pct(outside, 0.95)},
+                    "status": "OK" if reason is None else "INCONCLUSIVE", "reason": reason}
+    out["comparable"] = out["robot_r"]["status"] == "OK" and focus == "FOCUSED"
     return out
 
 

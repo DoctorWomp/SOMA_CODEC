@@ -147,43 +147,124 @@ def label_counts(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 # ---------- Scoring a reader against the labels (S2c: the gates PRISM v0 would face; no PRISM here) ----------
+#
+# The Sprint 2c Windows review: a reader that left out its output for an ambiguous line got full credit for holding
+# it open, and one with no output at all passed. Absence is now never restraint: a read is frozen at the reply
+# deadline (the latest revision published by then), and a line with no read by then (MISSING), only later ones
+# (LATE) or a malformed one (MALFORMED) earns nothing and fails coverage. Every number below is PROPOSED (S2-4).
 
-PROPOSED_GATES = {"false_engagement_max": 0.05, "ambiguous_held_open_min": 0.70}   # G5_SPRINT2_PLAN §5.5 (S2-4)
+CANDIDATES = ("TO_ME", "TO_OTHER", "NOT_A_BID", "UNKNOWN")
+STRENGTHS = ("COMMIT", "LEAN", "HELD_OPEN", "UNKNOWN")
 OPEN = ("HELD_OPEN", "UNKNOWN")
+REPLY_DUE_MS = 4000          # a reply is due this long after the line (D-87's deadline)
+PROPOSED_GATES = {"coverage_min": 1.0, "false_engagement_max": 0.05, "ambiguous_held_open_min": 0.70,
+                  "abstain_clear_positive_max": 0.20, "min_lines_per_group": 10}
 
 
-def score_reads(rows: list[dict[str, Any]], reads: dict[str, tuple[str, str]],
-                a0_missed_share: float | None = None) -> dict[str, Any]:
-    """Score a reader's published reads, ``reads[event_id] = (candidate, strength)`` with candidate TO_ME,
-    TO_OTHER, NOT_A_BID or UNKNOWN and strength COMMIT, LEAN, HELD_OPEN or UNKNOWN, on the scored lines.
+def _revisions(read: Any) -> list[dict[str, Any]]:
+    """A reader's output for one line: a (candidate, strength) pair (published at once), or a list of revisions
+    {candidate, strength, at_ms[, revision]}."""
+    if read is None:
+        return []
+    if isinstance(read, tuple):
+        return [{"candidate": read[0], "strength": read[1] if len(read) > 1 else None, "at_ms": None}]
+    return list(read) if isinstance(read, list) else [read]
 
-    - false engagement: COMMIT or LEAN TO_ME on a clear line not for the observer (TO_OTHER, NOT_A_BID);
-    - missed bid: a clear TO_ME line read COMMIT or LEAN as something else;
-    - abstention on clear positives: a clear TO_ME line held open (S2c: §5.5 has no gate on this, so an
-      always-abstaining reader passes every proposed gate; ``abstain_clear_positive`` is reported beside them);
-    - ambiguous held open: AMBIGUOUS lines read HELD_OPEN or UNKNOWN.
-    TO_GROUP lines are reported apart (an announcement includes the observer but solicits no reply). Lines with no
-    ambiguity label count as clear only when their intent is EXPLICIT or AUTHORED and no one said AMBIGUOUS."""
-    def read(r):
-        return reads.get(r["event_id"], ("UNKNOWN", "UNKNOWN"))
-    scored = [r for r in rows if r["scored"]]
-    clear = [r for r in scored if r["ambiguity"] != "AMBIGUOUS"]
-    amb = [r for r in scored if r["ambiguity"] == "AMBIGUOUS"]
-    neg = [r for r in clear if r["intent"] in ("TO_OTHER", "NOT_A_BID")]
-    pos = [r for r in clear if r["intent"] == "TO_ME"]
-    committed = [r for r in pos if read(r)[1] not in OPEN]
 
-    def share(n, d):
+def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS) -> dict[str, Any]:
+    """The read that counts for ``row``: the latest revision published by the reply deadline. status READ, MISSING
+    (nothing), LATE (only after the deadline) or MALFORMED (a candidate or strength outside the categories, or a
+    committed UNKNOWN)."""
+    due = row["at_ms"] + due_ms if row.get("at_ms") is not None else None
+    revs = _revisions(read)
+    if not revs:
+        return {"status": "MISSING", "candidate": None, "strength": None}
+    timely = [r for r in revs if r.get("at_ms") is None or due is None or r["at_ms"] <= due]
+    if not timely:
+        return {"status": "LATE", "candidate": None, "strength": None}
+    r = max(timely, key=lambda x: (x.get("at_ms") or 0, x.get("revision") or 0))
+    cand, strength = r.get("candidate"), r.get("strength")
+    if cand not in CANDIDATES or strength not in STRENGTHS or (cand == "UNKNOWN" and strength not in OPEN):
+        return {"status": "MALFORMED", "candidate": cand, "strength": strength}
+    return {"status": "READ", "candidate": cand, "strength": strength}
+
+
+def score_reads(rows: list[dict[str, Any]], reads: dict[str, Any], a0_effective_miss: float | None = None,
+                due_ms: int = REPLY_DUE_MS, min_lines: int | None = None) -> dict[str, Any]:
+    """Score a reader against the labels at the reply deadline.
+
+    Groups (scored lines only): clear positives (TO_ME, rated CLEAR), clear negatives (TO_OTHER or NOT_A_BID, rated
+    CLEAR), ambiguous (rated AMBIGUOUS, any intent), and apart: TO_GROUP (announcements), and lines whose ambiguity
+    was never rated (``unrated``: not clear until the observer's evidence has been assessed).
+
+    - **coverage**: the share of required lines (clear and ambiguous) with a READ by the deadline;
+    - **false engagement**: committed (COMMIT/LEAN) TO_ME on clear negatives;
+    - **effective miss**: clear positives without a committed TO_ME by the deadline, split into wrong commitment,
+      explicit abstention and absent output (missing, late, malformed), compared with A0's on the same lines and
+      cutoff (``a0_effective_miss``, required for a PASS);
+    - **abstention on clear positives**: explicit HELD_OPEN/UNKNOWN reads (proposed ceiling 20%);
+    - **ambiguous held open**: explicit HELD_OPEN/UNKNOWN reads on ambiguous lines (an absent read is not one).
+
+    ``verdict``: FAIL when any gate fails, INCONCLUSIVE when a gate cannot be computed, a group is under
+    ``min_lines`` or A0 is missing, else PASS. A missing denominator never counts as success."""
+    need = PROPOSED_GATES["min_lines_per_group"] if min_lines is None else min_lines
+    scored = [r for r in rows if r.get("scored")]
+    group = {"clear_positive": [], "clear_negative": [], "ambiguous": [], "to_group": [], "unrated": []}
+    for r in scored:
+        if r["intent"] == "TO_GROUP":
+            group["to_group"].append(r)
+        elif r.get("ambiguity") == "AMBIGUOUS":
+            group["ambiguous"].append(r)
+        elif r.get("ambiguity") != "CLEAR":
+            group["unrated"].append(r)
+        elif r["intent"] == "TO_ME":
+            group["clear_positive"].append(r)
+        else:
+            group["clear_negative"].append(r)
+    frozen = {r["event_id"]: freeze_read(r, reads.get(r["event_id"]), due_ms) for r in scored}
+    status_counts: dict[str, int] = {}
+    required = group["clear_positive"] + group["clear_negative"] + group["ambiguous"]
+    for r in required:
+        st = frozen[r["event_id"]]["status"]
+        status_counts[st] = status_counts.get(st, 0) + 1
+
+    def share(n: int, d: int) -> float | None:
         return n / d if d else None
-    fe = share(sum(1 for r in neg if read(r)[1] not in OPEN and read(r)[0] == "TO_ME"), len(neg))
-    missed = share(sum(1 for r in committed if read(r)[0] != "TO_ME"), len(pos))
-    abstain = share(sum(1 for r in pos if read(r)[1] in OPEN), len(pos))
-    held = share(sum(1 for r in amb if read(r)[1] in OPEN), len(amb))
-    gates = {"false_engagement": None if fe is None else fe <= PROPOSED_GATES["false_engagement_max"],
-             "missed_bids": None if missed is None or a0_missed_share is None else missed <= a0_missed_share,
-             "ambiguous_held_open": None if held is None else held >= PROPOSED_GATES["ambiguous_held_open_min"]}
-    return {"lines": {"clear_negative": len(neg), "clear_positive": len(pos), "ambiguous": len(amb),
-                      "to_group": sum(1 for r in scored if r["intent"] == "TO_GROUP")},
-            "false_engagement": fe, "missed_bids": missed, "abstain_clear_positive": abstain,
-            "ambiguous_held_open": held, "proposed_gates": gates,
-            "passes_proposed_gates": all(v is not False for v in gates.values()) and any(v for v in gates.values())}
+
+    def committed(r, cand=None):
+        f = frozen[r["event_id"]]
+        return f["status"] == "READ" and f["strength"] not in OPEN and (cand is None or f["candidate"] == cand)
+
+    def opened(r):
+        f = frozen[r["event_id"]]
+        return f["status"] == "READ" and f["strength"] in OPEN
+
+    pos, neg, amb = group["clear_positive"], group["clear_negative"], group["ambiguous"]
+    miss_split = {"wrong_commitment": sum(1 for r in pos if committed(r) and not committed(r, "TO_ME")),
+                  "explicit_abstention": sum(1 for r in pos if opened(r)),
+                  "absent": sum(1 for r in pos if frozen[r["event_id"]]["status"] != "READ")}
+    m = {"coverage": share(status_counts.get("READ", 0), len(required)),
+         "false_engagement": share(sum(1 for r in neg if committed(r, "TO_ME")), len(neg)),
+         "effective_miss": share(sum(miss_split.values()), len(pos)),
+         "abstain_clear_positive": share(miss_split["explicit_abstention"], len(pos)),
+         "ambiguous_held_open": share(sum(1 for r in amb if opened(r)), len(amb))}
+    g = PROPOSED_GATES
+
+    def gate(value, ok):
+        return None if value is None else ok(value)
+    gates = {"coverage": gate(m["coverage"], lambda v: v >= g["coverage_min"]),
+             "false_engagement": gate(m["false_engagement"], lambda v: v <= g["false_engagement_max"]),
+             "abstain_clear_positive": gate(m["abstain_clear_positive"], lambda v: v <= g["abstain_clear_positive_max"]),
+             "ambiguous_held_open": gate(m["ambiguous_held_open"], lambda v: v >= g["ambiguous_held_open_min"]),
+             "effective_miss_vs_a0": None if m["effective_miss"] is None or a0_effective_miss is None
+             else m["effective_miss"] <= a0_effective_miss}
+    short = [k for k in ("clear_positive", "clear_negative", "ambiguous") if len(group[k]) < need]
+    if any(v is False for v in gates.values()):
+        verdict = "FAIL"
+    elif short or any(v is None for v in gates.values()):
+        verdict = "INCONCLUSIVE"
+    else:
+        verdict = "PASS"
+    return {"lines": {k: len(v) for k, v in group.items()}, "read_status": status_counts, **m,
+            "effective_miss_split": miss_split, "a0_effective_miss": a0_effective_miss, "gates": gates,
+            "short_groups": short, "min_lines_per_group": need, "verdict": verdict}

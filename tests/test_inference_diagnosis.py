@@ -135,3 +135,31 @@ def test_frames_are_set_beside_calls_on_the_wall_clock(tmp_path):
     (tmp_path / "back.json").write_text(json.dumps({"frame_ms": frames, "frame_unix_ms": back}), encoding="utf-8")
     recs[0]["model_calls"][0]["wall"] = {"started_unix_ms": t0 + 5000, "ended_unix_ms": t0 + 8000}
     assert frames_beside_calls(tmp_path / "back.json", recs)["reason"] == "the frame times go backwards"
+
+
+def test_a_call_outside_the_frames_is_inconclusive_not_a_comparison(tmp_path):
+    """The Sprint 2c Windows review: a call wholly outside the sampled frames read as available, WALL, with zero
+    in-call frames. A side needs an overlapping call and enough frames in both bins; comparable also needs focus."""
+    import json
+    from range_service.eval.run_report import MIN_BIN_FRAMES, frames_beside_calls
+    base = 1_800_000_000_000
+    f = tmp_path / "frames.json"
+
+    def write(unfocused):
+        f.write_text(json.dumps({"frame_ms": [20] * 501, "frame_unix_ms": [base + 20 * i for i in range(501)],
+                                 "unfocused_frames": unfocused}), encoding="utf-8")
+
+    def trial(offset, length=3000):
+        call = {"wall": {"started_unix_ms": base + offset, "ended_unix_ms": base + offset + length}}
+        return frames_beside_calls(f, [{"agent_id": "robot_r", "model_calls": [call]}])
+    write(0)
+    ok = trial(3000)
+    assert ok["robot_r"]["status"] == "OK" and ok["comparable"] is True and ok["focus"] == "FOCUSED"
+    assert ok["robot_r"]["in_calls"]["frames"] >= MIN_BIN_FRAMES
+    outside = trial(12000)
+    assert outside["available"] is True and outside["comparable"] is False
+    assert outside["robot_r"]["status"] == "INCONCLUSIVE" and outside["robot_r"]["reason"] == "no call overlaps the sampled frames"
+    thin = trial(3000, length=200)
+    assert thin["robot_r"]["reason"].startswith("fewer than")
+    write(60)                                                      # 12% of frames without focus
+    assert trial(3000)["focus"] == "UNFOCUSED" and trial(3000)["comparable"] is False

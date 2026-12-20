@@ -215,9 +215,9 @@
       ],
       "properties": {
         "tokenizer": {
-          "description": "approx_chars_v1 is an estimate (G3a); G3b uses the model's own tokenizer.",
+          "description": "approx_chars_v1 is an estimate (G3a); G3b uses the model's own tokenizer: llama_tokenize:<model id>, optionally @<revision> (up to 12 hex characters of the model file's sha256), and +approx_fallback when the server could not be reached for some text and the estimate was used. S2c (FN-27): a grammar for this field only; the earlier general pattern rejected every real model id (the @ and the + were never allowed).",
           "type": "string",
-          "pattern": "^[a-z0-9_.:-]{1,64}$"
+          "pattern": "^(approx_chars_v1|llama_tokenize:[a-z0-9][a-z0-9_.-]{0,63}(@[0-9a-f]{1,12})?(\\+approx_fallback)?)$"
         },
         "budget_tokens": {
           "type": "integer",
@@ -332,8 +332,10 @@
             "FAKE",
             "REPLAY",
             "LLAMA_SERVER",
-            "OLLAMA"
-          ]
+            "OLLAMA",
+            "SIMGPU"
+          ],
+          "description": "SIMGPU: the simulated shared GPU (D-83, a model, not a measurement); S2c (FN-28) adds it, its records had failed the contract since G3f."
         },
         "model_id": {
           "type": "string",

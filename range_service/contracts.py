@@ -81,13 +81,27 @@ def _format_path(error: ValidationError) -> str:
     return "".join(parts)
 
 
+def _is_null_branch(error: ValidationError) -> bool:
+    return error.validator == "type" and error.validator_value == "null"
+
+
 def _leaf_errors(error: ValidationError) -> Iterable[ValidationError]:
-    """Descend into oneOf/anyOf/allOf/if-then wrappers to the specific failures."""
+    """Descend into oneOf/anyOf/allOf/if-then wrappers to the specific failures. S2c (the Sprint 2c Windows review):
+    a nullable field's ``null`` alternative is left out when the value is not null and another alternative failed
+    too, so one bad field gives one diagnostic, not a second one that dumps the whole object."""
     if error.context:
-        for sub in error.context:
+        subs = list(error.context)
+        if error.instance is not None and any(not _is_null_branch(e) for e in subs):
+            subs = [e for e in subs if not _is_null_branch(e)]
+        for sub in subs:
             yield from _leaf_errors(sub)
     else:
         yield error
+
+
+def _short(value: Any, limit: int = 80) -> str:
+    text = json.dumps(value, ensure_ascii=False, default=str)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _message(error: ValidationError) -> str:
@@ -98,6 +112,10 @@ def _message(error: ValidationError) -> str:
         return f"unknown field(s) {', '.join(map(repr, extra))} are not allowed.{hint}"
     if error.validator == "required":
         return error.message.replace("is a required property", "is required but missing")
+    if error.validator == "type":
+        return f"must be of type {json.dumps(error.validator_value)}, got {type(error.instance).__name__}"
+    if error.validator == "pattern":
+        return f"{_short(error.instance)} does not match the field's pattern {error.validator_value}"
     if error.validator == "const":
         return f"must be {json.dumps(error.validator_value)}, got {json.dumps(error.instance)}"
     return error.message

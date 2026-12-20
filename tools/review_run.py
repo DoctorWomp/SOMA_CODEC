@@ -74,6 +74,7 @@ TRACK = re.compile(r"\banon_[a-z0-9]{4,32}\b")
 TOKEN = re.compile(r"^[A-Za-z0-9_.:+\-]{0,64}$")
 ABS_PATH = re.compile(r"([A-Za-z]:[\\/][^\s\"']*|(?<![\w.])/(?:home|Users|root|tmp|mnt|var|private)/[^\s\"']*)")
 WITHHELD = "<withheld>"
+BASELINE_LIMIT_MIB = 1024          # the clean-baseline limit for timing (S2-5's checklists)
 PACKED = ("results.json", "environment.json", "REVIEW.md")
 PRIVATE_KEYS = {"line", "reply", "text", "prompt", "prompts", "words", "transcript", "memory", "raw", "answer", "said"}
 PRIVATE_NAMES = ("prompts", "transcript", "agent_memory", "horizon", "sidecar_received", "sidecar_sent",
@@ -342,11 +343,12 @@ first_ask follow_up pulse_review wake other
 KEEP NOT_KEPT CLEARED NOT_THE_PARTNER IDENTITY_UNCERTAIN NOT_FACING NO_RECENT_EXCHANGE COMPETING_SPEAKER TIMEOUT
 PARTNER_CHANGE PARTNER_LEFT CONVERSATION_ENDED INTERACTION_ENDED
 CHOSEN GUIDED HOST SURVEY RETURN_TO_POST ESCORT_GO ESCORT_START ESCORT_WAIT ESCORT_END ESCORT_LOOK_BACK ESCORT_RESUME
-ARRIVED
+ARRIVED RULE_ARRIVED TOGETHER FOCUSED UNFOCUSED BETTER WORSE UNCLEAR WORSE_THAN_CONTROL D87_NOT_MET D87_UNKNOWN NPC_COST
 TO_ME TO_OTHER TO_GROUP NOT_A_BID AMBIGUOUS CLEAR AUTHORED EXPLICIT UNLABELLED CONFLICT
 SPEAK MOVE_TO YIELD TURN_TO GESTURE WAVE
 perf_counter process_time thread_time monotonic time
-v0 v1 drop reassociate partner off on default stream npc_none deadline_probe tail guard
+v0 v1 drop reassociate partner off on default stream npc_none deadline_probe tail guard stream_guard
+budget_200 budget_120 budget_90 WALL SIM_ESTIMATE
 """.split())
 RESOLUTION = re.compile(r"^\d{3,5}x\d{3,5}$")
 CODED = re.compile(r"^ESCORT_[A-Z_]{2,24}(:[A-Z_]{2,32})?$")   # escort events with their reason code
@@ -570,9 +572,16 @@ def run_checklist(data: dict[str, Any], only: list[str] | None, allow_load: bool
         row.update(run_item(it, values, review_dir / "evidence" / it["id"], review_dir / "local"))
         if it.get("timing"):
             row["meaning"] = "PASS means the batch ran; its D-87 verdict is reported separately"
-        if it.get("timing") and load is not None:
-            row["provisional"] = True
-            row["provisional_reason"] = f"run under GPU load (baseline {load} MiB)"
+        if it.get("timing"):
+            # S2c (the Sprint 2c Windows review): every timing row carries its load, whether or not the item required
+            # the GPU precondition (the focused frames item ran at 3,192 MiB unlabelled); unknown load is provisional.
+            used = load if load is not None else gpu_baseline_mib()[0]
+            under = None if used is None else used > BASELINE_LIMIT_MIB
+            row["load"] = {"baseline_mib": used, "limit_mib": BASELINE_LIMIT_MIB, "under_load": under}
+            if under is not False:
+                row["provisional"] = True
+                row["provisional_reason"] = ("GPU baseline unknown" if used is None
+                                             else f"run under GPU load (baseline {used} MiB)")
         results.append(row)
         print(f"  {row['status']:<8} {it['id']}{' (PROVISIONAL)' if row.get('provisional') else ''}"
               f"{': ' + row['reason'] if row['reason'] else ''}")

@@ -67,6 +67,15 @@ ARMS: dict[str, Conditions] = {
     # with streaming on, so its timeouts are read the same way; the owner's 3-run A/B (11 vs 14 of 52) was below
     # S2-5's sample rule, so it is still open. The NPCs' own cost is in the table (their calls, timeouts, p95).
     "stream_guard": Conditions(model_stream=True, gpu_guard=True, npc_cap=0, guard_hold="DECISIONS"),
+    # S2c (the Sprint 2c Windows review; proposed, measurement only): the answer budget alone. Both arms pin every
+    # other condition (streaming on, the guard off, salvage on: the same whatever configs/inference.yaml says, which
+    # "tail" against "default" did not guarantee), so only Robot R's output cap differs. Read the useful replies by
+    # 4 s beside the latency: a faster answer that lost its speech is not a success.
+    "budget_200": Conditions(model_stream=True, gpu_guard=False, salvage=True, focal_cap=200),
+    "budget_120": Conditions(model_stream=True, gpu_guard=False, salvage=True, focal_cap=120),
+    # Under the review's load Robot R streamed about 33 chunks/s after its first content (~650 ms): 120 tokens end near
+    # 4.3 s, past the deadline; 90 end near 3.4 s. The recommended pair is budget_200 against budget_90.
+    "budget_90": Conditions(model_stream=True, gpu_guard=False, salvage=True, focal_cap=90),
 }
 ARM_NPC_MODEL = {"npc_none": "none"}      # every other arm: the NPC model as configured ("auto")
 DEFAULT_ARMS = ["default", "tail"]
@@ -79,9 +88,10 @@ MIN_DECISIONS = 150        # S2-5: fewer eligible decisions per arm cannot suppo
 BOOTSTRAP = 2000
 
 
-def plan(arms: list[str], runs: int) -> list[str]:
-    """The run order: the arms interleaved, ``runs`` times."""
-    return [arm for _ in range(runs) for arm in arms]
+def plan(arms: list[str], runs: int, counterbalance: bool = False) -> list[str]:
+    """The run order: the arms interleaved, ``runs`` times. S2c (the Sprint 2c Windows review: the control ran first in
+    all ten pairs): with ``counterbalance`` every other round runs the arms in reverse (A B, B A, A B ...)."""
+    return [arm for i in range(runs) for arm in (arms[::-1] if counterbalance and i % 2 else arms)]
 
 
 def arm_rows(folders: dict[str, list[Path]]) -> list[dict]:
@@ -124,7 +134,9 @@ def render_summary(summaries: list[dict]) -> dict:
                 "max_fps": f.get("max_fps"), "rendering_method": f.get("rendering_method"), "window_size": f.get("window_size")}
     settings = sorted({json.dumps(setting(s), sort_keys=True) for s in summaries})
     unfocused = [((s.get("render") or {}).get("frames") or {}).get("unfocused_share") for s in summaries]
-    beside = [((s.get("render") or {}).get("frames_beside_calls") or {}).get("robot_r") or {} for s in summaries]
+    # S2c: only comparable runs (an overlapping call, enough frames in both bins, a focused window) enter the medians.
+    whole = [(s.get("render") or {}).get("frames_beside_calls") or {} for s in summaries]
+    beside = [w.get("robot_r") or {} for w in whole if w.get("comparable")]
     in_calls = sorted(b["in_calls"]["p95_ms"] for b in beside if (b.get("in_calls") or {}).get("p95_ms") is not None)
     between = sorted(b["between"]["p95_ms"] for b in beside if (b.get("between") or {}).get("p95_ms") is not None)
     return {"frame_p95_ms_median": frames[len(frames) // 2] if frames else None,
@@ -133,7 +145,8 @@ def render_summary(summaries: list[dict]) -> dict:
             "render_settings": [json.loads(x) for x in settings],
             "unfocused_share_max": max((u for u in unfocused if u is not None), default=None),
             "frame_p95_in_robot_calls_median": in_calls[len(in_calls) // 2] if in_calls else None,
-            "frame_p95_between_robot_calls_median": between[len(between) // 2] if between else None}
+            "frame_p95_between_robot_calls_median": between[len(between) // 2] if between else None,
+            "frames_beside_calls_comparable_runs": len(beside), "frames_beside_calls_runs": len(whole)}
 
 
 def lines(rows: list[dict]) -> list[str]:
@@ -148,7 +161,8 @@ def lines(rows: list[dict]) -> list[str]:
            "NPC: timeouts (share), p95 ms vs deadline | Other programs MiB (max) | Free after start MiB (min) | "
            "Runs with a VRAM warning |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        npc = "; ".join(f"{t}: {v['timeouts']} of {v['calls']} ({pct(v['timeout_share'])}), p95 {f(v['total_ms_p95'])} vs "
+        npc = "; ".join(f"{t}: {v['timeouts']} of {v['calls']} ({pct(v['timeout_share'])}), p95 "
+                        f"{'censored' if p95_censored(v) else f(v['total_ms_p95'])} vs "
                         f"{f(v['deadline_ms'])}" for t, v in r["npc"].items()) or "–"
         lost = ", ".join(f"{k} {v}" for k, v in (r.get("cut_lost") or {}).items()) or "–"
         co = r.get("cut_outcomes") or {}
@@ -162,13 +176,20 @@ def lines(rows: list[dict]) -> list[str]:
     return out
 
 
+def useful(u: dict | None) -> str:
+    if not u or not u.get("addressed_decisions"):
+        return "–"
+    return (f"{u['useful']} of {u['addressed_decisions']} ({u['cut_at_cap']} / {u['salvaged']} / {u['repaired']})")
+
+
 def diagnosis_lines(rows: list[dict]) -> list[str]:
     """Sprint 2b (measurement only): where Robot R's time went, per arm, and the frames beside it."""
     out = ["", "Where Robot R's time went (sprint 2b; timeouts by kind need --model-stream on, else UNKNOWN):", "",
            "| Arm | Timeouts: no content yet / content started / unknown | First content p50 / p95 ms (completed) | "
            "Content chunks before a timeout p50 / max | Completed by 2 / 3 / 4 / 6 s with repairs, addressed speech | Frame p95 ms (median of runs) | "
-           "Frame p95 in / between Robot R's calls | Unfocused frames (max) | Robot R packet age p95 ms (max of runs) |",
-           "|---|---|---|---|---|---|---|---|---|"]
+           "Frame p95 in / between Robot R's calls | Unfocused frames (max) | Robot R packet age p95 ms (max of runs) | "
+           "Useful replies by 4 s (addressed; cut / salvaged / repaired) |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         d = r.get("diagnosis") or {}
         k = d.get("timeouts_by_kind") or {}
@@ -181,7 +202,7 @@ def diagnosis_lines(rows: list[dict]) -> list[str]:
                    f"{ft.get('completed_p50', '–')} / {ft.get('completed_p95', '–')} | {tb.get('p50', '–')} / {tb.get('max', '–')} | "
                    f"{curve} | {rd.get('frame_p95_ms_median', '–')} | {rd.get('frame_p95_in_robot_calls_median', '–')} / "
                    f"{rd.get('frame_p95_between_robot_calls_median', '–')} | {rd.get('unfocused_share_max', '–')} | "
-                   f"{rd.get('packet_age_p95_ms_max', '–')} |")
+                   f"{rd.get('packet_age_p95_ms_max', '–')} | {useful(d.get('useful_replies'))} |")
     return out
 
 
@@ -284,10 +305,14 @@ def verdict_code(verdict: str) -> str:
 
 
 def default_change_evidence(complete: bool, under_load: bool | None, size_met: bool,
-                            comparison: dict | None) -> dict:
-    """Whether an arm could support changing a default (the S2b Windows review): every planned run completed,
-    the machine was measured and not under load, the sample is large enough (S2-5), and a matched comparison in
-    the same batch whose run-resampled interval excludes no change. Each missing condition is named."""
+                            comparison: dict | None, performance_met: bool | None = None,
+                            npc_cost_ok: bool | None = None) -> dict:
+    """Whether an arm could support promoting it to a default (the S2b and S2c Windows reviews). Needed: every
+    planned run completed, the machine measured and not under load, a large enough sample (S2-5), a run-resampled
+    comparison against the batch's first arm whose interval excludes no change **in the favourable direction**
+    (fewer fallbacks: a clear regression is evidence to reject an arm, never to promote it), D-87 met by this arm,
+    and the NPCs' cost acceptable (no NPC tier newly censored). Each missing condition is named; ``direction`` says
+    which way the comparison went."""
     missing = []
     if not complete:
         missing.append("INCOMPLETE")
@@ -297,11 +322,21 @@ def default_change_evidence(complete: bool, under_load: bool | None, size_met: b
         missing.append("UNDER_LOAD")
     if not size_met:
         missing.append("SAMPLE_TOO_SMALL")
+    direction = None
     if comparison is None:
         missing.append("NO_COMPARISON")
-    elif not comparison.get("supports_a_change"):
-        missing.append("COMPARISON_INCONCLUSIVE")
-    return {"eligible": not missing, "missing": missing}
+    else:
+        lo, hi = comparison.get("low"), comparison.get("high")
+        direction = ("BETTER" if hi is not None and hi < 0 else "WORSE" if lo is not None and lo > 0 else "UNCLEAR")
+        if not comparison.get("supports_a_change") or direction == "UNCLEAR":
+            missing.append("COMPARISON_INCONCLUSIVE")
+        elif direction == "WORSE":
+            missing.append("WORSE_THAN_CONTROL")
+    if performance_met is not True:
+        missing.append("D87_NOT_MET" if performance_met is False else "D87_UNKNOWN")
+    if npc_cost_ok is False:
+        missing.append("NPC_COST")
+    return {"eligible": not missing, "missing": missing, "direction": direction}
 
 
 def verdict_record(row: dict, complete: bool, planned: int, comparison: dict | None = None) -> dict:
@@ -314,7 +349,11 @@ def verdict_record(row: dict, complete: bool, planned: int, comparison: dict | N
     runs = len(row.get("per_run") or [])
     under_load = None if others is None else others > BASELINE_MIB
     size_met = bool(ci) and (row.get("decisions") or 0) >= MIN_DECISIONS
-    change = default_change_evidence(complete, under_load, size_met, comparison)
+    verdict = verdict_code(d87_verdict(row, complete))
+    met = True if verdict in ("MET", "BORDERLINE_MET") else False if verdict.startswith(("NOT_MET", "BORDERLINE_NOT")) else None
+    npc = row.get("npc") or {}
+    npc_ok = None if not npc else not any(v.get("p95_censored") for v in npc.values())
+    change = default_change_evidence(complete, under_load, size_met, comparison, met, npc_ok)
     return {
         "execution": {"complete": complete, "runs_planned": planned, "runs_completed": row.get("runs", runs)},
         "performance": {"verdict": d87_verdict(row, complete), "verdict_code": verdict_code(d87_verdict(row, complete)),
@@ -426,6 +465,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scenario", default="SB04_POLITE_BID")
     parser.add_argument("--model", default="llama", help="llama (F3 + N3, Option C) on the PC; fake-gpu in the cloud")
     parser.add_argument("--runs", type=int, default=3, help="runs per arm")
+    parser.add_argument("--counterbalance", action="store_true",
+                        help="reverse the arm order every other round (S2c), so no arm always runs first")
     parser.add_argument("--arms", nargs="+", default=DEFAULT_ARMS, choices=list(ARMS))
     parser.add_argument("--batch", default=None, help="the batch id (default ab_<UTC time>); run ids are <batch>_<NN>_<arm>")
     parser.add_argument("--headless", action="store_true", help="no window (default: rendered, as the owner's runs)")
@@ -433,7 +474,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--render-preset", default="v0")
     parser.add_argument("--dry-run", action="store_true", help="print the run order and stop")
     args = parser.parse_args(argv)
-    order = plan(args.arms, args.runs)
+    order = plan(args.arms, args.runs, args.counterbalance)
     batch = args.batch or f"ab_{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}"
     planned = [(arm, f"{batch}_{n:02d}_{arm}") for n, arm in enumerate(order, start=1)]
     print(f"{args.scenario}, {args.model}, {'headless' if args.headless else 'rendered ' + args.resolution}, LIVE: "
@@ -457,7 +498,8 @@ def main(argv: list[str] | None = None) -> int:
         rc = result.summary.get("robot_calls") or {}
         o = rc.get("outcomes") or {}
         print(f"  {rid}: Robot R {rc.get('calls')} calls, "
-              f"{(o.get('TIMEOUT_AT_MODEL') or 0) + (o.get('TIMEOUT_IN_QUEUE') or 0)} timeouts, p95 {rc.get('total_ms_p95')} ms")
+              f"{(o.get('TIMEOUT_AT_MODEL') or 0) + (o.get('TIMEOUT_IN_QUEUE') or 0)} timeouts, p95 "
+              f"{'censored' if p95_censored({'calls': rc.get('calls'), 'timeouts': (o.get('TIMEOUT_AT_MODEL') or 0) + (o.get('TIMEOUT_IN_QUEUE') or 0)}) else str(rc.get('total_ms_p95')) + ' ms'}")
         return result.run_dir
 
     done, failed = run_batch(planned, run_one)

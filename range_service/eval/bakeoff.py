@@ -699,9 +699,10 @@ def scenario_summary(rows: list[dict]) -> list[dict]:
         groups[(r.get("scenario_id") or "?", r.get("arm") or "?", bool(r.get("rendered")))].append(r)
     out = []
     for (scenario, arm, rendered), rs in sorted(groups.items()):
-        records = []
+        records, actions = [], {}
         for folder in sorted({r["_folder"] for r in rs if r.get("_folder")}):
             records += live_diag._jsonl(Path(folder) / "sidecar" / "decision_records.jsonl")
+            actions.update(live_diag.sent_actions(folder))
         robot = live_diag.robot_breakdown(records)
         o = robot["outcomes"]
         timeouts = o["TIMEOUT_AT_MODEL"] + o["TIMEOUT_IN_QUEUE"]
@@ -718,12 +719,14 @@ def scenario_summary(rows: list[dict]) -> list[dict]:
                     # The Windows review (D-169): cap hits split by outcome; fallbacks counted per eligible decision.
                     "cut_outcomes": robot.get("cut_outcomes"), "decisions": robot["decisions"] - robot["held_by_fn1"],
                     # Sprint 2b (measurement only): timeouts by kind, first token, completion by trigger.
-                    "diagnosis": live_diag.inference_diagnosis(records)})
+                    "diagnosis": dict(live_diag.inference_diagnosis(records),
+                                      useful_replies=live_diag.useful_replies(records, actions))})
     return out
 
 
 def summary_lines(rows: list[dict]) -> list[str]:
     """The scenario summary as Markdown (G4d, B1)."""
+    from range_service.eval import live_diag   # noqa: PLC0415
     def f(v: Any) -> str:
         return "–" if v is None else str(v)
 
@@ -737,11 +740,13 @@ def summary_lines(rows: list[dict]) -> list[str]:
            "Runs with a VRAM warning |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        npc = "; ".join(f"{t} {v['calls']}: {v['timeouts']} ({pct(v['timeout_share'])}), p95 {f(v['total_ms_p95'])} vs "
+        npc = "; ".join(f"{t} {v['calls']}: {v['timeouts']} ({pct(v['timeout_share'])}), p95 "
+                        f"{'censored' if v.get('p95_censored') else f(v['total_ms_p95'])} vs "
                         f"{f(v['deadline_ms'])}" for t, v in r["npc"].items()) or "–"
         out.append(f"| {r['scenario']} | {r['arm']} | {'yes' if r['rendered'] else 'no'} | {r['runs']} | {r['calls']} | "
                    f"{r['timeouts']} ({pct(r['timeout_share'])}) | {r['queue_timeouts']} | {r['held_by_fn1']} | "
-                   f"{f(r['total_ms_p95'])} | {f(r['generation_ms_p95'])} | {f(r['generated_tokens_p50'])} / "
+                   f"{'censored' if live_diag.timeouts_censor(r['timeouts'], r['calls']) else f(r['total_ms_p95'])} | "
+                   f"{f(r['generation_ms_p95'])} | {f(r['generated_tokens_p50'])} / "
                    f"{f(r['generated_tokens_max'])} | {f(r['other_busy'])} ({f(r['other_busy_timeouts'])}) | {npc} | "
                    f"{r['vram_warnings']} |")
     return out

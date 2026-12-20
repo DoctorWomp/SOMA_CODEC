@@ -23,3 +23,17 @@ def test_the_sprint_2b_review_probes_pass():
     probe = ROOT / "docs" / "gates" / "S2b_review" / "S2b_Independent_Probes.py"
     r = subprocess.run([sys.executable, str(probe)], cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, f"exit {r.returncode}\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
+
+
+def test_the_sprint_2c_tokenizer_probe_accepts_every_real_name_shape():
+    """docs/gates/S2c_review/S2c_Tokenizer_Contract.py as handed over. On 847ff4b every real shape (focal, NPC, with
+    the fallback suffix, the longest) was refused. Its ':' separator control is refused on purpose now: a colon is not
+    part of a model id, and the revision keeps its '@'."""
+    import json
+    probe = ROOT / "docs" / "gates" / "S2c_review" / "S2c_Tokenizer_Contract.py"
+    r = subprocess.run([sys.executable, str(probe)], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    cases = json.loads(r.stdout)
+    for name in ("shipped", "focal", "focal_approx", "npc", "npc_approx", "no_revision", "no_revision_approx",
+                 "long", "long_approx"):
+        assert cases[name]["accepted"], name

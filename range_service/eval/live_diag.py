@@ -306,6 +306,64 @@ def inference_diagnosis(records: list[dict[str, Any]], agent_id: str = ROBOT) ->
             "by_trigger": dict(sorted(by.items()))}
 
 
+USEFUL_BY_MS = 4000
+
+
+def useful_replies(records: list[dict[str, Any]], actions: dict[str, str], agent_id: str = ROBOT,
+                   by_ms: int = USEFUL_BY_MS) -> dict[str, Any]:
+    """S2c (the Sprint 2c Windows review: a faster, incomplete answer must not pass as success): of the agent's
+    decisions on addressed speech (FN1 holds apart), how many produced a useful reply: no fallback, a SPEAK among
+    its executed requests (``actions``: action_request_id to action, from sidecar_sent.jsonl), and done within
+    ``by_ms`` counting the repair. Beside it, what the budget cost: answers cut at the cap, salvaged (their actions
+    used, something lost), repaired, and fallbacks."""
+    rows = [r for r in records if r.get("agent_id") == agent_id and r.get("model_calls")
+            and trigger_class(r.get("triggers")) == "addressed"
+            and not (r.get("fallback") and r["fallback"].get("reason") == "FN1_HELD")]
+    useful = 0
+    counts = {"cut_at_cap": 0, "salvaged": 0, "repaired": 0, "fallback": 0, "no_speech": 0, "late": 0}
+    for r in rows:
+        calls = r["model_calls"]
+        spent, done = 0, None
+        for c in calls:
+            spent += (c.get("timings") or {}).get("total_ms") or 0
+            if c.get("outcome") == "VALID":
+                done = spent
+                break
+        counts["cut_at_cap"] += any(c.get("cut_at_cap") for c in calls)
+        counts["salvaged"] += any(c.get("salvaged") for c in calls)
+        counts["repaired"] += len(calls) > 1
+        speaks = any(actions.get(rid) == "SPEAK" for rid in r.get("action_request_ids") or [])
+        if r.get("fallback"):
+            counts["fallback"] += 1
+        elif not speaks:
+            counts["no_speech"] += 1
+        elif done is None or done > by_ms:
+            counts["late"] += 1
+        else:
+            useful += 1
+    return {"addressed_decisions": len(rows), "useful_by_ms": by_ms, "useful": useful,
+            "useful_share": useful / len(rows) if rows else None, **counts}
+
+
+def sent_actions(folder: Any) -> dict[str, str]:
+    """action_request_id to action, from a run folder's sidecar_sent.jsonl."""
+    from pathlib import Path   # noqa: PLC0415
+    out = {}
+    for env in _jsonl(Path(folder) / "sidecar" / "sidecar_sent.jsonl"):
+        p = env.get("payload") or {}
+        if env.get("type") == "agent.action_request" and p.get("action_request_id"):
+            out[p["action_request_id"]] = p.get("action")
+    return out
+
+
+CENSOR_TIMEOUT_PERCENT = 5   # S2-5: above this share of timeouts a p95 is the deadline, not a latency
+
+
+def timeouts_censor(timeouts: int | None, calls: int | None) -> bool:
+    """S2-5 on the raw counts (never a rounded share): more than 5% of calls timed out."""
+    return bool(calls) and (timeouts or 0) * 100 > calls * CENSOR_TIMEOUT_PERCENT
+
+
 def npc_breakdown(records: list[dict[str, Any]], deadlines_ms: dict[str, int] | None = None,
                   agent_id: str = ROBOT) -> dict[str, Any]:
     """G4d (B2): the NPCs' model calls by tier (everyone but ``agent_id``): calls, timeouts and their
@@ -329,8 +387,12 @@ def npc_breakdown(records: list[dict[str, Any]], deadlines_ms: dict[str, int] | 
             row["_t"].append((c.get("timings") or {}).get("total_ms"))
     for tier, row in out.items():
         t = row.pop("_t")
-        row.update(timeout_share=row["timeouts"] / row["calls"] if row["calls"] else None,
-                   total_ms_p50=_pct(t, 0.5), total_ms_p95=_pct(t, 0.95), deadline_ms=deadlines_ms.get(tier))
+        # S2c (the Sprint 2c Windows review: C1's p95 printed as 2,996 ms with 40% of its calls timed out): a tier
+        # with more than 5% timeouts, on the raw counts, has no p95; it is censored at its deadline (S2-5).
+        censored = timeouts_censor(row["timeouts"], row["calls"])
+        row.update(timeout_share=row["timeouts"] / row["calls"] if row["calls"] else None, p95_censored=censored,
+                   total_ms_p50=_pct(t, 0.5), total_ms_p95=None if censored else _pct(t, 0.95),
+                   deadline_ms=deadlines_ms.get(tier))
     return dict(sorted(out.items()))
 
 

@@ -6,5 +6,6 @@
   "bad_prefix_state": "enum",
   "wake_condition_two_keys": "maxProperties",
   "unknown_activity": "enum",
-  "stream_tokens_unnamed": "additionalProperties"
+  "stream_tokens_unnamed": "additionalProperties",
+  "tokenizer_malformed": "pattern"
 }

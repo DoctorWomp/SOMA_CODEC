@@ -194,6 +194,10 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-184 | Frames and model calls on one clock; streamed progress named for what it counts; completion counts the repair | PROPOSED (2026-12-19) |
 | D-185 | The escort after arrival: rest from the body, distance by source, the rule's events after arrival | PROPOSED (2026-12-19) |
 | D-186 | Evaluator truth per heard line: intent, explicit addressing and the observer's ambiguity kept apart; SB-15 and the positive continuity control | PROPOSED (2026-12-19) |
+| D-187 | Decision records meet their contract on real models: the tokenizer name's own grammar, the simulated GPU's provider, one diagnostic per field, every real run validated | PROPOSED (2026-12-20) |
+| D-188 | Scoring a reader v2: frozen at the reply deadline, absence is never restraint, required denominators, effective misses against A0 | PROPOSED (2026-12-20) |
+| D-189 | Timing evidence v4: comparable frames only, NPC tiers censored everywhere, load on every timing row, promotion only in the favourable direction, counterbalanced order, the budget-only arms and useful replies | PROPOSED (2026-12-20) |
+| D-190 | The escort's later moves tied to their decisions: which crossed completion, which came after | PROPOSED (2026-12-20) |
 
 ---
 
@@ -2076,7 +2080,7 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Tests:** `tests/test_escort_phases.py`; the S2a checklist reports them for the natural escort.
 
 ## D-181 — Sprint 2b instruments, measurement only: streamed answers (time to first token, tokens before a timeout), timeouts by kind, completion by trigger, the NPC-free and deadline-probe arms, frames beside model calls, GPU utilisation
-**Status:** PROPOSED (2026-12-19), sprint 2b. Built on the owner's instruction to proceed with 2b once the 2a fixes were in (2026-12-19); S2-3 (these conditions) itself still awaits the owner. Nothing here changes a default.
+**Status:** PROPOSED (2026-12-19), sprint 2b. **S2-3 (these conditions, and S2c's `stream_guard`) APPROVED by the owner for measurement only** (2026-12-19, relayed with the Sprint 2c Windows review); the instruments themselves (this entry) remain proposed. Nothing here changes a default.
 
 - **Streaming** (`--model-stream on`, `Conditions.model_stream`, the `stream` arm): the same request with `stream: true`; the deltas are joined into the same answer. Each call record gains `stream.first_token_ms` (from the provider's start, after the queue) and `stream.tokens`, also when the deadline cancels the call (the Sprint 2a review: timed-out calls had no token count).
 - **Where the time went** (`live_diag.inference_diagnosis`; `ab_runs.py` JSON and table): timeouts PREFILL_BOUND (no token yet), GENERATION_BOUND (cut while generating) or UNKNOWN (not streamed); first-token p50 and p95; tokens before a timeout; per trigger category (addressed speech, other speech, partner, pulse review, wake, result, other) the decisions, fallbacks and the share completed by 2, 3, 4 and 6 s.
@@ -2129,3 +2133,42 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Scoring** (`score_reads`): false engagement, missed bids, abstention on clear positives, ambiguous lines held open, against §5.5's proposed gates. An always-abstaining reader passes all of them; S2-4 should add an abstention limit (G5_S2C_PLAN §5).
 - **Tools:** `tools/labels_report.py RUN [--marker 4471]`, `tools/validate_run.py RUN`.
 - **Tests:** `tests/test_utterance_labels.py`; `godot_check.py` S2c checks.
+
+## D-187 — Decision records meet their contract on real models: the tokenizer name's own grammar, the simulated GPU's provider, one diagnostic per field, every real run validated
+**Status:** PROPOSED (2026-12-20), the Sprint 2c Windows review ([S2c_review/](gates/S2c_review/SOMA_S2c_Windows_Review.md); [G5_S2C_PLAN.md](gates/G5_S2C_PLAN.md) §10).
+
+- **Why** (FN-27): all 742 context-bearing decision records of 22 real runs failed `decision_record`: the model tokenizer's name (`llama_tokenize:<id>@<sha12>`, and `+approx_fallback` after a fallback) used an `@` and a `+` the field's general pattern never allowed. Since G3b (2026-11-16); never seen because no check validated a real-model record. Reproduced offline (no weights) with the review's probe. FN-28: the simulated GPU's records (`provider: SIMGPU`, since G3f) failed the provider enum the same way.
+- **Contract** (additive, version unchanged): `context.tokenizer` gets a grammar of its own: `approx_chars_v1`, or `llama_tokenize:<model>[@<revision>][+approx_fallback]` (model: lowercase letters, digits, `_ . -`, at most 64; revision: at most 12 hex). Names recorded before S2c still validate (their revision may be cut short) and `parse_tokenizer_name` reads them. `model_call.provider` gains `SIMGPU`. No other identifier is loosened.
+- **Producer:** `tokenizer_name()` builds the name within that grammar (no cut at 60 characters; a character outside it becomes `_`).
+- **Diagnostics:** one problem per bad field, with its path and reason; a nullable field's `null` alternative no longer adds a second message that dumps the whole object; type and pattern messages never print whole instances.
+- **Validation:** `tools/validate_run.py RUN... | --batch NAME` validates every run folder given (records, prompts' private text, journal), per run; the recheck checklist runs it on the review's real runs and on every new one.
+- **Tests:** `tests/test_llama_provider.py` (both server name shapes, live and fallen back, the flag alone, the longest name, malformed negatives, old names), the review's tokenizer probe in `tests/test_s2a_review_probes.py`, valid and invalid contract examples.
+
+## D-188 — Scoring a reader v2: frozen at the reply deadline, absence is never restraint, required denominators, effective misses against A0
+**Status:** PROPOSED (2026-12-20), amends D-186's scorer. The numbers are part of S2-4, which awaits the owner. PRISM is not built.
+
+- **Why:** the review found a reader that left out its output for an ambiguous line scored 100% held open, and empty output passed; one clear negative alone passed with two gates unset; a line with known intent and unrated ambiguity counted as clear.
+- **Frozen reads:** a read is the latest revision published by the reply deadline (the line's time + 4 s); none is MISSING, only later ones LATE, an unknown category or a committed UNKNOWN MALFORMED. Absent and malformed reads earn nothing and fail coverage; a later revision never rewrites the frozen read.
+- **Groups:** clear positives, clear negatives, ambiguous; apart: TO_GROUP (announcements) and lines with no ambiguity rating (unrated: not clear until the observer's evidence is assessed).
+- **Measures:** coverage (READ by the deadline over the required lines); false engagement; **effective miss** (each clear positive without a committed TO_ME by the deadline, once), split into wrong commitment, explicit abstention and absent output; abstention on clear positives; ambiguous held open (explicit reads only).
+- **Proposed gates:** coverage 100%; false engagement ≤ 5%; abstention on clear positives ≤ 20%; ambiguous held open ≥ 70%; effective miss no worse than A0's on the same lines and cutoff; at least 10 lines per group. Verdict FAIL when a gate fails, INCONCLUSIVE when a gate cannot be computed, a group is short or A0's comparison is missing, else PASS: a missing denominator never counts as success.
+- **Tests:** `tests/test_utterance_labels.py` (the review's matrix: control, no ambiguous read, no reads, UNKNOWN everywhere, one negative alone, unrated ambiguity, late and revised reads, malformed reads).
+
+## D-189 — Timing evidence v4: comparable frames only, NPC tiers censored everywhere, load on every timing row, promotion only in the favourable direction, counterbalanced order, the budget-only arms and useful replies
+**Status:** PROPOSED (2026-12-20), amends D-183 and D-184. Measurement and reporting only; nothing changes a default. S2-3 (the 2b conditions and `stream_guard`) is APPROVED by the owner for measurement (2026-12-19, relayed with the review); the budget arms below are new and await the owner like any condition.
+
+- **Frames beside calls:** one warm-up cut shared with the overall frame summary; per side a status (OK only with an overlapping call and at least 100 frames in each bin, else INCONCLUSIVE with the reason) and `comparable` (Robot R's side OK and at most 1% of frames unfocused); `ab_runs.py` takes medians over comparable runs only and counts them.
+- **Censoring:** every tier's p95 is withheld on the raw counts above 5% timeouts: NPC rows (`p95_censored`, no `total_ms_p95`), the A/B table, the diagnose table, the per-run line (the review: C1 printed 2,996 ms beside 40% timeouts).
+- **Load:** every timing row in a checklist records its GPU baseline and is PROVISIONAL above 1,024 MiB or when unknown, whether or not the item required the GPU precondition.
+- **Promotion** (`default_change`): also needs the comparison's direction to be favourable (`direction`: BETTER, WORSE, UNCLEAR; a WORSE arm is evidence to reject it, never to promote), D-87 met by the arm, and no NPC tier censored. New reasons: WORSE_THAN_CONTROL, D87_NOT_MET, D87_UNKNOWN, NPC_COST.
+- **Order:** `ab_runs.py --counterbalance` reverses the arms every other round.
+- **The budget comparison** (proposed): `budget_200` against `budget_90` (`budget_120` also defined; under the review's load 120 tokens would still end near 4.3 s), all streamed, the guard off and salvage on pinned in both, only Robot R's cap differs. `diagnosis.useful_replies`: addressed decisions answered with speech, no fallback, within 4 s counting the repair, beside answers cut, salvaged and repaired.
+- **Tests:** `tests/test_inference_diagnosis.py`, `tests/test_ab_runs_complete.py`, `tests/test_review_run.py`.
+
+## D-190 — The escort's later moves tied to their decisions: which crossed completion, which came after
+**Status:** PROPOSED (2026-12-20), amends D-185. Measures only; the escort rule, tracking and prompts are unchanged.
+
+- **Why:** in the review's natural escort (F3 + N3) the first move after arrival was decided on evidence from 39.7 s, before the rule's ARRIVED at 40.3 s, and executed at 41.5 s: a completion note in later prompts could not have reached it.
+- **Measure** (`participant.escort.completion`): the rule's ARRIVED time, whether the rule started at all, the boundary used (RULE_ARRIVED, else arriving together: an escort with no rule events, as in the #62 run, is still covered), and for each executed move after arriving together its source, the decision's evidence time, first trigger, whether a model call made it, and whether it **crossed completion** (evidence before the boundary, execution after); counts crossing, after and unlinked.
+- **Proposed conditions, not built** (G5_S2C_PLAN §10.4): a completion note (recorded per prompt; worded from what the robot can know: "you reached the place they asked for", the follower's arrival left open unless sensed); a recheck of pending moves at dispatch (logged only, never enforced first); the two alone and together against the control, with exposure reported for every assigned run.
+- **Tests:** `tests/test_escort_phases.py`.

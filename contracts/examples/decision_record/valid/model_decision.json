@@ -10,7 +10,7 @@
     "ADDRESSED_SPEECH"
   ],
   "context": {
-    "tokenizer": "approx_chars_v1",
+    "tokenizer": "llama_tokenize:gemma4_12b_qat@0123456789ab",
     "budget_tokens": 3750,
     "total_tokens": 1210,
     "prompt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

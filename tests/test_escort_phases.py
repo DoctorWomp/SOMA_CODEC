@@ -95,3 +95,36 @@ def test_no_ask_or_no_arrival_reports_nulls():
     said(2000, "visitor_x")
     p = escort_phases(rows, [], "robot_r", "visitor_x", ZONE)
     assert p["initiated_ms"] is None and p["together_ms"] is None and p["after"] is None
+
+
+def test_moves_after_arrival_are_tied_to_decisions_that_crossed_completion():
+    """The Sprint 2c Windows review (natural SB-12, F3 + N3): together at 38.9 s, the rule's ARRIVED at 40.3 s; the
+    first later move was decided on evidence from 39.7 s and executed at 41.5 s, so a completion note in later prompts
+    could never have reached it. Such moves are counted apart from decisions made after completion."""
+    rows, pose, move, said = _j()
+    said(2000, "visitor_x")
+    move(25566, "act_robot_r_00009")
+    for t in range(0, 70001, 100):
+        x = 15 - min(max(t - 25566, 0) / 1000, 9)
+        if t > 41516:
+            x = 6 - min((t - 41516) / 1000, 2)
+        pose(t, "robot_r", x, 16.0)
+        pose(t, "visitor_x", min(x + 1.0, 15.0), 16.0)
+    move(41516, "act_robot_r_00012")
+    move(45033, "act_robot_r_00013")
+    rows.sort(key=lambda r: r["sim_time_ms"])
+    pulse = [{"agent_id": "robot_r", "event": "ESCORT_START", "at_ms": 25566},
+             {"agent_id": "robot_r", "event": "ESCORT_END", "why": "ARRIVED", "at_ms": 40300}]
+    decisions = [{"agent_id": "robot_r", "action_request_ids": ["act_robot_r_00012"], "based_on_tick_id": 2382,
+                  "triggers": ["PULSE_REVIEW"], "model_calls": [{}]},
+                 {"agent_id": "robot_r", "action_request_ids": ["act_robot_r_00013"], "based_on_tick_id": 2586,
+                  "triggers": ["WAKE_CONDITION"], "model_calls": [{}]}]
+    p = escort_phases(rows, pulse, "robot_r", "visitor_x", ZONE, decisions=decisions)
+    c = p["completion"]
+    assert c["rule_arrived_ms"] == 40300 and c["boundary"] == "RULE_ARRIVED" and c["rule_started"]
+    assert (c["moves_crossing"], c["moves_after"], c["moves_unlinked"]) == (1, 1, 0)
+    first = c["timeline"][0]
+    assert first["evidence_ms"] == 39700 and first["trigger"] == "PULSE_REVIEW" and first["crossed_completion"]
+    # Without the rule (the #62 run: no escort events), arriving together is the boundary.
+    q = escort_phases(rows, [], "robot_r", "visitor_x", ZONE, decisions=decisions)["completion"]
+    assert q["boundary"] == "TOGETHER" and not q["rule_started"]

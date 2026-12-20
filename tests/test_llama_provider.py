@@ -323,3 +323,52 @@ def test_a_streamed_call_record_meets_the_decision_record_contract(stand_in):
     record = json.loads((root / "model_decision.json").read_text(encoding="utf-8"))
     record["model_calls"] = [dict(call, provider=record["model_calls"][0]["provider"])]
     contracts.validate("decision_record", record)
+
+
+# ---------- S2c (FN-27): the tokenizer's name meets the decision-record contract ----------
+
+REAL_IDS = ("gemma4_12b_qat@0123456789ab", "qwen35_4b_q4km@a1b2c3d4e5f6")   # what inference.py builds: id@sha256[:12]
+
+
+def _record_with(tokenizer_name):
+    from range_service import contracts
+    root = Path(__file__).resolve().parents[1] / "contracts" / "examples" / "decision_record" / "valid"
+    record = json.loads((root / "model_decision.json").read_text(encoding="utf-8"))
+    record["context"]["tokenizer"] = tokenizer_name
+    return contracts.problems("decision_record", record)
+
+
+def test_real_model_tokenizer_names_meet_the_contract(stand_in):
+    """The Sprint 2c Windows review: all 742 context-bearing records of 22 real runs failed, because the name held an
+    @ (every catalog id carries its revision) and the fallback a +. The producer's own names, live and fallen back,
+    focal and NPC shapes, now validate; the field's grammar stays narrow."""
+    from range_service.agents.llama import parse_tokenizer_name, tokenizer_name
+    s = stand_in()
+    for model_id in REAL_IDS:
+        live = ServerTokenizer(s.port, s.key, model_id)
+        assert live.count("one two") == 2 and live.name == f"llama_tokenize:{model_id}"
+        assert _record_with(live.name) == []
+        dead = ServerTokenizer(1, s.key, model_id)
+        dead.count("a b c")
+        assert dead.name == f"llama_tokenize:{model_id}+approx_fallback" and _record_with(dead.name) == []
+    # The fallback flag on an id without a revision; the longest model id the grammar takes, with both parts.
+    assert _record_with(tokenizer_name("llama", True)) == []
+    longest = tokenizer_name("m" * 80 + "@" + "f" * 64, True)
+    assert longest == "llama_tokenize:" + "m" * 64 + "@" + "f" * 12 + "+approx_fallback" and _record_with(longest) == []
+    # Anything else is reduced to the grammar by the producer, never written as is.
+    assert tokenizer_name("Weird Model:v2@XYZ") == "llama_tokenize:weird_model_v2"
+    # Negative controls: the contract still refuses malformed names (spaces, upper case, a stray separator, junk).
+    for bad in ("llama_tokenize:Weird Model", "llama_tokenize:model@rev:1", "llama_tokenize:a@0123456789abc",
+                "approx_chars_v1+approx_fallback", "tokenizer", "llama_tokenize:", "llama_tokenize:m+approx"):
+        assert any(p.path == "$.context.tokenizer" for p in _record_with(bad)), bad
+    # Names recorded before S2c read back: the base was cut at 60 characters, so a revision can be short.
+    old = ("llama_tokenize:" + "x" * 40 + "@0123")[:60] + "+approx_fallback"
+    assert _record_with(old) == [] and parse_tokenizer_name(old) == {
+        "kind": "MODEL", "model": "x" * 40, "revision": "0123", "fallback": True}
+    assert parse_tokenizer_name("approx_chars_v1")["kind"] == "ESTIMATE"
+
+
+def test_one_bad_field_gives_one_diagnostic_with_its_path():
+    """The review: a nullable context failed twice, the second message dumping the whole context."""
+    found = _record_with("Bad Name!")
+    assert [p.path for p in found] == ["$.context.tokenizer"] and len(str(found[0])) < 300

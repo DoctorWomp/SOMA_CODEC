@@ -122,7 +122,8 @@ def test_the_privacy_filter_refuses_private_files_and_track_ids(tmp_path):
     assert any("track id" in p for p in problems) and any("free text" in p for p in problems)
 
 
-@pytest.mark.parametrize("name", ["G5_S2A_CHECKLIST.yaml", "G5_S2B_CHECKLIST.yaml", "G5_S2C_CHECKLIST.yaml"])
+@pytest.mark.parametrize("name", ["G5_S2A_CHECKLIST.yaml", "G5_S2B_CHECKLIST.yaml", "G5_S2C_CHECKLIST.yaml",
+                                  "G5_S2C2_RECHECK.yaml"])
 def test_the_sprint_2_checklists_are_valid(name):
     path = Path(rr.REPO) / "docs" / "gates" / name
     data = rr.load_checklist(path)
@@ -257,3 +258,17 @@ def test_then_runs_after_the_command_on_the_same_run_folder(tmp_path, clean, mon
     assert {r["id"]: (r["status"], r["exit"]) for r in doc["items"]} == {"ok": ("PASS", 0), "bad": ("FAIL", 4)}
     assert rr.validate({"checklist_id": "x", "title": "t", "items": [
         {"id": "a", "kind": "AUTO", "command": ["x"], "accept": [{"exit": 0}], "then": "not a list"}]})
+
+
+def test_every_timing_row_carries_its_load_even_without_the_gpu_precondition(tmp_path, clean, monkeypatch):
+    """The Sprint 2c Windows review: the focused frames item ran at 3,192 MiB without a PROVISIONAL label because it
+    did not require the GPU precondition. Timing rows now always measure and label their load."""
+    monkeypatch.setattr(rr, "REPO", tmp_path)
+    (tmp_path / "runs").mkdir()
+    items = [{"id": "t", "kind": "AUTO", "title": "timing", "timing": True, "command": ["{python}", "-c", "pass"],
+              "accept": [{"exit": 0}]}]
+    for used, provisional in ((3192, True), (512, False), (None, True)):
+        monkeypatch.setattr(rr, "gpu_baseline_mib", lambda u=used: (u, None if u is not None else "no nvidia-smi"))
+        _, doc = rr.run_checklist(_checklist(items), None, False, tmp_path / "review", stamp=f"l{used}")
+        row = doc["items"][0]
+        assert row["load"]["baseline_mib"] == used and bool(row.get("provisional")) is provisional, used
