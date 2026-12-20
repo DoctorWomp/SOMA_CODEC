@@ -533,7 +533,40 @@ def batch_record(batch: str, planned: list[tuple[str, str]], done: dict[str, Pat
                 comparison = dict(comparison, against=control)
         arms[arm] = (verdict_record(rows[arm], complete, n, comparison) if arm in rows
                      else {"execution": {"complete": False, "runs_planned": n, "runs_completed": 0}})
+    # The S2c2 recheck: a candidate measured against a loaded or incomplete control was still eligible. Promotion
+    # needs both sides valid: the control complete, measured and unloaded, large enough, and run the same way.
+    if control in arms and "default_change" in arms[control]:
+        ctl = arms[control]
+        for arm, rec in arms.items():
+            if arm == control or "default_change" not in rec:
+                continue
+            extra = control_problems(ctl, rows.get(control) or {}, rows.get(arm) or {})
+            if extra:
+                change = rec["default_change"]
+                change["missing"] = change["missing"] + extra
+                change["eligible"] = False
+                rec["sample"]["sufficient_for_a_default_change"] = False
     return {"batch": batch, "failed_runs": len(failed), "arms": arms}
+
+
+def control_problems(ctl: dict, ctl_row: dict, row: dict) -> list[str]:
+    """Why the control cannot carry a promotion (the S2c2 recheck), as codes: CONTROL_INCOMPLETE,
+    CONTROL_UNDER_LOAD, CONTROL_LOAD_UNKNOWN, CONTROL_SAMPLE_TOO_SMALL, SETTINGS_DIFFER (scenario, rendered or
+    render settings)."""
+    out = []
+    if not ctl["execution"]["complete"]:
+        out.append("CONTROL_INCOMPLETE")
+    load = ctl["load"]["under_load"]
+    out += ["CONTROL_LOAD_UNKNOWN"] if load is None else ["CONTROL_UNDER_LOAD"] if load else []
+    if not ctl["sample"]["size_met"]:
+        out.append("CONTROL_SAMPLE_TOO_SMALL")
+
+    def setting(r: dict) -> tuple:
+        return (r.get("scenario"), r.get("rendered"), json.dumps((r.get("render") or {}).get("render_settings"),
+                                                                sort_keys=True))
+    if setting(ctl_row) != setting(row):
+        out.append("SETTINGS_DIFFER")
+    return out
 
 
 if __name__ == "__main__":

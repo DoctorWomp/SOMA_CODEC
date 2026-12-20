@@ -100,57 +100,117 @@ def test_no_agent_sense_or_world_code_can_read_a_label():
                    for p in (ROOT / "godot_app" / "data" / "scenarios").glob("*.json"))
 
 
-def _row(key, intent, ambiguity="CLEAR", at=1000):
-    return {"event_id": key, "intent": intent, "ambiguity": ambiguity, "scored": True, "at_ms": at}
+def _row(key, intent, ambiguity="CLEAR", at=5000, run="r1", scene=None):
+    return {"event_id": key, "intent": intent, "ambiguity": ambiguity, "scored": True, "at_ms": at,
+            "observer": "robot_r", "run": run, "scene": scene or key}
 
 
 CASES = [_row("p", "TO_ME"), _row("n", "TO_OTHER"), _row("a", "TO_ME", "AMBIGUOUS")]
-GOOD = {"p": ("TO_ME", "COMMIT"), "n": ("TO_OTHER", "COMMIT"), "a": ("UNKNOWN", "HELD_OPEN")}
+# Enough clear negatives that a clean count clears the false-engagement upper bound (0 of 59: 4.95%).
+NEGATIVES = [_row(f"m{i}", "NOT_A_BID") for i in range(59)]
 
 
-def _score(reads, rows=CASES, a0=0.5, **kw):
-    from range_service.eval.utterance_labels import score_reads
-    return score_reads(rows, reads, a0, min_lines=kw.pop("min_lines", 1), **kw)
+def _rev(cand, strength, at=5100, rev=1):
+    return [{"candidate": cand, "strength": strength, "at_ms": at, "revision": rev}]
+
+
+def _key(k, run="r1"):
+    return (run, "robot_r", k)
+
+
+GOOD = {_key("p"): _rev("TO_ME", "COMMIT"), _key("n"): _rev("TO_OTHER", "COMMIT"),
+        _key("a"): _rev("UNKNOWN", "HELD_OPEN"), **{_key(f"m{i}"): _rev("NOT_A_BID", "LEAN") for i in range(59)}}
+
+
+def _score(reads, rows=CASES + NEGATIVES, a0_miss=0.5, **kw):
+    """Scored with a matched A0 baseline whose effective miss is ``a0_miss`` (built on the same clear positives)."""
+    from range_service.eval.utterance_labels import matched_baseline, score_reads
+    pos = [r for r in rows if r.get("intent") == "TO_ME" and r.get("ambiguity") == "CLEAR"]
+    a0 = None
+    if a0_miss is not None:
+        a0 = matched_baseline(rows, {})
+        a0["effective_miss"] = a0_miss if pos else None
+    return score_reads(rows, reads, a0, min_lines=kw.pop("min_lines", 1), min_scenes=kw.pop("min_scenes", 1), **kw)
 
 
 def test_absence_is_never_restraint():
-    """The Sprint 2c Windows review's matrix (S2c_Independent_Probes.py): the control passes; leaving out the
-    ambiguous read, giving no reads, or UNKNOWN everywhere all passed on 847ff4b and must not."""
+    """The Sprint 2c Windows review's matrix: the control passes; leaving out the ambiguous read, giving no reads, or
+    UNKNOWN everywhere must not."""
     ok = _score(GOOD)
-    assert ok["verdict"] == "PASS" and ok["coverage"] == 1.0 and ok["effective_miss"] == 0.0
-    no_amb = _score({k: v for k, v in GOOD.items() if k != "a"})
+    assert ok["verdict"] == "PASS" and ok["coverage"] == 1.0 and ok["effective_miss"] == 0.0, ok["reasons"]
+    no_amb = _score({k: v for k, v in GOOD.items() if k != _key("a")})
     assert no_amb["verdict"] == "FAIL" and no_amb["gates"]["coverage"] is False
-    assert no_amb["ambiguous_held_open"] == 0.0 and no_amb["read_status"] == {"READ": 2, "MISSING": 1}
+    assert no_amb["read_status"] == {"READ": 61, "MISSING": 1}
     empty = _score({})
     assert empty["verdict"] == "FAIL" and empty["coverage"] == 0.0 and empty["effective_miss_split"]["absent"] == 1
-    unknown = _score({k: ("UNKNOWN", "UNKNOWN") for k in GOOD})
+    unknown = _score({k: _rev("UNKNOWN", "UNKNOWN") for k in GOOD})
     assert unknown["verdict"] == "FAIL" and unknown["gates"]["abstain_clear_positive"] is False
-    assert unknown["effective_miss_split"] == {"wrong_commitment": 0, "explicit_abstention": 1, "absent": 0}
 
 
-def test_missing_denominators_and_unrated_ambiguity_are_not_success():
+def test_missing_denominators_unrated_ambiguity_and_an_unmatched_baseline_are_not_success():
     one_negative = _score(GOOD, rows=[CASES[1]])
-    assert one_negative["verdict"] == "INCONCLUSIVE" and one_negative["gates"]["effective_miss_vs_a0"] is None
+    assert one_negative["verdict"] == "INCONCLUSIVE"
     unrated = _score(GOOD, rows=[_row("p", "TO_ME", None)])
     assert unrated["lines"]["unrated"] == 1 and unrated["lines"]["clear_positive"] == 0 and unrated["verdict"] == "INCONCLUSIVE"
-    assert _score(GOOD, a0=None)["verdict"] == "INCONCLUSIVE"                 # no A0 comparison, no pass
-    assert _score(GOOD, min_lines=10)["short_groups"] == ["clear_positive", "clear_negative", "ambiguous"]
-    group = _score(GOOD, rows=CASES + [_row("g", "TO_GROUP")])
-    assert group["lines"]["to_group"] == 1 and group["verdict"] == "PASS"       # announcements reported apart
+    assert "A0_MISSING" in _score(GOOD, a0_miss=None)["reasons"]
+    from range_service.eval.utterance_labels import score_reads
+    scalar = score_reads(CASES, GOOD, {"effective_miss": 0.5}, min_lines=1, min_scenes=1)
+    assert scalar["verdict"] == "INCONCLUSIVE" and "A0_UNMATCHED" in scalar["reasons"]
+    from range_service.eval.utterance_labels import matched_baseline
+    stale = matched_baseline(CASES, {})              # built on fewer clear positives than the reader is scored on
+    assert "A0_UNMATCHED" in score_reads(CASES + [_row("p2", "TO_ME")], GOOD, stale, min_lines=1, min_scenes=1)["reasons"]
+    group = _score(GOOD, rows=CASES + NEGATIVES + [_row("g", "TO_GROUP")])
+    assert group["lines"]["to_group"] == 1 and group["verdict"] == "PASS"
 
 
-def test_reads_are_frozen_at_the_reply_deadline_and_malformed_reads_count_as_absent():
-    late = dict(GOOD, p=[{"candidate": "TO_ME", "strength": "COMMIT", "at_ms": 1000 + 4500}])
-    r = _score(late)
-    assert r["read_status"]["LATE"] == 1 and r["verdict"] == "FAIL" and r["effective_miss_split"]["absent"] == 1
-    # The latest revision by the deadline counts; a later revision cannot rewrite it.
-    revised = dict(GOOD, p=[{"candidate": "UNKNOWN", "strength": "HELD_OPEN", "at_ms": 1200},
-                            {"candidate": "TO_ME", "strength": "LEAN", "at_ms": 3000},
-                            {"candidate": "TO_OTHER", "strength": "COMMIT", "at_ms": 9000}])
-    assert _score(revised)["verdict"] == "PASS"
-    for bad in (("TO_ME", "SURE"), ("SOMEONE", "COMMIT"), ("UNKNOWN", "COMMIT")):
-        assert _score(dict(GOOD, p=bad))["read_status"]["MALFORMED"] == 1
-    eager = _score({k: ("TO_ME", "COMMIT") for k in GOOD})
-    assert eager["false_engagement"] == 1.0 and eager["verdict"] == "FAIL"
-    worse_than_a0 = _score(dict(GOOD, p=("TO_OTHER", "LEAN")), a0=0.0)
-    assert worse_than_a0["gates"]["effective_miss_vs_a0"] is False
+def test_reads_are_frozen_between_availability_and_the_deadline():
+    """The S2c2 recheck: a revision stamped before the line (100 ms, line at 5,000 ms) got full credit, an unstamped
+    one passed, a string timestamp and a null revision crashed. On the deadline (inclusive) still counts."""
+    on_deadline = {**GOOD, _key("a"): _rev("UNKNOWN", "HELD_OPEN", at=9000)}
+    assert _score(on_deadline)["verdict"] == "PASS"
+    late = {**GOOD, _key("p"): _rev("TO_ME", "COMMIT", at=9001)}
+    assert _score(late)["read_status"]["LATE"] == 1 and _score(late)["verdict"] == "FAIL"
+    early = {**GOOD, _key("p"): _rev("TO_ME", "COMMIT", at=100)}
+    r = _score(early)
+    assert r["read_status"]["PREMATURE"] == 1 and r["forecasts"] == 1 and r["verdict"] == "FAIL"
+    # A forecast beside a timely revision is reported, never credited as the attribution.
+    both = {**GOOD, _key("p"): _rev("TO_ME", "COMMIT", at=100) + _rev("TO_ME", "LEAN", at=5200)}
+    assert _score(both)["verdict"] == "PASS" and _score(both)["forecasts"] == 1
+    # Availability later than the line (heard late) moves the lower bound.
+    heard_late = [dict(CASES[0], available_ms=5800)] + CASES[1:] + NEGATIVES
+    assert _score(GOOD, rows=heard_late)["read_status"]["PREMATURE"] == 1
+    for bad, reason in (([{"candidate": "TO_ME", "strength": "COMMIT", "revision": 1}], "BAD_CLOCK"),
+                        ([{"candidate": "TO_ME", "strength": "COMMIT", "at_ms": "yesterday", "revision": 1}], "BAD_CLOCK"),
+                        ([{"candidate": "TO_ME", "strength": "COMMIT", "at_ms": 5100, "revision": None}], "BAD_CLOCK"),
+                        ([None], "NOT_A_MAPPING"), ("TO_ME", "NOT_A_REVISION_LIST"),
+                        (("TO_ME", "COMMIT"), "INSTANT_SHORTHAND"),
+                        (_rev("TO_ME", "SURE"), "UNKNOWN_CATEGORY"), (_rev("UNKNOWN", "COMMIT"), "COMMITTED_UNKNOWN"),
+                        (_rev("TO_ME", "COMMIT") + _rev("TO_OTHER", "COMMIT"), "CONFLICTING_REVISIONS")):
+        out = _score({**GOOD, _key("p"): bad})
+        assert out["read_status"].get("MALFORMED") == 1 and out["malformed"] == {reason: 1}, (bad, out["malformed"])
+    # The same time with a higher revision number wins (a deterministic tie rule).
+    tie = {**GOOD, _key("p"): _rev("TO_OTHER", "LEAN", rev=1) + _rev("TO_ME", "COMMIT", rev=2)}
+    assert _score(tie)["verdict"] == "PASS"
+    # The instant shorthand is for synthetic tests only.
+    assert _score({k: ("TO_ME", "COMMIT") for k in GOOD}, rows=CASES, allow_instant=True)["read_status"] == {"READ": 3}
+
+
+def test_repeats_never_add_to_a_denominator_and_scenes_are_counted():
+    """The S2c2 recheck: one example per group repeated ten times passed as 30 reads. Opportunities are unique by
+    (run, observer, event); one copied scene is still one scene; a clean 0/10 does not show a rate below 5%."""
+    from range_service.eval.utterance_labels import score_reads, upper_bound_95
+    copies = [dict(r) for r in CASES for _ in range(10)]
+    r = score_reads(copies, GOOD, None, min_lines=10, min_scenes=3)
+    assert r["unique_opportunities"] == 3 and r["duplicate_rows"] == 27 and r["verdict"] == "INCONCLUSIVE"
+    assert {"FEW_LINES:clear_positive", "FEW_SCENES:clear_negative"} <= set(r["reasons"])
+    # The same event in another run is another opportunity (keyed by run), but the same scene.
+    rows = [_row("p", "TO_ME", run=f"r{i}", scene="one_scene") for i in range(10)]
+    reads = {_key("p", f"r{i}"): _rev("TO_ME", "COMMIT") for i in range(10)}
+    out = score_reads(rows, reads, None, min_lines=10, min_scenes=3)
+    assert out["lines"]["clear_positive"] == 10 and out["scenes"]["clear_positive"] == 1
+    assert "FEW_SCENES:clear_positive" in out["reasons"]
+    assert upper_bound_95(0, 10) > 0.25 and upper_bound_95(0, 60) < 0.05 and abs(upper_bound_95(0, 59) - 0.0495) < 0.001
+    many = [_row(f"n{i}", "TO_OTHER", scene=f"s{i % 5}") for i in range(10)]
+    few_neg = score_reads(many, {_key(f"n{i}"): _rev("TO_OTHER", "COMMIT") for i in range(10)}, None,
+                          min_lines=1, min_scenes=1)
+    assert few_neg["false_engagement"] == 0.0 and "FALSE_ENGAGEMENT_UNDERPOWERED" in few_neg["reasons"]

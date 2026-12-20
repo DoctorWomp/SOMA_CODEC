@@ -37,3 +37,22 @@ def test_the_sprint_2c_tokenizer_probe_accepts_every_real_name_shape():
     for name in ("shipped", "focal", "focal_approx", "npc", "npc_approx", "no_revision", "no_revision_approx",
                  "long", "long_approx"):
         assert cases[name]["accepted"], name
+
+
+def test_the_s2c2_recheck_edges_now_come_out_as_proposed():
+    """docs/gates/S2c2_review/S2c2_Edges.py as handed over (it prints; it has no exit code). On d419b79 a premature
+    or unstamped revision passed, a string timestamp and a null revision crashed, ten copies of one line passed, a
+    loaded control let a candidate be promoted, and the escort counted two moves 'after' completion."""
+    import json
+    probe = ROOT / "docs" / "gates" / "S2c2_review" / "S2c2_Edges.py"
+    r = subprocess.run([sys.executable, str(probe)], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    out = json.loads(r.stdout)
+    for case in ("missing_output", "late", "before_line", "unstamped_revision", "bad_timestamp", "malformed_entry"):
+        assert out[case].get("verdict") == "FAIL", (case, out[case])
+    # Its control passes a bare A0 number and 10 negatives: unmatched and underpowered, so not a PASS any more.
+    assert out["positive_control"]["verdict"] == "INCONCLUSIVE"
+    assert out["one_distinct_line_per_class_repeated"]["verdict"] == "INCONCLUSIVE"
+    assert out["loaded_control"]["alternative"]["eligible"] is False
+    e = out["escort"]
+    assert (e["moves_before"], e["moves_crossing"], e["moves_after"], e["moves_unlinked"]) == (1, 1, 1, 0)

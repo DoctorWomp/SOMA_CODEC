@@ -122,9 +122,35 @@ def test_moves_after_arrival_are_tied_to_decisions_that_crossed_completion():
     p = escort_phases(rows, pulse, "robot_r", "visitor_x", ZONE, decisions=decisions)
     c = p["completion"]
     assert c["rule_arrived_ms"] == 40300 and c["boundary"] == "RULE_ARRIVED" and c["rule_started"]
-    assert (c["moves_crossing"], c["moves_after"], c["moves_unlinked"]) == (1, 1, 0)
+    assert (c["moves_before"], c["moves_crossing"], c["moves_after"], c["moves_unlinked"]) == (0, 1, 1, 0)
     first = c["timeline"][0]
     assert first["evidence_ms"] == 39700 and first["trigger"] == "PULSE_REVIEW" and first["crossed_completion"]
     # Without the rule (the #62 run: no escort events), arriving together is the boundary.
     q = escort_phases(rows, [], "robot_r", "visitor_x", ZONE, decisions=decisions)["completion"]
     assert q["boundary"] == "TOGETHER" and not q["rule_started"]
+
+
+
+def test_moves_are_partitioned_against_the_declared_boundary_with_three_times():
+    """The S2c2 recheck: together at 4 s, the rule's ARRIVED at 6 s, moves executed at 5, 7 and 9 s; one executed
+    before completion, one crossed it, one was decided after it. The report had counted two 'after'."""
+    rows, pose, move, said = _j()
+    said(1000, "visitor_x")
+    move(2000, "act_first")
+    for t in range(0, 15001, 100):
+        for who in ("robot_r", "visitor_x"):
+            pose(t, who, 5 if t >= 4000 else 12, 16)
+    for t, rid in ((5000, "act_pre"), (7000, "act_cross"), (9000, "act_post"), (11000, "act_orphan")):
+        move(t, rid)
+    rows.sort(key=lambda r: r["sim_time_ms"])
+    pulse = [{"agent_id": "robot_r", "event": "ESCORT_START", "at_ms": 2000},
+             {"agent_id": "robot_r", "event": "ESCORT_END", "why": "ARRIVED", "at_ms": 6000}]
+    decisions = [{"agent_id": "robot_r", "action_request_ids": [rid], "based_on_tick_id": tick,
+                  "triggers": ["PERSON_NEAR"], "model_calls": [{}]}
+                 for rid, tick in (("act_pre", 270), ("act_cross", 330), ("act_post", 480))]
+    sent = {"act_pre": 4900, "act_cross": 6900, "act_post": 8900}
+    c = escort_phases(rows, pulse, "robot_r", "visitor_x", ZONE, decisions=decisions, dispatched=sent)["completion"]
+    assert c["boundary_ms"] == 6000
+    assert (c["moves_before"], c["moves_crossing"], c["moves_after"], c["moves_unlinked"]) == (1, 1, 1, 1)
+    cross = next(m for m in c["timeline"] if m["request_id"] == "act_cross")
+    assert (cross["evidence_ms"], cross["dispatched_ms"], cross["executed_ms"]) == (5500, 6900, 7000)

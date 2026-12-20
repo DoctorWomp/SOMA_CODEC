@@ -1,0 +1,93 @@
+# G5 sprint 2c, recheck 3 (the S2c2 recheck's fixes; G5_S2C_PLAN.md §11). On the owner's Windows PC:
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2C3_RECHECK.yaml [--allow-load]
+#
+# No contract changes in this round. Expected output on a working head:
+#   check            PASS (contracts, configs, Godot data, Python and Godot tests, the scenario runs; includes the
+#                    review's S2c2_Edges.py with its new outcomes)
+#   old_runs         PASS: "22 run(s), 0 with problems" with --expect 22 --require-records (stamps 20261219_200235 and
+#                    20261219_221205, on the owner's PC only)
+#   recheck_runs     PASS: "2 run(s), 0 with problems" (the S2C2 recheck's focused SB-04 and natural escort,
+#                    stamp 20261220_121357)
+#   escort_reread    PASS (a measure): the recheck's natural escort re-read with the new partition; expected about
+#                    "boundary RULE_ARRIVED at 40700 ms; moves before 0, crossing 1, after 1, unlinked 0" and the first
+#                    move's evidence 40100, dispatched 42000, executed 42066
+# Nothing here changes a default; the guard stays off. The budget comparison runs only once the owner approves it:
+# then run the budget item alone (--only budget) on a clean baseline, and the blind ratings after it.
+checklist_id: G5_S2C3
+title: "G5 sprint 2c recheck 3: the scorer's clock, both arms checked, escort partition, explicit validation"
+reviewed_sha: HEAD_OF_RECHECK
+
+preconditions:
+  at_sha: {kind: git_contains, sha: HEAD_OF_RECHECK}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  llama: {kind: llama_ready, models: [F3, N3]}
+  gpu: {kind: gpu_baseline, max_mib: 1024}
+
+items:
+  - id: check
+    kind: AUTO
+    title: "Every check"
+    requires: [at_sha, clean, godot]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: old_runs
+    kind: AUTO
+    title: "The 22 earlier real runs: exactly 22 folders, each with its records"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/validate_run.py", "runs/review_G5_S2C_*_20261219_200235",
+              "runs/s2c_sched_20261219_221205_*", "--expect", "22", "--require-records"]
+    timeout_s: 900
+    accept: [{exit: 0}]
+
+  - id: recheck_runs
+    kind: AUTO
+    title: "The S2C2 recheck's two real runs: exactly 2 folders, each with its records"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/validate_run.py", "runs/review_G5_S2C2_*_20261220_121357",
+              "--expect", "2", "--require-records"]
+    timeout_s: 600
+    accept: [{exit: 0}]
+
+  - id: escort_reread
+    kind: AUTO
+    title: "The recheck's natural escort re-read: before / crossing / after with three times (a measure)"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/escort_report.py", "runs/review_G5_S2C2_escort_completion_20261220_121357"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: budget
+    kind: AUTO
+    title: "Only after the owner approves it: budget_200 against budget_90, 10 runs each, counterbalanced"
+    requires: [at_sha, godot, llama, gpu]
+    timing: true
+    command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "budget_200", "budget_90", "--runs", "10",
+              "--counterbalance", "--batch", "s2c_budget_{stamp}"]
+    timeout_s: 9000
+    accept: [{exit: 0}]
+    collect: ["results/ab/s2c_budget_{stamp}.json", "results/ab/s2c_budget_{stamp}.md"]
+    report_from: "results/ab/s2c_budget_{stamp}.json"
+    report: [arms.budget_200.performance.verdict_code, arms.budget_200.performance.fallback_decisions,
+             arms.budget_200.performance.eligible_decisions, arms.budget_200.diagnosis.useful_replies,
+             arms.budget_90.performance.verdict_code, arms.budget_90.performance.fallback_decisions,
+             arms.budget_90.performance.eligible_decisions, arms.budget_90.diagnosis.useful_replies,
+             arms.budget_90.default_change.eligible, arms.budget_90.default_change.missing,
+             arms.budget_90.load.under_load]
+
+  - id: ratings
+    kind: OWNER
+    title: "Blind ratings of the budget runs"
+    look_for: >-
+      after the budget item: uv run python tools/rate_batch.py with the batch's run folders (blind, D-129). Rate
+      whether each of Robot R's replies was useful and complete, without knowing the arm.
+
+  - id: approve
+    kind: OWNER
+    title: "The decisions in G5_S2C_PLAN.md §11.6"
+    look_for: >-
+      D-183 to D-193; S2-4 with D-191's scorer; the budget comparison; the escort conditions; S2-6 with the blind
+      BET-ACK ratings locked before any VIS study; the VIS-0 plan. Nothing changes a default.
