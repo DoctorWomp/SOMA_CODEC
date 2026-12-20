@@ -253,3 +253,26 @@ def test_useful_replies_count_speech_on_time_not_latency_alone():
     u = useful_replies([ok, cut, late, held, fell], actions)
     assert (u["addressed_decisions"], u["useful"]) == (4, 1)
     assert (u["no_speech"], u["late"], u["fallback"], u["cut_at_cap"], u["salvaged"], u["repaired"]) == (1, 1, 1, 1, 1, 1)
+
+
+def test_promotion_checks_the_control_as_well_as_the_candidate(monkeypatch):
+    """The S2c2 recheck: a candidate at 500 MiB measured against a control at 3,000 MiB was BETTER and eligible.
+    Both sides must be complete, unloaded, large enough and run the same way."""
+    def row(arm, f, load, rendered=True):
+        return dict(arm=arm, scenario="SB04_POLITE_BID", rendered=rendered, decisions=200, fallbacks=f * 10,
+                    per_run=[(20, f)] * 10, runs=10, calls=200, total_ms_p95=2500, timeouts=0, timeout_share=0,
+                    npc={"C1": {"p95_censored": False}}, vram={"other_programs_mib_max": load})
+    planned = [(arm, f"{arm}_{i}") for i in range(10) for arm in ("stream", "stream_guard")]
+    done = {rid: Path(rid) for _, rid in planned}
+
+    def run(ctl, cand):
+        monkeypatch.setattr(ab_runs, "arm_rows", lambda folders: [ctl, cand])
+        return ab_runs.batch_record("synthetic", planned, done, {})["arms"]["stream_guard"]["default_change"]
+    loaded = run(row("stream", 5, 3000), row("stream_guard", 0, 500))
+    assert loaded["eligible"] is False and "CONTROL_UNDER_LOAD" in loaded["missing"]
+    clean = run(row("stream", 5, 500), row("stream_guard", 0, 500))
+    assert clean["eligible"] is True and clean["direction"] == "BETTER"
+    mixed = run(row("stream", 5, 500, rendered=False), row("stream_guard", 0, 500))
+    assert "SETTINGS_DIFFER" in mixed["missing"]
+    unknown = run(dict(row("stream", 5, 500), vram={}), row("stream_guard", 0, 500))
+    assert "CONTROL_LOAD_UNKNOWN" in unknown["missing"]

@@ -198,6 +198,9 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-188 | Scoring a reader v2: frozen at the reply deadline, absence is never restraint, required denominators, effective misses against A0 | PROPOSED (2026-12-20) |
 | D-189 | Timing evidence v4: comparable frames only, NPC tiers censored everywhere, load on every timing row, promotion only in the favourable direction, counterbalanced order, the budget-only arms and useful replies | PROPOSED (2026-12-20) |
 | D-190 | The escort's later moves tied to their decisions: which crossed completion, which came after | PROPOSED (2026-12-20) |
+| D-191 | Scoring a reader v3: revisions on the evidence clock, validated before use; one opportunity per run, observer and event; scenes counted; an upper bound on false engagement; A0 joined, not assumed | PROPOSED (2026-12-20) |
+| D-192 | Promotion checks the control as well as the candidate; validation states how many runs it expected and that model runs hold their records | PROPOSED (2026-12-20) |
+| D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
 
 ---
 
@@ -2171,4 +2174,31 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Why:** in the review's natural escort (F3 + N3) the first move after arrival was decided on evidence from 39.7 s, before the rule's ARRIVED at 40.3 s, and executed at 41.5 s: a completion note in later prompts could not have reached it.
 - **Measure** (`participant.escort.completion`): the rule's ARRIVED time, whether the rule started at all, the boundary used (RULE_ARRIVED, else arriving together: an escort with no rule events, as in the #62 run, is still covered), and for each executed move after arriving together its source, the decision's evidence time, first trigger, whether a model call made it, and whether it **crossed completion** (evidence before the boundary, execution after); counts crossing, after and unlinked.
 - **Proposed conditions, not built** (G5_S2C_PLAN §10.4): a completion note (recorded per prompt; worded from what the robot can know: "you reached the place they asked for", the follower's arrival left open unless sensed); a recheck of pending moves at dispatch (logged only, never enforced first); the two alone and together against the control, with exposure reported for every assigned run.
+- **Tests:** `tests/test_escort_phases.py`.
+
+## D-191 — Scoring a reader v3: revisions on the evidence clock, validated before use; one opportunity per run, observer and event; scenes counted; an upper bound on false engagement; A0 joined, not assumed
+**Status:** PROPOSED (2026-12-20), the S2c2 recheck ([S2c2_review/](gates/S2c2_review/SOMA_S2c2_Windows_VIS_Review.md)). Amends D-188. The numbers are part of S2-4.
+
+- **Why** (the review's synthetic edges, reproduced): a revision stamped at 100 ms for a line at 5,000 ms got full credit; an unstamped revision passed; a string timestamp and a null revision crashed the scorer; one example per group repeated ten times passed as 30 reads; the A0 baseline was a bare number nobody had to match.
+- **Clock:** a revision counts only between the line's availability to this observer (`available_ms`, else its time) and the reply deadline, both inclusive. One stamped earlier is a forecast (counted, never credited; only forecasts: PREMATURE). Revisions are validated before they are sorted: a non-mapping, a missing or non-integer `at_ms` or `revision`, an unknown category, a committed UNKNOWN, or two revisions with the same time and number that disagree make the read MALFORMED with a reason. The latest (time, revision) wins. The instant `(candidate, strength)` shorthand is accepted only with `allow_instant` (synthetic tests).
+- **Independence:** an opportunity is (run, observer, event); repeats are counted (`duplicate_rows`) and dropped. Scenes per group are counted (a row's `scene`, else its run), and a group with fewer than 3 scenes (proposed) is INCONCLUSIVE: one copied scene is one scene.
+- **Small samples:** false engagement's exact one-sided 95% upper bound is reported; a point estimate within 5% whose bound is not is INCONCLUSIVE (FALSE_ENGAGEMENT_UNDERPOWERED): 0 of 10 shows nothing; 0 of 59 is the least that clears 5%.
+- **A0:** the comparison needs `matched_baseline(...)`: the baseline's effective miss with the opportunities, observers, deadline and scorer version it was computed on. A bare number, or a baseline on other lines, is INCONCLUSIVE (A0_UNMATCHED). `reasons` names every INCONCLUSIVE cause.
+- **Tests:** `tests/test_utterance_labels.py`.
+
+## D-192 — Promotion checks the control as well as the candidate; validation states how many runs it expected and that model runs hold their records
+**Status:** PROPOSED (2026-12-20), the S2c2 recheck. Amends D-189 and D-187.
+
+- **Promotion** (`ab_runs.batch_record`): the review fed a candidate at 500 MiB against a control at 3,000 MiB and got BETTER, eligible. Now each candidate's `default_change` also needs the control complete, its load measured and below the baseline, its sample large enough, and the same scenario, rendering and render settings; otherwise CONTROL_INCOMPLETE, CONTROL_UNDER_LOAD, CONTROL_LOAD_UNKNOWN, CONTROL_SAMPLE_TOO_SMALL or SETTINGS_DIFFER. The comparison itself is kept as evidence.
+- **Validation** (`tools/validate_run.py`): `--expect N` fails when the folders found are not exactly N; `--require-records` fails a model run without decision records and prompts (a folder holding one valid journal line passed). Journal-only validation stays available without the flag.
+- **Tests:** `tests/test_ab_runs_complete.py`, `tests/test_validate_run.py`.
+
+## D-193 — The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read
+**Status:** PROPOSED (2026-12-20), the S2c2 recheck. Amends D-190. Measures only.
+
+- **Why:** in a synthetic case (together at 4 s, ARRIVED at 6 s, moves at 5, 7 and 9 s) the report counted two moves "after" completion; only one was decided after it.
+- **Partition:** each executed move after arriving together, joined to its decision by request id, is BEFORE (executed before the boundary), CROSSING (evidence before, executed at or after), AFTER (evidence at or after) or UNLINKED. Each carries its evidence, dispatch (the sidecar's send) and execution times. The boundary is the rule's ARRIVED end, else arriving together.
+- **The recheck's finding** (two natural escorts, F3 + N3): in both, the first move after arrival came from a PULSE_REVIEW decision on evidence from 600 ms before completion, dispatched after it. This supports measuring a recheck at dispatch (logging only first); it does not show the moves were wrong.
+- **Frames by server** (the recheck's split): `render.frames_beside_calls.by_server` gives frame counts and p95 for neither, Robot R only, NPC only and both servers with a call open (queue included; overlap is not proof of simultaneous GPU work).
+- **Re-reading:** `tools/escort_report.py RUN` recomputes the phases from a run folder, so earlier runs can be re-read without running them again.
 - **Tests:** `tests/test_escort_phases.py`.

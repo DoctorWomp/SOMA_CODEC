@@ -146,71 +146,122 @@ def label_counts(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return counts
 
 
-# ---------- Scoring a reader against the labels (S2c: the gates PRISM v0 would face; no PRISM here) ----------
+# ---------- Scoring a reader against the labels (no PRISM here; every number is PROPOSED, S2-4) ----------
 #
-# The Sprint 2c Windows review: a reader that left out its output for an ambiguous line got full credit for holding
-# it open, and one with no output at all passed. Absence is now never restraint: a read is frozen at the reply
-# deadline (the latest revision published by then), and a line with no read by then (MISSING), only later ones
-# (LATE) or a malformed one (MALFORMED) earns nothing and fails coverage. Every number below is PROPOSED (S2-4).
+# v2 (the Sprint 2c Windows review): absence is never restraint: a read is frozen at the reply deadline, and a line
+# with no read by then (MISSING), only later ones (LATE) or a malformed one earns nothing and fails coverage.
+# v3 (the S2c2 recheck): a revision must be stamped on the clock of the evidence it reads, between the moment the
+# line was available to this observer and the deadline (inclusive); one published earlier is a forecast, never an
+# attribution. Revisions are validated before they are sorted (never a crash), ties are broken by revision number
+# and a conflicting duplicate is MALFORMED. Each opportunity is one (run, observer, event): repeats are counted
+# apart and never add to a denominator, and scenes are counted so one copied scene stays one scene. The A0 baseline
+# must be proven to be on the same opportunities, observer, deadline and definition, else INCONCLUSIVE. A clean
+# false-engagement count on a few negatives is not evidence of a low rate: its one-sided 95% upper bound must clear
+# the limit too.
 
+SCORER_VERSION = "reads_v3"
 CANDIDATES = ("TO_ME", "TO_OTHER", "NOT_A_BID", "UNKNOWN")
 STRENGTHS = ("COMMIT", "LEAN", "HELD_OPEN", "UNKNOWN")
 OPEN = ("HELD_OPEN", "UNKNOWN")
 REPLY_DUE_MS = 4000          # a reply is due this long after the line (D-87's deadline)
 PROPOSED_GATES = {"coverage_min": 1.0, "false_engagement_max": 0.05, "ambiguous_held_open_min": 0.70,
-                  "abstain_clear_positive_max": 0.20, "min_lines_per_group": 10}
+                  "abstain_clear_positive_max": 0.20, "min_lines_per_group": 10, "min_scenes_per_group": 3}
 
 
-def _revisions(read: Any) -> list[dict[str, Any]]:
-    """A reader's output for one line: a (candidate, strength) pair (published at once), or a list of revisions
-    {candidate, strength, at_ms[, revision]}."""
+def opportunity(row: dict[str, Any]) -> tuple[Any, Any, Any]:
+    """One scoring opportunity: (run, observer, event). A row without a run is one run."""
+    return (row.get("run"), row.get("observer"), row["event_id"])
+
+
+def _is_int(v: Any) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _lookup(reads: dict[Any, Any], row: dict[str, Any]) -> Any:
+    key = opportunity(row)
+    if key in reads:
+        return reads[key]
+    return reads.get(row["event_id"]) if row.get("run") is None else None
+
+
+def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS,
+                allow_instant: bool = False) -> dict[str, Any]:
+    """The read that counts for ``row``: the latest valid revision published between the line's availability to this
+    observer (``available_ms``, else the line's time) and the deadline, both inclusive. Status READ, MISSING, LATE
+    (only after the deadline), PREMATURE (only before the line was available: a forecast) or MALFORMED (with a
+    reason: a revision that is not a mapping, an unknown category, a committed UNKNOWN, a timestamp or revision that
+    is not an integer, two revisions at the same time and number that disagree, or the instant tuple shorthand
+    outside synthetic tests)."""
+    def bad(reason: str) -> dict[str, Any]:
+        return {"status": "MALFORMED", "reason": reason, "candidate": None, "strength": None, "forecasts": 0}
     if read is None:
-        return []
+        return {"status": "MISSING", "reason": None, "candidate": None, "strength": None, "forecasts": 0}
+    available = row.get("available_ms", row.get("at_ms"))
     if isinstance(read, tuple):
-        return [{"candidate": read[0], "strength": read[1] if len(read) > 1 else None, "at_ms": None}]
-    return list(read) if isinstance(read, list) else [read]
-
-
-def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS) -> dict[str, Any]:
-    """The read that counts for ``row``: the latest revision published by the reply deadline. status READ, MISSING
-    (nothing), LATE (only after the deadline) or MALFORMED (a candidate or strength outside the categories, or a
-    committed UNKNOWN)."""
-    due = row["at_ms"] + due_ms if row.get("at_ms") is not None else None
-    revs = _revisions(read)
+        if not allow_instant:
+            return bad("INSTANT_SHORTHAND")
+        read = [{"candidate": read[0], "strength": read[1] if len(read) > 1 else None, "at_ms": available,
+                 "revision": 0}]
+    revs = [read] if isinstance(read, dict) else read if isinstance(read, list) else None
     if not revs:
-        return {"status": "MISSING", "candidate": None, "strength": None}
-    timely = [r for r in revs if r.get("at_ms") is None or due is None or r["at_ms"] <= due]
+        return bad("NOT_A_REVISION_LIST") if revs is None else \
+            {"status": "MISSING", "reason": None, "candidate": None, "strength": None, "forecasts": 0}
+    for r in revs:
+        if not isinstance(r, dict):
+            return bad("NOT_A_MAPPING")
+        if not _is_int(r.get("at_ms")) or not _is_int(r.get("revision")) or r["revision"] < 0:
+            return bad("BAD_CLOCK")
+        if r.get("candidate") not in CANDIDATES or r.get("strength") not in STRENGTHS:
+            return bad("UNKNOWN_CATEGORY")
+        if r["candidate"] == "UNKNOWN" and r["strength"] not in OPEN:
+            return bad("COMMITTED_UNKNOWN")
+    if not _is_int(available) or not _is_int(row.get("at_ms")):
+        return bad("ROW_WITHOUT_CLOCK")
+    due = row["at_ms"] + due_ms
+    forecasts = sum(1 for r in revs if r["at_ms"] < available)
+    timely = [r for r in revs if available <= r["at_ms"] <= due]
     if not timely:
-        return {"status": "LATE", "candidate": None, "strength": None}
-    r = max(timely, key=lambda x: (x.get("at_ms") or 0, x.get("revision") or 0))
-    cand, strength = r.get("candidate"), r.get("strength")
-    if cand not in CANDIDATES or strength not in STRENGTHS or (cand == "UNKNOWN" and strength not in OPEN):
-        return {"status": "MALFORMED", "candidate": cand, "strength": strength}
-    return {"status": "READ", "candidate": cand, "strength": strength}
+        status = "LATE" if any(r["at_ms"] > due for r in revs) else "PREMATURE"
+        return {"status": status, "reason": None, "candidate": None, "strength": None, "forecasts": forecasts}
+    top = max((r["at_ms"], r["revision"]) for r in timely)
+    same = {(r["candidate"], r["strength"]) for r in timely if (r["at_ms"], r["revision"]) == top}
+    if len(same) > 1:
+        return bad("CONFLICTING_REVISIONS")
+    cand, strength = next(iter(same))
+    return {"status": "READ", "reason": None, "candidate": cand, "strength": strength, "forecasts": forecasts}
 
 
-def score_reads(rows: list[dict[str, Any]], reads: dict[str, Any], a0_effective_miss: float | None = None,
-                due_ms: int = REPLY_DUE_MS, min_lines: int | None = None) -> dict[str, Any]:
-    """Score a reader against the labels at the reply deadline.
+def upper_bound_95(errors: int, n: int) -> float | None:
+    """The exact (Clopper-Pearson) one-sided 95% upper bound on a rate seen as ``errors`` of ``n``."""
+    if n <= 0:
+        return None
+    if errors >= n:
+        return 1.0
+    from math import comb   # noqa: PLC0415
 
-    Groups (scored lines only): clear positives (TO_ME, rated CLEAR), clear negatives (TO_OTHER or NOT_A_BID, rated
-    CLEAR), ambiguous (rated AMBIGUOUS, any intent), and apart: TO_GROUP (announcements), and lines whose ambiguity
-    was never rated (``unrated``: not clear until the observer's evidence has been assessed).
+    def cdf(p: float) -> float:
+        return sum(comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(errors + 1))
+    lo, hi = errors / n, 1.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if cdf(mid) > 0.05 else (lo, mid)
+    return hi
 
-    - **coverage**: the share of required lines (clear and ambiguous) with a READ by the deadline;
-    - **false engagement**: committed (COMMIT/LEAN) TO_ME on clear negatives;
-    - **effective miss**: clear positives without a committed TO_ME by the deadline, split into wrong commitment,
-      explicit abstention and absent output (missing, late, malformed), compared with A0's on the same lines and
-      cutoff (``a0_effective_miss``, required for a PASS);
-    - **abstention on clear positives**: explicit HELD_OPEN/UNKNOWN reads (proposed ceiling 20%);
-    - **ambiguous held open**: explicit HELD_OPEN/UNKNOWN reads on ambiguous lines (an absent read is not one).
 
-    ``verdict``: FAIL when any gate fails, INCONCLUSIVE when a gate cannot be computed, a group is under
-    ``min_lines`` or A0 is missing, else PASS. A missing denominator never counts as success."""
-    need = PROPOSED_GATES["min_lines_per_group"] if min_lines is None else min_lines
-    scored = [r for r in rows if r.get("scored")]
-    group = {"clear_positive": [], "clear_negative": [], "ambiguous": [], "to_group": [], "unrated": []}
-    for r in scored:
+def _groups(rows: list[dict[str, Any]]) -> tuple[dict[str, list], list, int]:
+    seen: set = set()
+    unique, dup = [], 0
+    for r in rows:
+        if not r.get("scored"):
+            continue
+        k = opportunity(r)
+        if k in seen:
+            dup += 1
+            continue
+        seen.add(k)
+        unique.append(r)
+    group: dict[str, list] = {"clear_positive": [], "clear_negative": [], "ambiguous": [], "to_group": [], "unrated": []}
+    for r in unique:
         if r["intent"] == "TO_GROUP":
             group["to_group"].append(r)
         elif r.get("ambiguity") == "AMBIGUOUS":
@@ -221,34 +272,78 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[str, Any], a0_effective_
             group["clear_positive"].append(r)
         else:
             group["clear_negative"].append(r)
-    frozen = {r["event_id"]: freeze_read(r, reads.get(r["event_id"]), due_ms) for r in scored}
-    status_counts: dict[str, int] = {}
+    return group, unique, dup
+
+
+def matched_baseline(rows: list[dict[str, Any]], reads: dict[Any, Any], due_ms: int = REPLY_DUE_MS,
+                     allow_instant: bool = False) -> dict[str, Any]:
+    """The A0 baseline as a record ``score_reads`` can join: its effective miss on these rows' clear positives,
+    with the opportunities, observers, deadline and scorer version it was computed on."""
+    out = score_reads(rows, reads, None, due_ms, min_lines=0, min_scenes=0, allow_instant=allow_instant)
+    group, _, _ = _groups(rows)
+    return {"effective_miss": out["effective_miss"], "keys": sorted(map(list, map(opportunity, group["clear_positive"]))),
+            "observers": sorted({str(r.get("observer")) for r in group["clear_positive"]}), "due_ms": due_ms,
+            "definition": SCORER_VERSION}
+
+
+def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str, Any] | None = None,
+                due_ms: int = REPLY_DUE_MS, min_lines: int | None = None, min_scenes: int | None = None,
+                allow_instant: bool = False) -> dict[str, Any]:
+    """Score a reader against the labels at the reply deadline.
+
+    Opportunities are unique (run, observer, event); repeats are counted (``duplicate_rows``) and dropped. Groups:
+    clear positives, clear negatives, ambiguous; apart: TO_GROUP and unrated ambiguity. Measures: coverage, false
+    engagement (with its 95% upper bound), effective miss (split into wrong commitment, explicit abstention and
+    absent output), abstention on clear positives, ambiguous held open. ``a0`` must be ``matched_baseline`` on the
+    same opportunities, observers, deadline and definition, else the comparison is INCONCLUSIVE (A0_UNMATCHED).
+
+    ``verdict``: FAIL when a gate fails; INCONCLUSIVE when a gate cannot be computed, a group has too few unique
+    lines or scenes, A0 is unmatched, or false engagement passes on its point estimate but not its upper bound;
+    else PASS. ``reasons`` names each INCONCLUSIVE cause."""
+    need = PROPOSED_GATES["min_lines_per_group"] if min_lines is None else min_lines
+    need_scenes = PROPOSED_GATES["min_scenes_per_group"] if min_scenes is None else min_scenes
+    group, unique, dup = _groups(rows)
+    frozen = {opportunity(r): freeze_read(r, _lookup(reads, r), due_ms, allow_instant) for r in unique}
     required = group["clear_positive"] + group["clear_negative"] + group["ambiguous"]
+    status_counts: dict[str, int] = {}
+    malformed: dict[str, int] = {}
     for r in required:
-        st = frozen[r["event_id"]]["status"]
-        status_counts[st] = status_counts.get(st, 0) + 1
+        f = frozen[opportunity(r)]
+        status_counts[f["status"]] = status_counts.get(f["status"], 0) + 1
+        if f["reason"]:
+            malformed[f["reason"]] = malformed.get(f["reason"], 0) + 1
 
     def share(n: int, d: int) -> float | None:
         return n / d if d else None
 
     def committed(r, cand=None):
-        f = frozen[r["event_id"]]
+        f = frozen[opportunity(r)]
         return f["status"] == "READ" and f["strength"] not in OPEN and (cand is None or f["candidate"] == cand)
 
     def opened(r):
-        f = frozen[r["event_id"]]
+        f = frozen[opportunity(r)]
         return f["status"] == "READ" and f["strength"] in OPEN
 
     pos, neg, amb = group["clear_positive"], group["clear_negative"], group["ambiguous"]
+    fe_count = sum(1 for r in neg if committed(r, "TO_ME"))
     miss_split = {"wrong_commitment": sum(1 for r in pos if committed(r) and not committed(r, "TO_ME")),
                   "explicit_abstention": sum(1 for r in pos if opened(r)),
-                  "absent": sum(1 for r in pos if frozen[r["event_id"]]["status"] != "READ")}
+                  "absent": sum(1 for r in pos if frozen[opportunity(r)]["status"] != "READ")}
     m = {"coverage": share(status_counts.get("READ", 0), len(required)),
-         "false_engagement": share(sum(1 for r in neg if committed(r, "TO_ME")), len(neg)),
+         "false_engagement": share(fe_count, len(neg)),
+         "false_engagement_upper95": upper_bound_95(fe_count, len(neg)),
          "effective_miss": share(sum(miss_split.values()), len(pos)),
          "abstain_clear_positive": share(miss_split["explicit_abstention"], len(pos)),
          "ambiguous_held_open": share(sum(1 for r in amb if opened(r)), len(amb))}
     g = PROPOSED_GATES
+    reasons: list[str] = []
+    a0_ok = None
+    if a0 is not None and isinstance(a0, dict):
+        keys = sorted(map(list, map(opportunity, pos)))
+        a0_ok = (a0.get("definition") == SCORER_VERSION and a0.get("due_ms") == due_ms and a0.get("keys") == keys
+                 and a0.get("observers") == sorted({str(r.get("observer")) for r in pos}))
+    if a0_ok is not True:
+        reasons.append("A0_UNMATCHED" if a0 is not None else "A0_MISSING")
 
     def gate(value, ok):
         return None if value is None else ok(value)
@@ -256,15 +351,25 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[str, Any], a0_effective_
              "false_engagement": gate(m["false_engagement"], lambda v: v <= g["false_engagement_max"]),
              "abstain_clear_positive": gate(m["abstain_clear_positive"], lambda v: v <= g["abstain_clear_positive_max"]),
              "ambiguous_held_open": gate(m["ambiguous_held_open"], lambda v: v >= g["ambiguous_held_open_min"]),
-             "effective_miss_vs_a0": None if m["effective_miss"] is None or a0_effective_miss is None
-             else m["effective_miss"] <= a0_effective_miss}
+             "effective_miss_vs_a0": None if m["effective_miss"] is None or not a0_ok
+             else m["effective_miss"] <= a0["effective_miss"]}
+    if gates["false_engagement"] and (m["false_engagement_upper95"] or 0) > g["false_engagement_max"]:
+        reasons.append("FALSE_ENGAGEMENT_UNDERPOWERED")
+    scenes = {k: len({str(r.get("scene") or r.get("run") or "?") for r in v}) for k, v in group.items()}
     short = [k for k in ("clear_positive", "clear_negative", "ambiguous") if len(group[k]) < need]
+    few_scenes = [k for k in ("clear_positive", "clear_negative", "ambiguous") if scenes[k] < need_scenes]
+    reasons += [f"FEW_LINES:{k}" for k in short] + [f"FEW_SCENES:{k}" for k in few_scenes]
+    reasons += [f"NO_VALUE:{k}" for k, v in gates.items() if v is None and k != "effective_miss_vs_a0"]
     if any(v is False for v in gates.values()):
         verdict = "FAIL"
-    elif short or any(v is None for v in gates.values()):
+    elif reasons:
         verdict = "INCONCLUSIVE"
     else:
         verdict = "PASS"
-    return {"lines": {k: len(v) for k, v in group.items()}, "read_status": status_counts, **m,
-            "effective_miss_split": miss_split, "a0_effective_miss": a0_effective_miss, "gates": gates,
-            "short_groups": short, "min_lines_per_group": need, "verdict": verdict}
+    return {"scorer": SCORER_VERSION, "lines": {k: len(v) for k, v in group.items()}, "scenes": scenes,
+            "unique_opportunities": len(unique), "duplicate_rows": dup, "read_status": status_counts,
+            "malformed": malformed,
+            "forecasts": sum(frozen[opportunity(r)]["forecasts"] for r in required), **m,
+            "effective_miss_split": miss_split, "a0": a0 if a0_ok else None, "gates": gates,
+            "short_groups": short, "min_lines_per_group": need, "min_scenes_per_group": need_scenes,
+            "reasons": reasons, "verdict": verdict}

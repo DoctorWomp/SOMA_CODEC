@@ -123,7 +123,7 @@ def test_the_privacy_filter_refuses_private_files_and_track_ids(tmp_path):
 
 
 @pytest.mark.parametrize("name", ["G5_S2A_CHECKLIST.yaml", "G5_S2B_CHECKLIST.yaml", "G5_S2C_CHECKLIST.yaml",
-                                  "G5_S2C2_RECHECK.yaml"])
+                                  "G5_S2C2_RECHECK.yaml", "G5_S2C3_RECHECK.yaml"])
 def test_the_sprint_2_checklists_are_valid(name):
     path = Path(rr.REPO) / "docs" / "gates" / name
     data = rr.load_checklist(path)

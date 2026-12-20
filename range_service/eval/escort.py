@@ -44,7 +44,8 @@ def _inside(area: dict[str, float], p: dict[str, Any]) -> bool:
 
 def escort_phases(journal: list[dict[str, Any]], pulse_rows: list[dict[str, Any]], leader: str, follower: str,
                   area: dict[str, float], together_m: float = TOGETHER_M,
-                  decisions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+                  decisions: list[dict[str, Any]] | None = None,
+                  dispatched: dict[str, int] | None = None) -> dict[str, Any]:
     poses: dict[str, list[tuple[int, dict[str, Any]]]] = {leader: [], follower: []}
     for e in journal:
         if e["kind"] == "OBSERVATION_DELIVERED" and e["actor_id"] in poses:
@@ -139,32 +140,46 @@ def escort_phases(journal: list[dict[str, Any]], pulse_rows: list[dict[str, Any]
     for t, key in timed_events:
         if t >= t0:
             events_after[key] = events_after.get(key, 0) + 1
-    # S2c (the Sprint 2c Windows review): each executed move after arriving together, tied to the decision that chose
-    # it, with that decision's evidence time; a decision whose evidence predates the rule's ARRIVED end (or arriving
-    # together) but whose move executed after it "crossed" completion: a completion note in later prompts could never
-    # reach it, only a recheck at dispatch could.
+    # S2c (the Sprint 2c Windows review), S2c2 (the recheck): each executed move after arriving together, joined to
+    # the decision that chose it by its request id, with three times: the decision's evidence, the request's dispatch
+    # (the sidecar's send, when given) and the world's execution. Each is placed against the declared boundary (the
+    # rule's ARRIVED end, else arriving together): BEFORE (executed before it), CROSSING (evidence before, executed
+    # at or after: a completion note in later prompts can never reach it, only a recheck at dispatch can), AFTER
+    # (evidence at or after it) or UNLINKED (no decision found).
     rule_end = next((t for t, k in timed_events if k == "ESCORT_END:ARRIVED" and t >= (request_ms or 0)), None)
+    boundary = rule_end if rule_end is not None else t0
     by_request = {rid: d for d in (decisions or []) if d.get("agent_id") == leader
                   for rid in d.get("action_request_ids") or []}
-    rid_at = {int(e["sim_time_ms"]): str(e["payload"]["request"].get("action_request_id", "")) for e in journal
-              if e["kind"] == "ACTION_RESOLVED" and e["actor_id"] == leader
-              and e["payload"]["request"].get("action") == "MOVE_TO" and e["payload"]["result"].get("executed")}
     timeline = []
-    for t, src in later:
-        d = by_request.get(rid_at.get(t, ""))
+    for e in journal:
+        if e["kind"] != "ACTION_RESOLVED" or e["actor_id"] != leader or int(e["sim_time_ms"]) < t0:
+            continue
+        req, res = e["payload"]["request"], e["payload"]["result"]
+        if req.get("action") != "MOVE_TO" or not res.get("executed"):
+            continue
+        rid = str(req.get("action_request_id", ""))
+        t = int(e["sim_time_ms"])
+        d = by_request.get(rid)
         evidence = round(d["based_on_tick_id"] * 1000 / 60) if d else None
-        boundary = rule_end if rule_end is not None else t0
-        timeline.append({"executed_ms": t, "source": src, "evidence_ms": evidence,
+        if evidence is None:
+            phase = "UNLINKED"
+        elif t < boundary:
+            phase = "BEFORE"
+        elif evidence < boundary:
+            phase = "CROSSING"
+        else:
+            phase = "AFTER"
+        source = by_pulse.get(rid) or ("GUIDED" if rid.startswith("route_") else "CHOSEN" if rid.startswith("act_") else "HOST")
+        timeline.append({"request_id": rid, "source": source, "evidence_ms": evidence,
+                         "dispatched_ms": (dispatched or {}).get(rid), "executed_ms": t,
                          "trigger": ((d or {}).get("triggers") or [None])[0],
-                         "model_call": bool(d and d.get("model_calls")),
-                         "crossed_completion": evidence is not None and evidence < boundary <= t})
+                         "model_call": bool(d and d.get("model_calls")), "phase": phase,
+                         "crossed_completion": phase == "CROSSING"})
+    counts = {ph: sum(1 for m in timeline if m["phase"] == ph) for ph in ("BEFORE", "CROSSING", "AFTER", "UNLINKED")}
     out["completion"] = {"rule_arrived_ms": rule_end, "rule_started": any(k == "ESCORT_START" for _, k in timed_events),
-                         "boundary": "RULE_ARRIVED" if rule_end is not None else "TOGETHER",
-                         "moves_crossing": sum(1 for m in timeline if m["crossed_completion"]),
-                         "moves_after": sum(1 for m in timeline if m["evidence_ms"] is not None
-                                            and not m["crossed_completion"]),
-                         "moves_unlinked": sum(1 for m in timeline if m["evidence_ms"] is None),
-                         "timeline": timeline}
+                         "boundary": "RULE_ARRIVED" if rule_end is not None else "TOGETHER", "boundary_ms": boundary,
+                         "moves_before": counts["BEFORE"], "moves_crossing": counts["CROSSING"],
+                         "moves_after": counts["AFTER"], "moves_unlinked": counts["UNLINKED"], "timeline": timeline}
     out["after"] = {"moves": len(later), "by_source": by_source, "path_m": round(path, 2),
                     "path_m_by_source": {k: round(v, 2) for k, v in sorted(path_by.items())},
                     "left_zone_ms": next((t for t, p in track if not _inside(area, p)), None),

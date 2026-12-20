@@ -181,6 +181,16 @@ def frames_beside_calls(path: Path, records: list[dict[str, Any]]) -> dict[str, 
                     "between": {"frames": len(outside), "p95_ms": _pct(outside, 0.95)},
                     "status": "OK" if reason is None else "INCONCLUSIVE", "reason": reason}
     out["comparable"] = out["robot_r"]["status"] == "OK" and focus == "FOCUSED"
+    # S2c2 (the recheck): frames split by which server had a call open, since NPC calls (queue included) carried most
+    # slow frames in a run whose Robot R split looked clean. Overlap is not proof of simultaneous GPU work.
+    bins: dict[str, list[float]] = {"neither": [], "robot_r_only": [], "npc_only": [], "both": []}
+    r_sp = [s for s in spans["robot_r"] if lo is not None and s[1] >= lo and s[0] <= hi]
+    n_sp = [s for s in spans["npc"] if lo is not None and s[1] >= lo and s[0] <= hi]
+    for f, t in sampled:
+        r_in = any(a <= t <= b for a, b in r_sp)
+        n_in = any(a <= t <= b for a, b in n_sp)
+        bins["both" if r_in and n_in else "robot_r_only" if r_in else "npc_only" if n_in else "neither"].append(f)
+    out["by_server"] = {k: {"frames": len(v), "p95_ms": _pct(v, 0.95)} for k, v in bins.items()}
     return out
 
 

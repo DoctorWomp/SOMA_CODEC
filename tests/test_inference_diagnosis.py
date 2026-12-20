@@ -163,3 +163,18 @@ def test_a_call_outside_the_frames_is_inconclusive_not_a_comparison(tmp_path):
     assert thin["robot_r"]["reason"].startswith("fewer than")
     write(60)                                                      # 12% of frames without focus
     assert trial(3000)["focus"] == "UNFOCUSED" and trial(3000)["comparable"] is False
+
+
+def test_frames_are_split_by_which_server_had_a_call_open(tmp_path):
+    import json
+    from range_service.eval.run_report import frames_beside_calls
+    base = 1_800_000_000_000
+    frames = [40.0 if 6000 <= 20 * i <= 8000 else 17.0 for i in range(600)]
+    (tmp_path / "frames.json").write_text(json.dumps({"frame_ms": frames, "frame_unix_ms": [base + 20 * i for i in range(600)],
+                                                      "unfocused_frames": 0}), encoding="utf-8")
+    recs = [{"agent_id": "robot_r", "model_calls": [{"wall": {"started_unix_ms": base + 3000, "ended_unix_ms": base + 7000}}]},
+            {"agent_id": "npc_a", "model_calls": [{"wall": {"started_unix_ms": base + 6000, "ended_unix_ms": base + 9000}}]}]
+    b = frames_beside_calls(tmp_path / "frames.json", recs)["by_server"]
+    assert b["both"]["p95_ms"] == 40.0 and b["robot_r_only"]["p95_ms"] == 17.0 and b["neither"]["frames"] > 0
+    from range_service.eval.run_report import warm_up_frames
+    assert sum(v["frames"] for v in b.values()) == len(frames) - warm_up_frames(frames)   # the warm-up second is cut

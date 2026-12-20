@@ -340,3 +340,80 @@ These are acceptance tests for S2-4, alongside D-188's scorer, frozen before any
 | Escort | §10.4's two conditions | Approve building them as named conditions | later moves stay unexplained |
 | S2-6 | BET-ACK as a neutral notice cue (light or bounded glance, base still) | Approve the condition | 2d waits |
 | VIS | the Director VIS study (`S2c_review/SOMA_HORIZON_VIS_Prototype.html`) as a parallel viewer track; its opacity and FX controls never touch Robot R's cues and are off for timing baselines | Note only | nothing blocks |
+
+## 11. The S2c2 Windows recheck (2026-12-20)
+
+PR #66 merged as `d419b79`. Codex's recheck ([S2c2_review/](S2c2_review/SOMA_S2c2_Windows_VIS_Review.md)) passed all
+four automated items:
+- the full suite;
+- 22 of 22 earlier runs, now valid (792 decisions, 742 prompts, 66,840 journal lines);
+- the focused SB-04, provisional at about 3.2 GB of other GPU use;
+- the natural escort.
+
+No approvals were granted.
+
+### 11.1 Reproduced and fixed (D-191 to D-193)
+
+| Finding | Here | Fix |
+|---|---|---|
+| A revision stamped before the line, or unstamped, got full credit; a string or null timestamp crashed | reproduced (the review's edges) | validated revisions on the evidence clock, PREMATURE and MALFORMED with reasons (D-191) |
+| Ten copies of one line passed | reproduced | one opportunity per (run, observer, event); scenes counted; FE upper bound (D-191) |
+| A bare A0 rate was accepted | by reading | `matched_baseline`; unmatched is INCONCLUSIVE (D-191) |
+| A loaded control let a candidate be promoted | reproduced | the control checked too (D-192) |
+| A journal-only folder validated; a glob could not say how many runs were meant | reproduced | `--require-records`, `--expect N` (D-192) |
+| Two moves counted "after" where one was decided after | reproduced | BEFORE / CROSSING / AFTER / UNLINKED with three times; `escort_report.py` (D-193) |
+
+### 11.2 Where Codex corrected me
+
+- **The 90-token budget arithmetic was weak.** I estimated from chunks per second, but chunks are not tokens: the server
+  reported six more tokens than chunks on every valid control call. Codex's historical lengths are the better guide.
+  - 72 of 131 valid calls used more than 90 server tokens.
+  - Of the 82 valid answers to addressed speech, 39 used more than 90 and 14 more than 120.
+
+  200 against 90 is therefore a stress test that will cut about half of those answers. It must be read on useful,
+  complete replies, not latency. If 90 loses substance, measure 120 as the middle. Blind ratings (`rate_batch.py`,
+  D-129) belong in it.
+- **The blind BET-ACK test and the VIS comprehension test must be separate studies.** I had suggested one study could
+  serve both. It cannot: an overlay that shows what Robot R heard gives away whether it noticed. Run the clean-footage
+  BET-ACK ratings first and lock them, then the VIS test with fresh raters or counterbalanced clips. The same recordings
+  can serve both.
+
+### 11.3 Escort: the pattern repeats
+
+| Natural escort | Together | Rule ended | First later move: evidence → dispatched → executed | Path after |
+|---|---:|---:|---|---:|
+| Earlier run | 38.9 s | 40.3 s | 39.7 → 41.4 → 41.5 s (PULSE_REVIEW) | 21.06 m |
+| Recheck | 39.4 s | 40.7 s | 40.1 → 42.0 → 42.1 s (PULSE_REVIEW) | 2.37 m |
+
+In both runs the first later move was decided 600 ms before completion and dispatched after it. The distances differ
+by a factor of nine with no intervention running, so path length alone cannot judge a fix. The proposal (§10.4) stands:
+the completion note and the dispatch recheck as separate named conditions, the recheck logging only at first. Its first
+use is to measure exposure: how often a move would have been flagged.
+
+### 11.4 Frames by server (a reason to stratify, not a regression)
+
+| Frames, split by which server had a call open | Frames | p95 ms |
+|---|---:|---:|
+| Neither | 2,804 | 17.84 |
+| Robot R only | 1,442 | 18.16 |
+| NPC only | 279 | 31.04 |
+| Both | 581 | 31.47 |
+
+These are from the recheck's focused SB-04. The slow frames sit where an NPC call is open, though the windows include
+queue time and overlap does not prove simultaneous GPU work. `render.frames_beside_calls.by_server` now gives this split in every rendered run's summary (D-193).
+
+### 11.5 VIS-0
+
+Planned separately ([VIS0_PLAN.md](VIS0_PLAN.md), its own PR). Replay only, no live writer, no GPU cost in model runs.
+
+### 11.6 Decisions for the owner
+
+| # | Decision | Recommendation | If it waits |
+|---|---|---|---|
+| D-183 to D-193 | The fixes and measures of the three review rounds | Approve | The numbers carry no approved meaning |
+| S2-4 | PRISM Q-A in shadow, scored by D-191: coverage 100%, FE ≤ 5% with its upper bound, abstention ≤ 20%, ambiguous held open ≥ 70%, effective miss ≤ a matched A0, ≥ 10 unique lines and 3 scenes per group, the equivalence tests frozen first | Approve | PRISM stays unbuilt |
+| Budget | `budget_200` against `budget_90`, 10 runs each, counterbalanced, clean baseline, read on useful replies with blind ratings; 120 as a follow-up if 90 loses substance | Approve, measurement only | Answer length stays unmeasured as a lever |
+| Escort | Completion note, and a dispatch recheck that only logs at first, as separate named conditions | Approve building them | The later moves stay unexplained |
+| S2-6 | BET-ACK neutral notice cue; blind clean-footage ratings locked before any VIS study | Approve the condition | 2d waits |
+| VIS-0 | The replay-only plan in VIS0_PLAN.md | Approve the plan | It waits; nothing else depends on it |
+| GPU guard | Stays off | — | — |
