@@ -16,10 +16,10 @@
 # then run the budget item alone (--only budget) on a clean baseline, and the blind ratings after it.
 checklist_id: G5_S2C3
 title: "G5 sprint 2c recheck 3: the scorer's clock, both arms checked, escort partition, explicit validation"
-reviewed_sha: HEAD_OF_RECHECK
+reviewed_sha: 22010b4
 
 preconditions:
-  at_sha: {kind: git_contains, sha: HEAD_OF_RECHECK}
+  at_sha: {kind: git_contains, sha: 22010b4}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
   llama: {kind: llama_ready, models: [F3, N3]}
