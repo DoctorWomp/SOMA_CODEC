@@ -201,6 +201,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-191 | Scoring a reader v3: revisions on the evidence clock, validated before use; one opportunity per run, observer and event; scenes counted; an upper bound on false engagement; A0 joined, not assumed | PROPOSED (2026-12-20) |
 | D-192 | Promotion checks the control as well as the candidate; validation states how many runs it expected and that model runs hold their records | PROPOSED (2026-12-20) |
 | D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
+| D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 
 ---
 
@@ -2202,3 +2203,13 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Frames by server** (the recheck's split): `render.frames_beside_calls.by_server` gives frame counts and p95 for neither, Robot R only, NPC only and both servers with a call open (queue included; overlap is not proof of simultaneous GPU work).
 - **Re-reading:** `tools/escort_report.py RUN` recomputes the phases from a run folder, so earlier runs can be re-read without running them again.
 - **Tests:** `tests/test_escort_phases.py`.
+
+## D-194 — VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only
+**Status:** PROPOSED (2026-12-20), plan only ([VIS0_PLAN.md](gates/VIS0_PLAN.md)); nothing is built until the owner approves.
+
+- **What:** a body-centred inset in the replay viewer showing one observer's ANCHOR pose, HALO sectors, ECHO arcs, FOCUS shadow proposals and its visual track (observed, degraded, missing), with S / M / VIS per lane, master opacity, an FX toggle (off keeps every distinction) and an observer badge. VIS starts off.
+- **Data:** `vis_geometry` v1, built on demand from a run folder's delivered packets and HORIZON cuts (never from text): lane, kind, state, source, sample and expiry times, body-relative bearing and range (null when unknown, never filled from another record), provenance. No live writer; packets, prompts, journals and decisions unchanged.
+- **Permissions:** a new `VIEW_VIS_GEOMETRY` for DIRECTOR and EVALUATOR, one observer at a time, checked in the builder, the replay loader and any exporter; caches cleared on any lock or permission change; existing grants not widened.
+- **Acceptance:** the recorded guided-escort case (`tests/fixtures/vis/vis0_recorded_case.json`, from Codex's S2c2 recheck): heard, not located, not interpreted at 11.4 s; the stale track distance never joined to the audio arc (a negative control); seek equals play.
+- **Evaluation:** the blind BET-ACK ratings on clean footage are locked before any VIS comprehension study, with fresh raters or counterbalanced clips.
+- **Later:** live VIS (VIS-1) after the budget comparison and a VIS off / lines / FX render-tax A/B measured with Godot's own CPU and GPU frame times, within the existing 10% render allowance; PRISM, HAZE and BET marks (VIS-2) once they have real records; effects (VIS-3) at G6.

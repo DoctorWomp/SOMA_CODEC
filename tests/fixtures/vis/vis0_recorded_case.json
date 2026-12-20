@@ -1,0 +1,122 @@
+{
+  "purpose": "VIS-0 acceptance example derived from a guided A0 escort. Recreate the checks in production tests. No private event IDs, speech or participant positions are needed.",
+  "status": "PROPOSED_TEST_ONLY",
+  "source": "6976f02",
+  "clock": "recorded simulation milliseconds",
+  "time_rule": "A packet becomes eligible at its sample. A decision layer becomes eligible at its snapshot. Actual live availability is unknown in this fixture. Never use an onset timestamp to reveal a later proposal.",
+  "reference_frame": "body-relative, forward zero, positive left. HALO starts at front and advances left in 45-degree steps.",
+  "observed": [
+    {
+      "t_ms": 2200,
+      "lane": "ECHO input",
+      "onset_ms": 2133,
+      "bearing_rad": 0,
+      "range_m": 1.4,
+      "validity": "OBSERVED"
+    },
+    {
+      "t_ms": 2300,
+      "lane": "FOCUS shadow",
+      "trigger_ms": 2200,
+      "reason": "SPEECH_ONSET"
+    },
+    {
+      "t_ms": 9500,
+      "lane": "visual",
+      "observed_ms": 9500,
+      "validity": "DEGRADED"
+    },
+    {
+      "t_ms": 9600,
+      "lane": "visual",
+      "observed_ms": 9500,
+      "validity": "MISSING"
+    },
+    {
+      "t_ms": 11400,
+      "lane": "visual",
+      "observed_ms": 9500,
+      "validity": "MISSING",
+      "range_m": 3.4166,
+      "bearing_rad": -2.8836,
+      "expires_ms": 12500
+    },
+    {
+      "t_ms": 11400,
+      "lane": "ECHO input",
+      "onset_ms": 11383,
+      "validity": "UNKNOWN_SOURCE",
+      "bearing_rad": -2.9334,
+      "range_m": null,
+      "expires_ms": 12400
+    },
+    {
+      "t_ms": 11400,
+      "lane": "HALO",
+      "sector_states": [
+        "CLEAR",
+        "UNKNOWN",
+        "UNKNOWN",
+        "UNKNOWN",
+        "UNKNOWN",
+        "UNKNOWN",
+        "CLEAR",
+        "CLEAR"
+      ]
+    },
+    {
+      "t_ms": 11400,
+      "lane": "FOCUS shadow",
+      "trigger_ms": 11400,
+      "reason": "SPEECH_ONSET",
+      "placed": false
+    },
+    {
+      "t_ms": 13300,
+      "lane": "ECHO end",
+      "validity": "UNKNOWN_SOURCE"
+    },
+    {
+      "t_ms": 13700,
+      "lane": "FOCUS shadow",
+      "proposals": []
+    }
+  ],
+  "expectations": [
+    {
+      "at_ms": 2199,
+      "expect": "No front audio from this event yet."
+    },
+    {
+      "at_ms": 2200,
+      "expect": "Front sound, no SPEECH_ONSET proposal yet."
+    },
+    {
+      "at_ms": 2300,
+      "expect": "Speech-onset proposal may now appear. It is not an executed action."
+    },
+    {
+      "at_ms": 9600,
+      "expect": "Clear current visual target immediately. May show last observation as history with age."
+    },
+    {
+      "at_ms": 11400,
+      "expect": "Open rear-right bearing, no endpoint, identity or range. No addressee, target lock, or inferred action. Gold dashed shadow cue, three covered sectors. Never attach the stale 3.4166 m visual distance to the sound."
+    },
+    {
+      "at_ms": 12501,
+      "expect": "Both earlier raw marks have expired. Only show historical or separately valid published state. Never invent an end from expiry."
+    },
+    {
+      "at_ms": 13700,
+      "expect": "Audio end recorded. No new FOCUS proposal. No active sound pulse."
+    }
+  ],
+  "invariants": [
+    "Seek backwards to 2200 from 13700 and compare to linear playback at 2200.",
+    "Change the missing visual range and bearing. The drawn audio arc must be identical.",
+    "Drop permission, change observer or clear lock. Clear old geometry, labels and FX before drawing again.",
+    "FX off retains all supported evidence states. Opacity never changes computed evidence.",
+    "No VIS overlay, diagnostics or explanatory badges in a blind BET-ACK behavior-rating clip."
+  ]
+}
