@@ -160,3 +160,43 @@ measured.
 
 **D-194 (proposed):** VIS-0 as above. Replay only, one observer, the typed projection, a Director/Evaluator capability,
 the controls, the two separate studies. Live VIS waits for the budget comparison and its own render-tax A/B.
+
+## 11. Amendments from the S2c3 review (2026-12-20)
+
+Codex's S2c3 review ([S2c3_review/](S2c3_review/SOMA_S2c3_Windows_Review.md)) found that §3's field table omits data
+that §6's acceptance needs. It also found that the existing diagnostic map cannot simply be reused.
+
+**A typed payload per mark kind** (`vis_geometry` v1; there is no free text anywhere):
+
+| Kind | Payload |
+|---|---|
+| POSE | body yaw and head yaw, both from the sample; position; sample time |
+| SECTORS | the eight sector states in their stated order (from the front, 45° steps to the left), plus the frame they are in |
+| ARC | bearing; range or null; the frame, which is the body as it was sampled, not as it is now; validity; an observer-local event reference |
+| ONSET / END | speech onset and speech end as their own marks, with the same event reference. An end is never inferred from expiry |
+| PROPOSAL SET | the full set of shadow proposals at a snapshot, which may be empty; a newer set supersedes the older one |
+| POSITION | a track's observed or degraded point; a missing track publishes no current position. Its last sighting is a separate history mark, with its age |
+
+**Two more acceptance rows:**
+
+| Replay time | Expected |
+|---|---|
+| 11.400 → 11.600 s | Body yaw stays at 2.3173 rad while head yaw moves from −0.8203 to −1.1345 rad. The arc, sampled body-relative at 11.4 s, must not swing with the head |
+| 13.700 s | The cut publishes an **empty** proposal set, and the earlier proposal is gone |
+
+Seeking is tested in both directions, at every fixture time.
+
+**Keep the existing map apart.** `layer_viewer.gd::_draw_map` has two problems for VIS-0:
+- It draws three seconds of hearing (line 586) with speech snippets and AO's "(to me)" tag. At 12.501 s it still shows
+  the 11.4 s audio.
+- It turns old bearings by the **current** body forward, so a past arc rotates with the body.
+
+VIS-0 therefore gets its own drawing code, with its own time rules (eligibility, expiry, the sampled frame) and its own
+permission check. The existing map stays as the diagnostic view.
+
+**A layout warning.** The headless logs carry Godot's "size overridden under unequal anchors" warning from `_repaint`
+(line 227). No visible defect has been shown, but the eye button's layout must not add to it. The Godot test for the
+inset checks that the warning count does not grow.
+
+**S2-6 order.** Test the neutral cue first with the base stationary or continuing its current route. Take and lock the
+blind judgements of notice, agreement and actual turning on clean footage before anyone is shown VIS.
