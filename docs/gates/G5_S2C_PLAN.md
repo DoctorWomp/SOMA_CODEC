@@ -417,3 +417,49 @@ Planned separately ([VIS0_PLAN.md](VIS0_PLAN.md), its own PR). Replay only, no l
 | S2-6 | BET-ACK neutral notice cue; blind clean-footage ratings locked before any VIS study | Approve the condition | 2d waits |
 | VIS-0 | The replay-only plan in VIS0_PLAN.md | Approve the plan | It waits; nothing else depends on it |
 | GPU guard | Stays off | — | — |
+
+## 12. The S2c3 Windows review (2026-12-20)
+
+Codex ran the four selected recheck items on #67's head: all four passed.
+- 22 + 2 real runs: 0 problems; every journal, prompt file and decision file matched its local copy by SHA-256.
+- The natural escort re-read: one move crossing, one after.
+
+The budget comparison, ratings and approvals were not run. The GPU baseline was 3,605 MiB.
+
+**FN-29.** The VIS-0 plan (#68) landed on the fixes branch, not on main. It is recovered onto main by its own PR,
+[#69](https://github.com/DoctorWomp/SOMA_CODEC/pull/69), with the review's plan amendments (VIS0_PLAN §11). From now on,
+draft PRs open against main (CLAUDE.md).
+
+### 12.1 Changed in this round (reproduced first with the review's probe)
+
+| Finding | Fix |
+|---|---|
+| The labels carried only emission time, so a revision 1 ms after emission read as READ before any packet reached the observer | `available_ms` from the observer's first delivered packet; NO_EVIDENCE without one; both boundaries tested (D-191 amended) |
+| A reader missing a clear positive passed against an empty or malformed A0 | Each A0 opportunity needs a valid record (a read, or a verified absence through the deadline); otherwise A0_INCOMPLETE (D-191 amended) |
+| 59 runs of one script counted as 59 scenes | Explicit scene and run keys, no fallback (D-191 amended) |
+| The budget item ran by default | `opt_in` items; `G5_S2C_BUDGET.yaml` is its own checklist; the recheck selects four items (D-192 amended) |
+| One folder named twice passed `--expect 2` | Each canonical folder counted once (D-192 amended) |
+| `rate_batch.py` named each run after its window closed | The key is printed only once the whole batch is locked (D-192 amended) |
+
+### 12.2 Unchanged by design (proposals awaiting the owner, not built)
+
+- **Escort:** the completion note, and a pre-dispatch check that only logs, as two separate named conditions. The
+  logging condition records:
+  - whether the escort state changed between the decision's snapshot and dispatch;
+  - whether the move depended on that escort;
+  - whether a fresh request superseded it.
+
+  The current action is kept until a review shows a reason to intervene. Valid travel after a new request is
+  preserved.
+- **Budget:** 200 against 90, opt-in (`G5_S2C_BUDGET.yaml`). It is read on useful, complete replies, with end-to-end time
+  from each bid to its reply and missing replies reported. Completeness and usefulness are rated blind. There is no
+  automatic promotion.
+- **S2-6:** the neutral cue, first with the base stationary or continuing its route. Blind clean-footage judgements are
+  locked before any VIS study.
+- **PRISM:** shadow only, built after S2-4 is approved, against these frozen tests. Evaluator labels never reach the
+  reader.
+
+### 12.3 Owner approvals still open (none implied by any review)
+
+D-183 to D-194; S2-4; the budget comparison; the escort conditions; S2-6; the VIS-0 plan. S2-3 (measurement) is the only
+sprint-2 approval since S2-1, S2-2, S2-5 and S2-8. The GPU guard stays off.

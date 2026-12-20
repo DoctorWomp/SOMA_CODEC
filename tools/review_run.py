@@ -21,6 +21,8 @@ A checklist is YAML (contract in this docstring, checked on load):
         run: true                   # the command writes a run folder at {run_dir}; criteria read its summary.json
         timeout_s: 1800
         timing: true                # a timing result: PROVISIONAL when run under GPU load (--allow-load)
+        opt_in: true                # runs only when named with --only (an experiment awaiting the owner, S2c3)
+        then: [[argv, ...], ...]    # commands run afterwards with the same placeholders (S2c)
         accept:   [CRITERION, ...]  # all must hold for PASS (a run item also needs its summary.json)
         inconclusive_if: [CRITERION, ...]   # any holding makes the item INCONCLUSIVE (the stimulus never came)
         report:   [dotted.path, ...]        # values copied into results.json (numbers and short codes only)
@@ -130,6 +132,8 @@ def validate(data: Any) -> list[str]:
                 out += [f"{where}: {x}" for x in _criterion_problems(c)]
             if not it.get("accept"):
                 out.append(f"{where}: an AUTO item needs accept criteria")
+            if "opt_in" in it and not isinstance(it["opt_in"], bool):
+                out.append(f"{where}: opt_in must be true or false")
             then = it.get("then") or []
             if not isinstance(then, list) or any(not isinstance(c, list) or not c for c in then):
                 out.append(f"{where}: then is a list of commands (each a list)")
@@ -551,6 +555,12 @@ def run_checklist(data: dict[str, Any], only: list[str] | None, allow_load: bool
             continue
         if only and it["id"] not in only:
             row.update(status=NOT_RUN, reason="left out by --only")
+            results.append(row)
+            continue
+        if it.get("opt_in") and not (only and it["id"] in only):
+            # S2c3 (the review): an experiment that needs the owner's approval never runs by default; it runs only
+            # when named with --only.
+            row.update(status=NOT_RUN, reason="opt-in: name it with --only to run it")
             results.append(row)
             continue
         blocked = []

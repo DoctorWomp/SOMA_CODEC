@@ -50,9 +50,30 @@ def test_the_s2c2_recheck_edges_now_come_out_as_proposed():
     out = json.loads(r.stdout)
     for case in ("missing_output", "late", "before_line", "unstamped_revision", "bad_timestamp", "malformed_entry"):
         assert out[case].get("verdict") == "FAIL", (case, out[case])
-    # Its control passes a bare A0 number and 10 negatives: unmatched and underpowered, so not a PASS any more.
-    assert out["positive_control"]["verdict"] == "INCONCLUSIVE"
-    assert out["one_distinct_line_per_class_repeated"]["verdict"] == "INCONCLUSIVE"
+    # Its control passes a bare A0 number and 10 negatives (unmatched, underpowered); since S2c3 its rows also carry no
+    # evidence clock (no packet time), so every read is NO_EVIDENCE and coverage fails: never a PASS.
+    assert out["positive_control"]["verdict"] == "FAIL" and out["positive_control"]["read_status"] == {"NO_EVIDENCE": 30}
+    assert out["one_distinct_line_per_class_repeated"]["verdict"] != "PASS"
     assert out["loaded_control"]["alternative"]["eligible"] is False
     e = out["escort"]
     assert (e["moves_before"], e["moves_crossing"], e["moves_after"], e["moves_unlinked"]) == (1, 1, 1, 0)
+
+
+def test_the_s2c3_review_probes_now_come_out_as_proposed():
+    """docs/gates/S2c3_review/: on 22dc4b2 a reader missing a clear positive passed against an empty or malformed A0,
+    59 runs of one script counted as 59 scenes, and the recheck selected the budget experiment by default."""
+    import json
+    probe = ROOT / "docs" / "gates" / "S2c3_review" / "S2c3_Probe.py"
+    r = subprocess.run([sys.executable, str(probe)], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    s = json.loads(r.stdout)["synthetic"]
+    assert s["timing"] == {"1001": "PREMATURE", "1100": "READ", "5000": "READ", "5001": "LATE"}
+    assert s["complete_control"]["verdict"] == "PASS" and s["weaker_vs_complete"]["verdict"] == "FAIL"
+    for case in ("weaker_vs_empty", "weaker_vs_malformed"):
+        assert s[case]["verdict"] == "INCONCLUSIVE" and "A0_INCOMPLETE" in s[case]["reasons"], case
+    assert s["untagged_repeats"]["verdict"] == "INCONCLUSIVE" and "SCENE_KEY_MISSING" in s["untagged_repeats"]["reasons"]
+    sel = ROOT / "docs" / "gates" / "S2c3_review" / "S2c3_Checklist_Selection.py"
+    r = subprocess.run([sys.executable, str(sel)], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    picked = json.loads(r.stdout)
+    assert picked["mock_default"] == picked["mock_narrow"] == ["check", "old_runs", "recheck_runs", "escort_reread"]

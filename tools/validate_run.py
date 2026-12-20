@@ -46,9 +46,15 @@ def runs_from(args: list[str]) -> list[Path]:
     if args[:1] == ["--batch"] and len(args) == 2:
         return sorted(p for p in (REPO / "runs").glob(f"{args[1]}_*") if p.is_dir())
     out: list[Path] = []
+    seen: set[Path] = set()
     for a in args:
         hits = sorted(p for p in Path().glob(a) if p.is_dir()) if any(c in a for c in "*?[") else [resolve_run(a)]
-        out += hits
+        for h in hits:
+            # S2c3 (the review): two patterns naming the same folder counted it twice; each canonical folder once.
+            key = h.resolve()
+            if key not in seen:
+                seen.add(key)
+                out.append(h)
     return out
 
 

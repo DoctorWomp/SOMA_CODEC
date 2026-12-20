@@ -68,3 +68,28 @@ def test_no_agent_module_reads_ratings():
     for folder in ("agents", "link", "horizon", "comms"):
         for path in (REPO / "range_service" / folder).rglob("*.py"):
             assert not word.search(path.read_text(encoding="utf-8")), path
+
+
+def test_rate_batch_gives_the_key_only_after_every_window_closed(tmp_path, monkeypatch, capsys):
+    """The S2c3 review: the folder (so the arm) was printed after each window closed, before the next was rated."""
+    import subprocess
+    import sys
+    sys.path.insert(0, str(REPO / "tools"))
+    import rate_batch   # noqa: PLC0415
+
+    runs = []
+    for name in ("s2c_budget_01_budget_200", "s2c_budget_02_budget_90"):
+        d = tmp_path / name
+        d.mkdir()
+        runs.append(d)
+    seen_before_close = []
+
+    def fake_run(cmd, **kw):
+        seen_before_close.append(capsys.readouterr().out)
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(rate_batch.subprocess, "run", fake_run)
+    monkeypatch.setattr(rate_batch, "shares", lambda run, rater: {"rated": 0, "lines": 0, "up": 0, "down": 0, "unsure": 0})
+    assert rate_batch.main([str(r) for r in runs] + ["--seed", "1"]) == 0
+    tail = capsys.readouterr().out
+    assert not any("budget_" in out for out in seen_before_close)            # no arm before the last window closed
+    assert tail.index("Key (the batch is locked)") < tail.index("budget_")
