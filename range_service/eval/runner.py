@@ -55,7 +55,7 @@ from range_service.agents.factory import build_runtimes
 from range_service.agents.gateway import ProviderError, tokenizer_for
 from range_service.agents.runmodels import RunModels, models_from_specs
 from range_service.configs import ConfigSet, load_and_check
-from range_service.eval.run_report import VramSampler, frame_summary, run_report
+from range_service.eval.run_report import VramSampler, frame_summary, frames_beside_calls, run_report
 from range_service.link.sidecar import Sidecar
 
 REPO = contracts.REPO_ROOT
@@ -212,6 +212,12 @@ def condition_tag(opts: RunOptions) -> str:
         bits.append("nosalvage" if not got["salvage"] else "salvage")
     if got.get("focal_cap") != base.get("focal_cap"):
         bits.append(f"tail{got['focal_cap']}")
+    if got.get("model_stream") and not base.get("model_stream"):
+        bits.append("stream")
+    if got.get("focal_deadline_ms"):
+        bits.append(f"deadline{got['focal_deadline_ms']}")
+    if opts.npc_model == "none" and (opts.model or "").startswith("llama"):
+        bits.append("npcnone")
     bits += senses_tag_bits(opts)
     return ("_" + "_".join(bits)) if bits else ""
 
@@ -290,6 +296,11 @@ def foreground_scenario(scenario: dict[str, Any], avatar: str) -> dict[str, Any]
 
 
 HEAD_GRACE_MS = 500        # ... and the first ones may leave before the link is up
+
+
+def _decision_rows(run_dir: Path) -> list[dict[str, Any]]:
+    path = run_dir / "sidecar" / "decision_records.jsonl"
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.is_file() else []
 
 
 def agent_first_moves(journal: list[dict[str, Any]], runtimes: dict[str, Any]) -> dict[str, int | None]:
@@ -1028,6 +1039,8 @@ async def run_scenario(opts: RunOptions) -> RunResult:
                          "resolution": None if opts.headless else (opts.resolution or DEFAULT_RESOLUTION),
                          "preset": None if opts.headless else opts.render_preset,
                          "frames": frame_summary(run_dir / "frames.json") if _frame_stats_on(opts) else None,
+                         "frames_beside_calls": frames_beside_calls(run_dir / "frames.json", _decision_rows(run_dir))
+                         if _frame_stats_on(opts) else None,
                          "vram": vram.summary() if _vram_on(opts) else None}
     summary["report"] = run_report(run_dir, journal, sorted(runtimes))
     from range_service.eval.addressing import addressing_summary, identity_report   # noqa: PLC0415
@@ -1099,8 +1112,10 @@ async def run_scenario(opts: RunOptions) -> RunResult:
         area = next((z["area"] for z in cs.items["maps"][scenario["map"]]["zones"] if z["zone_id"] == goal), None)
         if area is not None and "robot_r" in runtimes:
             from range_service.eval.escort import escort_phases   # noqa: PLC0415
+            decisions = [json.loads(x) for x in (run_dir / "sidecar" / "decision_records.jsonl").read_text(
+                encoding="utf-8").splitlines() if x.strip()] if (run_dir / "sidecar" / "decision_records.jsonl").is_file() else []
             summary["participant"]["escort"] = dict(escort_phases(journal, pulse_rows, "robot_r", opts.participant_as,
-                                                                  area), goal_zone=goal)
+                                                                  area, decisions=decisions), goal_zone=goal)
     found = contracts.problems("run_manifest", run_manifest)
     if found:
         raise RunError(f"run manifest does not match its contract: {found[0]}")

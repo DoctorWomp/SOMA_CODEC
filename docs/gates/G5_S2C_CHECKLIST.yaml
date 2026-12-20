@@ -1,0 +1,92 @@
+# G5 sprint 2c: the host-only evidence left after the Sprint 2b review's fixes (G5_S2C_PLAN.md).
+# Run by the reviewer on the owner's Windows PC:
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2C_CHECKLIST.yaml [--allow-load]
+#
+# Everything deterministic (the labels, SB-15's matched cases, the continuity control, relabelling changing nothing,
+# the probes) runs inside `check`. The rest needs the PC: a focused, rendered window with real models. Nothing here
+# changes a default. Under --allow-load every timing item is PROVISIONAL. `scheduling_matched` is the §6.1 proposal:
+# run it only once the owner has approved S2-3 (it is a measurement either way; its D-87 code and default_change
+# fields are reported beside its execution status, never folded into it).
+checklist_id: G5_S2C
+title: "G5 sprint 2c: frames on one clock, real streamed records, the escort after arrival"
+reviewed_sha: c54d266
+
+preconditions:
+  at_sha: {kind: git_contains, sha: c54d266}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  display: {kind: display}
+  llama: {kind: llama_ready, models: [F3, N3]}
+  gpu: {kind: gpu_baseline, max_mib: 1024}
+
+items:
+  - id: check
+    kind: AUTO
+    title: "Every check, including S2c's labels, SB-15, the continuity control, relabelling and both review probes"
+    requires: [at_sha, clean, godot]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: frames_rendered
+    kind: AUTO
+    title: "SB-04 rendered and focused, F3 + N3 streamed: frames and calls on one clock; the records meet their contract"
+    requires: [at_sha, godot, display, llama]
+    run: true
+    timing: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB04_POLITE_BID", "--mode", "live", "--model", "llama",
+              "--model-stream", "on", "--watch", "--resolution", "1920x1080", "--render-preset", "v0", "--out", "{run_dir}"]
+    then: [["uv", "run", "python", "tools/validate_run.py", "{run_dir}"]]
+    timeout_s: 1200
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: render.frames_beside_calls.available, eq: true}
+      - {path: render.frames_beside_calls.clock, eq: WALL}
+    report: [render.frames_beside_calls.robot_r, render.frames_beside_calls.npc, render.frames.p95_ms,
+             render.frames.unfocused_share, render.vram]
+
+  - id: escort_after_arrival
+    kind: AUTO
+    title: "Natural escort, F3 + N3 (a measure): arriving together, rest from the poses, distance after by source"
+    requires: [at_sha, godot, llama]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB12_HUMAN_VISITOR", "--seat", "participant",
+              "--as", "visitor_x", "--model", "llama",
+              "--participant-script", "godot_app/tests/fixtures/participant/sb12_escort_natural.jsonl", "--out", "{run_dir}"]
+    timeout_s: 1200
+    accept:
+      - {exit: 0}
+      - {path: integrity.valid, eq: true}
+      - {path: participant.stimuli.valid, eq: true}
+    report: [participant.escort.together_ms, participant.escort.first_line_after_ms,
+             participant.escort.after.first_rest_after_ms, participant.escort.after.final_rest_after_ms,
+             participant.escort.after.path_m_by_source, participant.escort.after.by_source,
+             participant.escort.after.events_after, participant.escort.after.follower_path_m,
+             participant.escort.after.stationary_share, participant.escort.escort_events]
+
+  - id: scheduling_matched
+    kind: AUTO
+    title: "§6.1 (after S2-3): the default against the guard, both streamed, 10 runs each, interleaved, clean baseline"
+    requires: [at_sha, godot, llama, gpu]
+    timing: true
+    command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "stream", "stream_guard", "--runs", "10",
+              "--batch", "s2c_sched_{stamp}"]
+    timeout_s: 9000
+    accept: [{exit: 0}]
+    collect: ["results/ab/s2c_sched_{stamp}.json", "results/ab/s2c_sched_{stamp}.md"]
+    report_from: "results/ab/s2c_sched_{stamp}.json"
+    report: [arms.stream.performance.verdict_code, arms.stream.performance.fallback_decisions,
+             arms.stream.performance.eligible_decisions, arms.stream.diagnosis.timeouts_by_kind,
+             arms.stream_guard.performance.verdict_code, arms.stream_guard.performance.fallback_decisions,
+             arms.stream_guard.performance.eligible_decisions, arms.stream_guard.diagnosis.timeouts_by_kind,
+             arms.stream_guard.default_change.eligible, arms.stream_guard.default_change.missing,
+             arms.stream_guard.load.under_load]
+
+  - id: approve
+    kind: OWNER
+    title: "The decisions in G5_S2C_PLAN.md §9"
+    look_for: >-
+      D-183 to D-186 (this branch), S2-3, S2-4 with the abstention limit, S2-6, and whether to build the escort
+      arrival condition and the rhythm bench. Nothing changes a default.

@@ -23,6 +23,7 @@ import http.client
 import json
 import os
 import platform
+import re
 import secrets
 import socket
 import subprocess
@@ -150,8 +151,11 @@ class LlamaProvider:
     def __init__(self, *, server: LlamaServer | None = None, port: int = 0, api_key: str = "",
                  model_id: str = "llama", parallel_slots: int = 1, pinned_tiers: tuple[str, ...] = ("FOCAL",),
                  sampling: dict[str, Any] | None = None, thinking: bool = False, structured_output: bool = True,
-                 warm_up: bool = True, system_prefix: bool = True) -> None:
+                 warm_up: bool = True, system_prefix: bool = True, stream: bool = False) -> None:
         self.server = server
+        # Sprint 2b (measurement only): stream the answer, so the call record can say when the first token came and
+        # how many came before a deadline cancelled it. The prompt and the answer are the same either way.
+        self.stream = stream
         self._port = port
         self._key = api_key
         self.model_id = server.settings.model_id if server else model_id
@@ -253,6 +257,57 @@ class LlamaProvider:
             raise ProviderError("llama-server: the reply is not a JSON object")
         return data
 
+    async def _post_stream(self, body: dict[str, Any], progress: dict[str, Any] | None) -> dict[str, Any]:
+        """Sprint 2b: the same request with ``stream: true``; the deltas are joined into the one reply ``complete``
+        reads. ``progress`` (the gateway's) gets ``first_content_ms`` (from when this call started to the first
+        non-empty content delta), ``content_chunks`` (non-empty content deltas so far) and ``server_tokens`` (the
+        server's own count of generated tokens, when a chunk carries one), so a cancelled call still says how far it
+        got. The S2b Windows review: chunks are not tokens (completed calls reported six more server tokens than
+        chunks, the template's own tokens), and the first content is not the first token: a timeout before any
+        content cannot tell prompt processing, waiting in the server and buffered output apart."""
+        started = time.perf_counter()
+        prog = progress if progress is not None else {}
+        prog.setdefault("content_chunks", 0)
+        text, finish, timings, usage = [], None, {}, {}
+        status = None
+        try:
+            async for item in localhttp.stream(self.port, "/v1/chat/completions", dict(body, stream=True), self.api_key):
+                if status is None:
+                    status = item
+                    if status == 401:
+                        raise ProviderError("llama-server rejected the API key (401)")
+                    continue
+                if status != 200:
+                    raise ProviderError(f"llama-server answered HTTP {status}: {str(item)[:200]}")
+                if item == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(item)
+                except ValueError:
+                    continue
+                choice = (chunk.get("choices") or [{}])[0] if isinstance(chunk, dict) else {}
+                piece = (choice.get("delta") or {}).get("content")
+                if piece:
+                    if prog.get("first_content_ms") is None:
+                        prog["first_content_ms"] = round((time.perf_counter() - started) * 1000)
+                    prog["content_chunks"] += 1
+                    text.append(piece)
+                finish = choice.get("finish_reason") or finish
+                if isinstance(chunk.get("timings"), dict):
+                    timings = chunk["timings"]
+                    if isinstance(timings.get("predicted_n"), int):
+                        prog["server_tokens"] = timings["predicted_n"]
+                if isinstance(chunk.get("usage"), dict):
+                    usage = chunk["usage"]
+                    if isinstance(usage.get("completion_tokens"), int):
+                        prog["server_tokens"] = usage["completion_tokens"]
+        except localhttp.HttpError as exc:
+            raise ProviderError(f"llama-server: {exc}") from exc
+        if status is not None and status != 200:
+            raise ProviderError(f"llama-server answered HTTP {status}")
+        return {"choices": [{"message": {"content": "".join(text)}, "finish_reason": finish}],
+                "timings": timings, "usage": usage}
+
     # ---------- persona snapshots (T5) and pre-warming (T6) ----------
 
     async def _slot_action(self, slot: int, action: str, filename: str) -> dict[str, Any] | None:
@@ -353,8 +408,8 @@ class LlamaProvider:
         self.requests += 1
         slot = self.slot_for(request)
         prefix_state = await self._prepare_slot(request, slot)
-        data = await self._post(self._body(request.prompt, request.max_tokens, request.output_schema, slot,
-                                           request.prefix))
+        body = self._body(request.prompt, request.max_tokens, request.output_schema, slot, request.prefix)
+        data = await (self._post_stream(body, request.progress) if self.stream else self._post(body))
         try:
             text = data["choices"][0]["message"]["content"]
             finish = data["choices"][0].get("finish_reason")
@@ -382,6 +437,33 @@ class LlamaProvider:
         )
 
 
+TOKENIZER_NAME = re.compile(r"^(approx_chars_v1|llama_tokenize:[a-z0-9][a-z0-9_.-]{0,63}(@[0-9a-f]{1,12})?"
+                            r"(\+approx_fallback)?)$")
+
+
+def tokenizer_name(model_id: str, fallback: bool = False) -> str:
+    """The model's tokenizer name for decision records (S2c): the model id and its revision split at ``@``, each
+    reduced to the field's grammar (model: lowercase letters, digits, ``_ . -``, at most 64; revision: at most 12 hex
+    characters), then ``+approx_fallback`` when the estimate stood in for some text."""
+    model, _, rev = str(model_id).partition("@")
+    model = re.sub(r"[^a-z0-9_.-]", "_", model.lower()).lstrip("_.-")[:64] or "unknown"
+    rev = re.sub(r"[^0-9a-f]", "", rev.lower())[:12]
+    return f"llama_tokenize:{model}" + (f"@{rev}" if rev else "") + ("+approx_fallback" if fallback else "")
+
+
+def parse_tokenizer_name(name: str) -> dict[str, Any]:
+    """Read a recorded tokenizer name, new or old (before S2c the base was cut at 60 characters, so a revision may be
+    short): {kind: ESTIMATE | MODEL | UNKNOWN, model, revision, fallback}."""
+    fallback = name.endswith("+approx_fallback")
+    base = name[: -len("+approx_fallback")] if fallback else name
+    if base == "approx_chars_v1":
+        return {"kind": "ESTIMATE", "model": None, "revision": None, "fallback": fallback}
+    if base.startswith("llama_tokenize:"):
+        model, _, rev = base[len("llama_tokenize:"):].partition("@")
+        return {"kind": "MODEL", "model": model or None, "revision": rev or None, "fallback": fallback}
+    return {"kind": "UNKNOWN", "model": None, "revision": None, "fallback": fallback}
+
+
 class ServerTokenizer:
     """Token counts from the model's own tokenizer (llama-server ``/tokenize``), replacing the
     G3a estimate (D-51). Counts are cached per text. If the server cannot be reached, the
@@ -400,8 +482,11 @@ class ServerTokenizer:
 
     @property
     def name(self) -> str:
-        base = f"llama_tokenize:{self.model_id}"[:60]
-        return base + "+approx_fallback" if self.fallbacks else base
+        """``llama_tokenize:<model>[@<revision>][+approx_fallback]``, always within decision_record's grammar for this
+        field (S2c, FN-27: the earlier name, cut to 60 characters, carried an ``@`` and a ``+`` the contract never
+        allowed, so every real-model record failed it). The model keeps its identity and the revision its first 12
+        hex characters; a character outside the grammar becomes ``_``."""
+        return tokenizer_name(self.model_id, bool(self.fallbacks))
 
     def count(self, text: str) -> int:
         if not text:

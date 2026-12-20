@@ -212,6 +212,158 @@ def robot_breakdown(records: list[dict[str, Any]], delivery: list[dict[str, Any]
     }
 
 
+TRIGGER_CLASSES = (("ADDRESSED_SPEECH", "addressed"), ("SPEECH", "speech"), ("PARTNER", "partner"),
+                   ("PULSE_REVIEW", "pulse_review"), ("WAKE", "wake"), ("RESULT", "result"))
+DEADLINE_STEPS_MS = (2000, 3000, 4000, 6000)
+
+
+def trigger_class(triggers: list[str] | None) -> str:
+    """One category per decision, from its first trigger: addressed speech, other speech, the partner (left,
+    arrived), a pulse review, a wake, an action result, or other."""
+    first = (triggers or ["OTHER"])[0]
+    return next((name for key, name in TRIGGER_CLASSES if key in first), "other")
+
+
+def _stream_fields(s: dict[str, Any]) -> tuple[int | None, int]:
+    """(first content ms, content chunks) from a call's stream block; older 2b records named them first_token_ms
+    and tokens."""
+    first = s.get("first_content_ms", s.get("first_token_ms"))
+    return first, int(s.get("content_chunks", s.get("tokens")) or 0)
+
+
+def inference_diagnosis(records: list[dict[str, Any]], agent_id: str = ROBOT) -> dict[str, Any]:
+    """Sprint 2b (measurement only; S2c corrections from the S2b Windows review): where the time went in an
+    agent's model calls.
+
+    - **timeouts by what was seen**: a timed-out streamed call with no content yet (NO_CONTENT_YET: prompt
+      processing, waiting in the server and buffered output cannot be told apart from this alone), one whose
+      content had started (CONTENT_STARTED); without streaming the kind is UNKNOWN. Queue drops are apart;
+    - **first content**: time to the first non-empty content delta (from the provider's start, after the queue),
+      for completed and timed-out calls; content chunks before a timeout. Chunks are not tokens: where the server
+      reported its own count on completed calls, ``server_tokens_minus_chunks`` gives the difference;
+    - **by trigger**: per decision category, the decisions, the fallbacks, and the share completed within 2, 3, 4
+      and 6 s counting the repair (the time is every call up to and including the valid one; the review found the
+      first-attempt curve missed repaired answers), with the first-attempt curve beside it. Decisions held on
+      purpose (FN1_HELD) are counted apart, outside both curves."""
+    recs = [r for r in records if r.get("agent_id") == agent_id and r.get("model_calls")]
+    kinds = {"NO_CONTENT_YET": 0, "CONTENT_STARTED": 0, "UNKNOWN": 0}
+    first_done, first_cut, chunks_cut, extra_tokens = [], [], [], []
+    streamed = 0
+    by: dict[str, dict[str, Any]] = {}
+    for r in recs:
+        calls = r["model_calls"]
+        cls = trigger_class(r.get("triggers"))
+        row = by.setdefault(cls, {"decisions": 0, "fallbacks": 0, "held": 0, "_done_ms": [], "_first_ms": []})
+        held = bool(r.get("fallback")) and r["fallback"].get("reason") == "FN1_HELD"
+        if held:
+            row["held"] += 1
+        else:
+            row["decisions"] += 1
+            if r.get("fallback"):
+                row["fallbacks"] += 1
+            if calls[0].get("outcome") == "VALID":
+                row["_first_ms"].append((calls[0].get("timings") or {}).get("total_ms"))
+            spent = 0
+            for c in calls:
+                spent += (c.get("timings") or {}).get("total_ms") or 0
+                if c.get("outcome") == "VALID":
+                    row["_done_ms"].append(spent)
+                    break
+        for c in calls:
+            s = c.get("stream")
+            if s is None:
+                if c.get("outcome") == "TIMEOUT" and "dropped before reaching the model" not in str(c.get("error")):
+                    kinds["UNKNOWN"] += 1
+                continue
+            streamed += 1
+            first, chunks = _stream_fields(s)
+            if c.get("outcome") == "TIMEOUT" and "dropped before reaching the model" not in str(c.get("error")):
+                if chunks:
+                    kinds["CONTENT_STARTED"] += 1
+                    chunks_cut.append(chunks)
+                    if first is not None:
+                        first_cut.append(first)
+                else:
+                    kinds["NO_CONTENT_YET"] += 1
+            elif first is not None:
+                first_done.append(first)
+                server = s.get("server_tokens", c.get("generated_tokens") if c.get("outcome") == "VALID" else None)
+                if isinstance(server, int) and chunks:
+                    extra_tokens.append(server - chunks)
+    for row in by.values():
+        n = row["decisions"]
+        for key, name in (("_done_ms", "completed_by_ms"), ("_first_ms", "first_attempt_by_ms")):
+            done = [t for t in row.pop(key) if t is not None]
+            row[name] = {str(d): sum(1 for t in done if t <= d) / n for d in DEADLINE_STEPS_MS} if n else {}
+    return {"calls_streamed": streamed, "timeouts_by_kind": kinds,
+            "first_content_ms": {"completed_p50": _pct(first_done, 0.5), "completed_p95": _pct(first_done, 0.95),
+                                 "timed_out_p50": _pct(first_cut, 0.5)},
+            "content_chunks_before_timeout": {"n": len(chunks_cut), "p50": _pct(chunks_cut, 0.5),
+                                              "max": max(chunks_cut) if chunks_cut else None},
+            "server_tokens_minus_chunks": {"n": len(extra_tokens), "p50": _pct(extra_tokens, 0.5),
+                                           "min": min(extra_tokens) if extra_tokens else None,
+                                           "max": max(extra_tokens) if extra_tokens else None},
+            "by_trigger": dict(sorted(by.items()))}
+
+
+USEFUL_BY_MS = 4000
+
+
+def useful_replies(records: list[dict[str, Any]], actions: dict[str, str], agent_id: str = ROBOT,
+                   by_ms: int = USEFUL_BY_MS) -> dict[str, Any]:
+    """S2c (the Sprint 2c Windows review: a faster, incomplete answer must not pass as success): of the agent's
+    decisions on addressed speech (FN1 holds apart), how many produced a useful reply: no fallback, a SPEAK among
+    its executed requests (``actions``: action_request_id to action, from sidecar_sent.jsonl), and done within
+    ``by_ms`` counting the repair. Beside it, what the budget cost: answers cut at the cap, salvaged (their actions
+    used, something lost), repaired, and fallbacks."""
+    rows = [r for r in records if r.get("agent_id") == agent_id and r.get("model_calls")
+            and trigger_class(r.get("triggers")) == "addressed"
+            and not (r.get("fallback") and r["fallback"].get("reason") == "FN1_HELD")]
+    useful = 0
+    counts = {"cut_at_cap": 0, "salvaged": 0, "repaired": 0, "fallback": 0, "no_speech": 0, "late": 0}
+    for r in rows:
+        calls = r["model_calls"]
+        spent, done = 0, None
+        for c in calls:
+            spent += (c.get("timings") or {}).get("total_ms") or 0
+            if c.get("outcome") == "VALID":
+                done = spent
+                break
+        counts["cut_at_cap"] += any(c.get("cut_at_cap") for c in calls)
+        counts["salvaged"] += any(c.get("salvaged") for c in calls)
+        counts["repaired"] += len(calls) > 1
+        speaks = any(actions.get(rid) == "SPEAK" for rid in r.get("action_request_ids") or [])
+        if r.get("fallback"):
+            counts["fallback"] += 1
+        elif not speaks:
+            counts["no_speech"] += 1
+        elif done is None or done > by_ms:
+            counts["late"] += 1
+        else:
+            useful += 1
+    return {"addressed_decisions": len(rows), "useful_by_ms": by_ms, "useful": useful,
+            "useful_share": useful / len(rows) if rows else None, **counts}
+
+
+def sent_actions(folder: Any) -> dict[str, str]:
+    """action_request_id to action, from a run folder's sidecar_sent.jsonl."""
+    from pathlib import Path   # noqa: PLC0415
+    out = {}
+    for env in _jsonl(Path(folder) / "sidecar" / "sidecar_sent.jsonl"):
+        p = env.get("payload") or {}
+        if env.get("type") == "agent.action_request" and p.get("action_request_id"):
+            out[p["action_request_id"]] = p.get("action")
+    return out
+
+
+CENSOR_TIMEOUT_PERCENT = 5   # S2-5: above this share of timeouts a p95 is the deadline, not a latency
+
+
+def timeouts_censor(timeouts: int | None, calls: int | None) -> bool:
+    """S2-5 on the raw counts (never a rounded share): more than 5% of calls timed out."""
+    return bool(calls) and (timeouts or 0) * 100 > calls * CENSOR_TIMEOUT_PERCENT
+
+
 def npc_breakdown(records: list[dict[str, Any]], deadlines_ms: dict[str, int] | None = None,
                   agent_id: str = ROBOT) -> dict[str, Any]:
     """G4d (B2): the NPCs' model calls by tier (everyone but ``agent_id``): calls, timeouts and their
@@ -235,8 +387,12 @@ def npc_breakdown(records: list[dict[str, Any]], deadlines_ms: dict[str, int] | 
             row["_t"].append((c.get("timings") or {}).get("total_ms"))
     for tier, row in out.items():
         t = row.pop("_t")
-        row.update(timeout_share=round(row["timeouts"] / row["calls"], 3) if row["calls"] else None,
-                   total_ms_p50=_pct(t, 0.5), total_ms_p95=_pct(t, 0.95), deadline_ms=deadlines_ms.get(tier))
+        # S2c (the Sprint 2c Windows review: C1's p95 printed as 2,996 ms with 40% of its calls timed out): a tier
+        # with more than 5% timeouts, on the raw counts, has no p95; it is censored at its deadline (S2-5).
+        censored = timeouts_censor(row["timeouts"], row["calls"])
+        row.update(timeout_share=row["timeouts"] / row["calls"] if row["calls"] else None, p95_censored=censored,
+                   total_ms_p50=_pct(t, 0.5), total_ms_p95=None if censored else _pct(t, 0.95),
+                   deadline_ms=deadlines_ms.get(tier))
     return dict(sorted(out.items()))
 
 

@@ -86,6 +86,9 @@ class ModelRequest:
     # message, so a hybrid or sliding-window model can reuse it (llama-server makes its context
     # checkpoints at message starts). The prompt hash is the whole prompt's either way.
     prefix: str | None = None
+    # Sprint 2b: a streaming provider's progress (S2c: first_content_ms, content_chunks, server_tokens), read by the
+    # gateway even after a deadline cancelled the call. Never part of the prompt.
+    progress: dict[str, Any] | None = None
 
 
 @dataclass
@@ -465,10 +468,14 @@ class ModelGateway:
     async def _one(self, request: ModelRequest, deadline_ms: int, background: bool = False,
                    label: dict[str, Any] | None = None) -> tuple[ModelResponse | None, dict[str, Any]]:
         started = time.perf_counter()
+        started_unix_ms = round(time.time() * 1000)
         response: ModelResponse | None = None
         outcome, error = "VALID", None
         queue_ms = 0
         from .scheduler import Dropped   # noqa: PLC0415
+
+        if getattr(self.provider, "stream", False):
+            request.progress = {"content_chunks": 0, "first_content_ms": None, "server_tokens": None}
 
         try:
             async with asyncio.timeout(deadline_ms / 1000):
@@ -531,6 +538,17 @@ class ModelGateway:
             call["cut_at_cap"] = request.max_tokens       # G5a C4 (D-147): the engine stopped at this cap
         if self.activity is not None:
             call["other_server_busy_ms"] = self.activity.other_busy_ms(self.server or "?", started, time.perf_counter())
+        if request.progress is not None:
+            # Sprint 2b: how far the model got, also when the deadline cancelled it: time to the first content from
+            # the provider's start (so it excludes the queue) and the content chunks streamed before the end or the
+            # cancellation. S2c (the S2b Windows review): chunks are not tokens; server_tokens is the server's own
+            # count when a chunk carried one (null when the call was cancelled before any did).
+            call["stream"] = {"first_content_ms": request.progress.get("first_content_ms"),
+                              "content_chunks": int(request.progress.get("content_chunks", 0)),
+                              "server_tokens": request.progress.get("server_tokens")}
+        # S2c: the call on the wall clock (Unix ms), so frames can be set beside actual call intervals on a common
+        # clock (the S2b Windows review: spans estimated from decision ticks were approximate).
+        call["wall"] = {"started_unix_ms": started_unix_ms, "ended_unix_ms": started_unix_ms + total_ms}
         recent = self.recent_totals.setdefault(request.tier, [])
         recent.append(total_ms)
         del recent[:-8]

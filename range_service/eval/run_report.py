@@ -52,18 +52,25 @@ def _pct(values: list[float], q: float) -> float | None:
     return round(vals[min(len(vals) - 1, int(q * (len(vals) - 1) + 0.5))], 2)
 
 
+def warm_up_frames(frames: list[float], warm_up_ms: float = 1000) -> int:
+    """How many frames the first second of rendering takes (loading, not pacing). One cut for the overall frame
+    summary and for frames beside calls (the Sprint 2c Windows review: they used different cuts)."""
+    skip, total = 0, 0.0
+    for f in frames:
+        if total >= warm_up_ms:
+            break
+        total += float(f)
+        skip += 1
+    return skip
+
+
 def frame_summary(path: Path) -> dict[str, Any]:
     """Frame pacing from Godot's frames.json (the first second is skipped: loading, not pacing)."""
     if not path.is_file():
         return {"available": False, "reason": "no frames.json (run without --frame-stats, or Godot did not finish)"}
     data = json.loads(path.read_text(encoding="utf-8"))
     frames = [float(f) for f in data.get("frame_ms", [])]
-    skip, total = 0, 0.0
-    for f in frames:
-        if total >= 1000:
-            break
-        total += f
-        skip += 1
+    skip = warm_up_frames(frames)
     body = frames[skip:]
     spike_ms = FRAME_PERIOD_MS * SPIKE_FACTOR
     p95 = _pct(body, 0.95)
@@ -80,11 +87,119 @@ def frame_summary(path: Path) -> dict[str, Any]:
         "display_server": data.get("display_server"), "rendering_method": data.get("rendering_method"),
         "window_size": data.get("window_size"), "max_fps": data.get("max_fps"), "vsync_mode": data.get("vsync_mode"),
         "godot_video_mem_peak_mib": data.get("godot_video_mem_peak_mib"),
+        # Sprint 2b: frames while the window had no focus (Windows may throttle a background window).
+        "unfocused_share": round(int(data.get("unfocused_frames") or 0) / len(frames), 3) if frames and
+        "unfocused_frames" in data else None,
         # G4a: the layer viewer's state during the run (closed, open), seconds open, panel redraws.
         "viewer_mode": data.get("viewer_mode"), "viewer_open_s": data.get("viewer_open_s"),
         "viewer_draws": data.get("viewer_draws"),
         "note": "headless: no rendering, frame times show the simulation loop only" if headless else None,
     }
+
+
+WARM_UP_MS = 1000          # the first second of the frame timeline is loading
+MIN_BIN_FRAMES = 100       # S2c: a bin with fewer frames than this cannot carry a p95 comparison
+FOCUS_MAX_UNFOCUSED = 0.01  # S2c: above this share of unfocused frames the comparison is not comparable
+
+
+def _timeline_problem(at: list[Any], frames: list[Any]) -> str | None:
+    """Why a frame timeline cannot be set beside calls, or None. The S2b Windows review: every frame time was -1 in
+    all 35 stock rendered runs (FrameStats.world was never set on the scenario path) and the comparison was still
+    reported as available."""
+    if not frames:
+        return "no frames"
+    if len(at) != len(frames):
+        return "the frame times and frame lengths differ in count"
+    good = [t for t in at if isinstance(t, (int, float)) and t >= 0]
+    if not good:
+        return "no usable frame times (all unset)"
+    if any(b < a for a, b in zip(good, good[1:])):
+        return "the frame times go backwards"
+    if not any(t >= good[0] + WARM_UP_MS for t in good):
+        return "no usable frame times after the warm-up"
+    return None
+
+
+def frames_beside_calls(path: Path, records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Sprint 2b (measurement only; S2c corrections): frame times while a model call was in flight against frames
+    between calls, for Robot R's calls and the NPCs'. Kept apart from the run's overall frame statistics, with the
+    same warm-up cut (``warm_up_frames``).
+
+    - ``clock: WALL``: each frame's wall-clock time against each call's actual wall-clock start and end;
+      ``SIM_ESTIMATE``: older records without ``wall`` (approximate);
+    - ``available: False`` with a reason when the timeline is empty or invalid;
+    - per side, ``status`` OK only when at least one call overlaps the sampled frames and both bins hold
+      ``MIN_BIN_FRAMES``; else INCONCLUSIVE with the reason (the Sprint 2c Windows review: a call wholly outside the
+      frames still read as available, with no frame inside any call);
+    - ``comparable``: Robot R's side OK and the window focused (at most ``FOCUS_MAX_UNFOCUSED`` of frames without
+      focus); ``focus`` says which."""
+    if not path.is_file():
+        return {"available": False, "reason": "no frames.json"}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    frames = data.get("frame_ms") or []
+    wall_at = data.get("frame_unix_ms") or []
+    calls = [(r, c) for r in records for c in (r.get("model_calls") or [])]
+    use_wall = bool(wall_at) and bool(calls) and all(isinstance(c.get("wall"), dict) for _, c in calls)
+    at = wall_at if use_wall else (data.get("frame_sim_ms") or [])
+    if not at and not use_wall:
+        return {"available": False, "reason": "frames.json has no frame times (an older build)"}
+    problem = _timeline_problem(at, frames)
+    if problem:
+        return {"available": False, "reason": problem}
+    spans: dict[str, list[tuple[float, float]]] = {"robot_r": [], "npc": []}
+    for r in records:
+        t = 0.0
+        start = float(r.get("based_on_tick_id") or 0) * 1000 / 60
+        who = "robot_r" if r.get("agent_id") == "robot_r" else "npc"
+        for c in r.get("model_calls") or []:
+            if use_wall:
+                w = c["wall"]
+                spans[who].append((float(w["started_unix_ms"]), float(w["ended_unix_ms"])))
+                continue
+            total = float((c.get("timings") or {}).get("total_ms") or 0)
+            spans[who].append((start + t, start + t + total))
+            t += total
+    skip = warm_up_frames(frames)
+    sampled = [(float(f), t) for f, t in list(zip(frames, at))[skip:] if t >= 0]
+    lo, hi = (sampled[0][1], sampled[-1][1]) if sampled else (None, None)
+    unfocused = data.get("unfocused_frames")
+    share = int(unfocused) / len(frames) if unfocused is not None and frames else None
+    focus = "UNKNOWN" if share is None else "FOCUSED" if share <= FOCUS_MAX_UNFOCUSED else "UNFOCUSED"
+    out: dict[str, Any] = {"available": True, "clock": "WALL" if use_wall else "SIM_ESTIMATE",
+                           "warm_up_frames": skip, "focus": focus, "unfocused_share": share}
+    for who, ss in spans.items():
+        ss.sort()
+        overlapping = [s for s in ss if lo is not None and s[1] >= lo and s[0] <= hi]
+        inside, outside = [], []
+        for f, t in sampled:
+            (inside if any(a <= t <= b for a, b in overlapping) else outside).append(f)
+        reason = ("no call overlaps the sampled frames" if not overlapping else
+                  f"fewer than {MIN_BIN_FRAMES} frames in a bin" if min(len(inside), len(outside)) < MIN_BIN_FRAMES
+                  else None)
+        out[who] = {"calls": len(ss), "calls_overlapping": len(overlapping),
+                    "in_calls": {"frames": len(inside), "p95_ms": _pct(inside, 0.95)},
+                    "between": {"frames": len(outside), "p95_ms": _pct(outside, 0.95)},
+                    "status": "OK" if reason is None else "INCONCLUSIVE", "reason": reason}
+    out["comparable"] = out["robot_r"]["status"] == "OK" and focus == "FOCUSED"
+    return out
+
+
+def gpu_memory_and_util(exe: str) -> tuple[int | None, int | None]:
+    """(memory used MiB, utilisation %) on the first GPU from one nvidia-smi query; None where unreadable."""
+    import subprocess   # noqa: PLC0415
+    try:
+        out = subprocess.run([exe, "--query-gpu=memory.used,utilization.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None, None
+    return parse_mem_util(out)
+
+
+def parse_mem_util(out: str) -> tuple[int | None, int | None]:
+    parts = [x.strip() for x in (out.strip().splitlines() or [""])[0].split(",")]
+    mem = int(parts[0]) if parts and parts[0].isdigit() else None
+    util = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
+    return mem, util
 
 
 class VramSampler:
@@ -93,19 +208,23 @@ class VramSampler:
     def __init__(self, every_s: float = 1.0) -> None:
         self.every_s = every_s
         self.samples: list[int] = []
+        self.util: list[int] = []                 # sprint 2b: GPU utilisation %, the same samples
         self.reason: str | None = None
         self._task: asyncio.Task | None = None
 
     async def _loop(self) -> None:
-        from range_service.eval.bakeoff import _smi, gpu_memory_used_mib   # noqa: PLC0415
+        from range_service.eval.bakeoff import _smi   # noqa: PLC0415
 
-        if _smi() is None:
+        exe = _smi()
+        if exe is None:
             self.reason = "nvidia-smi not found (no NVIDIA GPU or driver)"
             return
         while True:
-            value = await asyncio.to_thread(gpu_memory_used_mib)
-            if value is not None:
-                self.samples.append(value)
+            mem, util = await asyncio.to_thread(gpu_memory_and_util, exe)
+            if mem is not None:
+                self.samples.append(mem)
+            if util is not None:
+                self.util.append(util)
             await asyncio.sleep(self.every_s)
 
     def start(self) -> None:
@@ -119,8 +238,12 @@ class VramSampler:
     def summary(self) -> dict[str, Any]:
         if not self.samples:
             return {"peak_mib": None, "samples": 0, "reason": self.reason or "no sample could be read"}
+        u = sorted(self.util)
         return {"peak_mib": max(self.samples), "first_mib": self.samples[0], "samples": len(self.samples),
-                "every_s": self.every_s, "what": "total GPU memory in use (all processes: Godot and both model servers)"}
+                "every_s": self.every_s, "what": "total GPU memory in use (all processes: Godot and both model servers)",
+                # Sprint 2b: how busy the GPU was (nvidia-smi utilization.gpu, % of the sample period with a kernel running).
+                "util_pct": {"p50": u[len(u) // 2], "p95": u[min(len(u) - 1, int(0.95 * len(u)))], "max": u[-1],
+                             "at_95_or_more": round(sum(1 for x in u if x >= 95) / len(u), 3)} if u else None}
 
 
 _CLOSING = re.compile(r"\b(bye|goodbye|see you|excuse me|sorry|i need to go|i have to go|be right back|"

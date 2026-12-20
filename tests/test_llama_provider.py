@@ -271,3 +271,104 @@ def test_stand_in_command_line_needs_a_key(monkeypatch, capsys):
     monkeypatch.setenv(standin.KEY_ENV, "short")
     assert standin.main([]) == 2
     assert os.environ[standin.KEY_ENV] == "short"
+
+
+# ---------- Sprint 2b: streaming, for time to first token and tokens before a cancellation ----------
+
+def test_a_streamed_answer_is_the_same_answer_with_its_first_token_timed(stand_in):
+    s = stand_in()
+    plain = decide(ModelGateway(LlamaProvider.attach(s.port, s.key, warm_up=False)))
+    provider = LlamaProvider.attach(s.port, s.key, warm_up=False)
+    provider.stream = True
+    streamed = decide(ModelGateway(provider))
+    assert streamed.actions == plain.actions and streamed.fallback is None
+    call = streamed.model_calls[0]
+    assert call["outcome"] == "VALID" and call["stream"]["first_content_ms"] is not None
+    # The stand-in sends one chunk per token, so here chunks and the server's count agree; on llama-server they
+    # need not (the S2b Windows review), which is why both are kept.
+    assert call["stream"]["content_chunks"] == call["generated_tokens"] > 1
+    assert call["stream"]["server_tokens"] in (None, call["generated_tokens"])
+    assert call["wall"]["ended_unix_ms"] >= call["wall"]["started_unix_ms"] > 1_700_000_000_000
+    assert call["timings"]["prefill_ms"] == round(12.5)            # the last event's timings, as without streaming
+    assert s.b.requests[-1]["stream"] is True and "stream" not in s.b.requests[0]
+    assert "stream" not in plain.model_calls[0]                     # off by default: the record is main's
+
+
+def test_a_cancelled_streamed_call_says_how_far_it_got(stand_in):
+    """The Sprint 2a Windows review: timed-out calls lacked a generated-token count. Streaming keeps it."""
+    s = stand_in()
+    s.b.token_ms = 60                                   # each 4-character delta 60 ms apart
+    provider = LlamaProvider.attach(s.port, s.key, warm_up=False)
+    provider.stream = True
+    gw = ModelGateway(provider, deadlines_ms={"FOCAL": 400})
+    result = decide(gw)
+    call = result.model_calls[0]
+    assert call["outcome"] == "TIMEOUT" and result.fallback is not None
+    assert call["stream"]["first_content_ms"] is not None and 2 <= call["stream"]["content_chunks"] <= 8
+
+
+def test_a_streamed_call_record_meets_the_decision_record_contract(stand_in):
+    """S2c: sprint 2b wrote a ``stream`` block the contract did not allow (model_call has no additional
+    properties), so every streamed record failed decision_record. The block and the wall-clock times are now in
+    the contract (optional, additive)."""
+    import json
+    from pathlib import Path
+    from range_service import contracts
+
+    s = stand_in()
+    provider = LlamaProvider.attach(s.port, s.key, warm_up=False)
+    provider.stream = True
+    call = decide(ModelGateway(provider)).model_calls[0]
+    root = Path(__file__).resolve().parents[1] / "contracts" / "examples" / "decision_record" / "valid"
+    record = json.loads((root / "model_decision.json").read_text(encoding="utf-8"))
+    record["model_calls"] = [dict(call, provider=record["model_calls"][0]["provider"])]
+    contracts.validate("decision_record", record)
+
+
+# ---------- S2c (FN-27): the tokenizer's name meets the decision-record contract ----------
+
+REAL_IDS = ("gemma4_12b_qat@0123456789ab", "qwen35_4b_q4km@a1b2c3d4e5f6")   # what inference.py builds: id@sha256[:12]
+
+
+def _record_with(tokenizer_name):
+    from range_service import contracts
+    root = Path(__file__).resolve().parents[1] / "contracts" / "examples" / "decision_record" / "valid"
+    record = json.loads((root / "model_decision.json").read_text(encoding="utf-8"))
+    record["context"]["tokenizer"] = tokenizer_name
+    return contracts.problems("decision_record", record)
+
+
+def test_real_model_tokenizer_names_meet_the_contract(stand_in):
+    """The Sprint 2c Windows review: all 742 context-bearing records of 22 real runs failed, because the name held an
+    @ (every catalog id carries its revision) and the fallback a +. The producer's own names, live and fallen back,
+    focal and NPC shapes, now validate; the field's grammar stays narrow."""
+    from range_service.agents.llama import parse_tokenizer_name, tokenizer_name
+    s = stand_in()
+    for model_id in REAL_IDS:
+        live = ServerTokenizer(s.port, s.key, model_id)
+        assert live.count("one two") == 2 and live.name == f"llama_tokenize:{model_id}"
+        assert _record_with(live.name) == []
+        dead = ServerTokenizer(1, s.key, model_id)
+        dead.count("a b c")
+        assert dead.name == f"llama_tokenize:{model_id}+approx_fallback" and _record_with(dead.name) == []
+    # The fallback flag on an id without a revision; the longest model id the grammar takes, with both parts.
+    assert _record_with(tokenizer_name("llama", True)) == []
+    longest = tokenizer_name("m" * 80 + "@" + "f" * 64, True)
+    assert longest == "llama_tokenize:" + "m" * 64 + "@" + "f" * 12 + "+approx_fallback" and _record_with(longest) == []
+    # Anything else is reduced to the grammar by the producer, never written as is.
+    assert tokenizer_name("Weird Model:v2@XYZ") == "llama_tokenize:weird_model_v2"
+    # Negative controls: the contract still refuses malformed names (spaces, upper case, a stray separator, junk).
+    for bad in ("llama_tokenize:Weird Model", "llama_tokenize:model@rev:1", "llama_tokenize:a@0123456789abc",
+                "approx_chars_v1+approx_fallback", "tokenizer", "llama_tokenize:", "llama_tokenize:m+approx"):
+        assert any(p.path == "$.context.tokenizer" for p in _record_with(bad)), bad
+    # Names recorded before S2c read back: the base was cut at 60 characters, so a revision can be short.
+    old = ("llama_tokenize:" + "x" * 40 + "@0123")[:60] + "+approx_fallback"
+    assert _record_with(old) == [] and parse_tokenizer_name(old) == {
+        "kind": "MODEL", "model": "x" * 40, "revision": "0123", "fallback": True}
+    assert parse_tokenizer_name("approx_chars_v1")["kind"] == "ESTIMATE"
+
+
+def test_one_bad_field_gives_one_diagnostic_with_its_path():
+    """The review: a nullable context failed twice, the second message dumping the whole context."""
+    found = _record_with("Bad Name!")
+    assert [p.path for p in found] == ["$.context.tokenizer"] and len(str(found[0])) < 300

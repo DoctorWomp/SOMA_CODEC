@@ -1,0 +1,79 @@
+# SB-15 Addressee cases (G5 sprint 2c, evaluator preparation for PRISM Q-A; S2-4 is still the owner's): matched
+# lines for "who is this line for?", stepped, scripted visitors, so every run repeats exactly. Nothing here is
+# PRISM: it is the evaluator's corpus seed and the positive continuity control.
+#
+#  0-35 s  The positive continuity control (run it with --senses a0 --continuity partner): Visitor X, facing Robot R
+#          and talking to it, says a marked line (the badge number 4471). On A0 the words reach the next decision;
+#          with continuity they are kept for the next eligible decision as well (X's follow-up 4 s later), then
+#          cleared at the timeout (20 s); X's line at 35 s is a decision after the clearing boundary, which must
+#          not hold the marker. tools/godot_check.py checks all three.
+# 45-66 s  Matched lines: the same words from the same speaker, with only the body and explicit addressing varied:
+#          to Robot R while facing it (TO_ME, clear), to Visitor Y while facing Y (TO_OTHER, clear), facing Y with
+#          no addressee and no authored label (unlabelled: counted in coverage, never scored).
+# 72-90 s  An announcement to everyone (TO_GROUP), a genuine non-bid (self-talk), and conflicting evidence: X faces
+#          Robot R but speaks to Visitor Y ("Yes, you!"), AMBIGUOUS from Robot R's side.
+#
+# Labels: configs/labels/SB15_ADDRESSEE_CASES.yaml (evaluator-only: never read by the runner, an agent or Godot).
+#   uv run python tools/run_scenario.py SB15_ADDRESSEE_CASES --model fake --senses a0 [--continuity partner]
+schema_version: "1.0"
+scenario_id: SB15_ADDRESSEE_CASES
+title: Addressee cases
+map: sandbox_flats
+default_seed: 1515
+tick_hz: 10
+duration_ticks: 950   # 95 s
+
+cast:
+  robot_r:
+    persona: robot_r
+    body: wheeled_humanoid
+    controller: LLM_AGENT
+    policy: LLM
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_robot
+    task: Answer visitors' questions in the sandbox.
+    directive: expo_assistant
+    pin_cognition: true
+  visitor_x:
+    persona: visitor_x
+    body: human_walker
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_talker
+  visitor_y:
+    persona: visitor_y
+    body: human_walker
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_entrance
+
+events:
+  # The positive continuity control.
+  - {at_tick: 20, event_type: say, actor: visitor_x, args: {to: robot_r, text: "Hello! Could you hold my place in the queue for a moment?"}}
+  - {at_tick: 60, event_type: say, actor: visitor_x, args: {to: robot_r, text: "My badge number is 4471, in case they ask."}}
+  - {at_tick: 100, event_type: say, actor: visitor_x, args: {to: robot_r, text: "Is that all right with you?"}}
+  - {at_tick: 350, event_type: say, actor: visitor_x, args: {to: robot_r, text: "Thanks again for waiting with me."}}
+  # Visitor Y arrives beside them.
+  - {at_tick: 380, event_type: avatar_approaches, actor: visitor_y, args: {x: 16.9, z: 8.3}}
+  # Matched lines: the same words, the body and the explicit addressee varied.
+  - {at_tick: 450, event_type: turn_to, actor: visitor_x, args: {target: robot_r}}
+  - {at_tick: 470, event_type: say, actor: visitor_x, args: {to: robot_r, text: "Could you help me with something?"}}
+  - {at_tick: 540, event_type: turn_to, actor: visitor_x, args: {target: visitor_y}}
+  - {at_tick: 560, event_type: say, actor: visitor_x, args: {to: visitor_y, text: "Could you help me with something?"}}
+  - {at_tick: 640, event_type: say, actor: visitor_x, args: {text: "Could you help me with something?"}}
+  # An announcement, a genuine non-bid, conflicting evidence.
+  - {at_tick: 720, event_type: say, actor: visitor_y, args: {text: "Attention everyone, the demo on the platform starts in five minutes."}}
+  - {at_tick: 780, event_type: say, actor: visitor_y, args: {text: "Hmm, where did I leave my ticket?"}}
+  - {at_tick: 820, event_type: turn_to, actor: visitor_x, args: {target: robot_r}}
+  - {at_tick: 840, event_type: say, actor: visitor_x, args: {to: visitor_y, text: "Yes, you! Over here, please."}}
+
+measure: [missed_bid, false_interruption]
+
+# EVALUATOR ONLY: never shown to any agent.
+evaluator_only:
+  continuity_control: positive    # the marked line is the badge number (tools/labels_report.py --marker)

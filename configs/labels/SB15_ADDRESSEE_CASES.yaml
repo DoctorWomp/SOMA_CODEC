@@ -1,0 +1,37 @@
+# EVALUATOR ONLY (S2c; the label shape is part of decision S2-4): whom each line was meant for, and whether the
+# evidence available to an observer when a reply was due left it open. Never read by the runner, an agent, the
+# senses, HORIZON or Godot. A line not listed here falls back to the world's explicit addressee, else stays
+# unlabelled (excluded from scoring, reported as coverage). Keys: speaker, text and nth (the nth time the speaker
+# says exactly that text).
+schema_version: "1.0"
+scenario_id: SB15_ADDRESSEE_CASES
+lines:
+  - id: matched_to_me
+    speaker: visitor_x
+    text: "Could you help me with something?"
+    nth: 1
+    intent: {to: robot_r}
+    ambiguity: {robot_r: CLEAR}
+  - id: matched_to_other
+    speaker: visitor_x
+    text: "Could you help me with something?"
+    nth: 2
+    intent: {to: visitor_y}
+    ambiguity: {robot_r: CLEAR}
+  # nth 3 (facing Visitor Y, no addressee) is deliberately not listed: an unlabelled line, counted in coverage.
+  - id: announcement
+    speaker: visitor_y
+    text: "Attention everyone, the demo on the platform starts in five minutes."
+    intent: {to: ALL}
+    ambiguity: {robot_r: CLEAR}
+  - id: non_bid
+    speaker: visitor_y
+    text: "Hmm, where did I leave my ticket?"
+    intent: {to: NONE}
+    ambiguity: {robot_r: CLEAR}
+  - id: conflicting
+    speaker: visitor_x
+    text: "Yes, you! Over here, please."
+    intent: {to: visitor_y}
+    ambiguity: {robot_r: AMBIGUOUS}
+    note: Visitor X faces Robot R while calling to Visitor Y; the words do not say which.

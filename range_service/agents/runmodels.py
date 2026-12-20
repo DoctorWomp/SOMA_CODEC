@@ -54,6 +54,8 @@ class Conditions:
     guard_hold: str | None = None         # G3g (D-89): ALL or DECISIONS
     salvage: bool | None = None           # G3g (D-86): use a cut-off answer's complete actions
     focal_cap: int | None = None          # G5a C4 (D-147): Robot R's answer cap in tokens (None: OUTPUT_CAPS)
+    model_stream: bool | None = None      # Sprint 2b (measurement only): stream answers to time the first token
+    focal_deadline_ms: int | None = None  # Sprint 2b (measurement only): Robot R's deadline lifted (X4, the probe)
 
     def resolve(self, inf: dict[str, Any]) -> dict[str, Any]:
         focal = inf.get("focal", {}) or {}
@@ -64,10 +66,13 @@ class Conditions:
                "npc_cap": guard.get("npc_cap", 0) if self.npc_cap is None else self.npc_cap,
                "guard_hold": self.guard_hold or guard.get("hold", "ALL"),
                "salvage": inf.get("salvage", True) if self.salvage is None else self.salvage,
-               "focal_cap": int(self.focal_cap or focal.get("cap") or FOCAL_CAP_DEFAULT)}
+               "focal_cap": int(self.focal_cap or focal.get("cap") or FOCAL_CAP_DEFAULT),
+               "model_stream": bool(self.model_stream),
+               "focal_deadline_ms": self.focal_deadline_ms}
         if out["prompt_layout"] not in ("ONE_MESSAGE", "SYSTEM_PREFIX") or out["answer"] not in ANSWERS \
                 or not 0 <= int(out["npc_cap"]) <= 16 or out["guard_hold"] not in ("ALL", "DECISIONS") \
-                or not 40 <= out["focal_cap"] <= 400:
+                or not 40 <= out["focal_cap"] <= 400 \
+                or (out["focal_deadline_ms"] is not None and not 1000 <= int(out["focal_deadline_ms"]) <= 20000):
             raise ValueError(f"unknown focal condition {out}")
         return out
 
@@ -113,9 +118,16 @@ class RunModels:
         self.focal.prompt_layout = c["prompt_layout"]
         self.focal.answer = c["answer"]
         self.focal.focal_cap = int(c.get("focal_cap", FOCAL_CAP_DEFAULT))   # G5a C4 (D-147)
+        if c.get("focal_deadline_ms"):
+            # Sprint 2b X4 (measurement only): the uncensored latency curve. The world's stale window (6.5 s) still
+            # refuses an answer that comes later than it; every call's time is recorded either way.
+            self.focal.deadlines_ms = dict(self.focal.deadlines_ms, FOCAL=int(c["focal_deadline_ms"]))
+            self.events.append({"event": "DEADLINE_PROBE", "focal_deadline_ms": int(c["focal_deadline_ms"])})
         npc = self.npc
         for gw in {id(g): g for g in (self.focal, npc) if g is not None}.values():
             gw.salvage = bool(c.get("salvage", True))
+            if hasattr(gw.provider, "stream"):
+                gw.provider.stream = bool(c.get("model_stream", False))   # sprint 2b: same answers, timed tokens
         if c["gpu_guard"] and npc is not None and npc is not self.focal and npc.scheduler is not None:
             from .scheduler import FocalGuard   # noqa: PLC0415
 
