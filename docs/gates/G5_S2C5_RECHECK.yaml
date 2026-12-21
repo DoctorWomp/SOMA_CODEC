@@ -12,9 +12,10 @@
 # Proposals stay proposals; nothing here approves anything or changes a default.
 checklist_id: G5_S2C5
 title: "G5 sprint 2c recheck 5: A0 bound to evidence windows, keys validated, a rating batch final only when complete"
-reviewed_sha: HEAD
+reviewed_sha: 00d70fe
 
 preconditions:
+  at_sha: {kind: git_contains, sha: 00d70fe}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
 
@@ -22,7 +23,7 @@ items:
   - id: check
     kind: AUTO
     title: "Every check"
-    requires: [clean, godot]
+    requires: [at_sha, clean, godot]
     command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
     timeout_s: 7200
     accept: [{exit: 0}]
@@ -30,7 +31,7 @@ items:
   - id: controls
     kind: AUTO
     title: "The review's S2c4 controls on this head"
-    requires: [clean]
+    requires: [at_sha]
     command: ["uv", "run", "python", "docs/gates/S2c4_review/S2c4_Controls.py"]
     timeout_s: 300
     accept: [{exit: 0}]
