@@ -2186,6 +2186,11 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Small samples:** false engagement's exact one-sided 95% upper bound is reported; a point estimate within 5% whose bound is not is INCONCLUSIVE (FALSE_ENGAGEMENT_UNDERPOWERED): 0 of 10 shows nothing; 0 of 59 is the least that clears 5%.
 - **A0:** the comparison needs `matched_baseline(...)`: the baseline's effective miss with the opportunities, observers, deadline and scorer version it was computed on. A bare number, or a baseline on other lines, is INCONCLUSIVE (A0_UNMATCHED). `reasons` names every INCONCLUSIVE cause.
 - **Tests:** `tests/test_utterance_labels.py`.
+- **Amended (2026-12-20, the S2c3 review; scorer `reads_v4`; still PROPOSED):**
+  - **The evidence clock** comes from the observer's own packet: `utterance_labels` adds `available_ms` from `first_delivery` (the first packet delivered to that observer carrying the line; 17 to 100 ms after emission in the review's 24 archives). A line no packet carried is NO_EVIDENCE: no credit, coverage fails, and emission is never substituted. The deadline still runs from the line's time (4 s); both boundaries are inclusive and tested.
+  - **Keys:** the run and the scene must be explicit (`utterance_labels(..., run=, scene=)`). A missing run is RUN_KEY_MISSING; a missing scene is SCENE_KEY_MISSING (a scene never falls back to a run: 59 runs of one script are one scene).
+  - **A0 evidence:** `matched_baseline` keeps the baseline's own record per clear positive and is `complete` only when each is a READ or a VERIFIED_ABSENCE (`{"absent_through_ms": t}` with t at or past the deadline). An empty, malformed or partial baseline is A0_INCOMPLETE: no comparison, never a 100% miss rate to beat. A hard failure on another gate still stands.
+  - **Tests frozen before any reader is tuned:** `tests/test_utterance_labels.py` (both clock boundaries, the packet join, the empty, malformed and partial baselines, verified absence, scene and run keys) and the review's `S2c3_Probe.py` in `tests/test_s2a_review_probes.py`.
 
 ## D-192 — Promotion checks the control as well as the candidate; validation states how many runs it expected and that model runs hold their records
 **Status:** PROPOSED (2026-12-20), the S2c2 recheck. Amends D-189 and D-187.
@@ -2193,6 +2198,10 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Promotion** (`ab_runs.batch_record`): the review fed a candidate at 500 MiB against a control at 3,000 MiB and got BETTER, eligible. Now each candidate's `default_change` also needs the control complete, its load measured and below the baseline, its sample large enough, and the same scenario, rendering and render settings; otherwise CONTROL_INCOMPLETE, CONTROL_UNDER_LOAD, CONTROL_LOAD_UNKNOWN, CONTROL_SAMPLE_TOO_SMALL or SETTINGS_DIFFER. The comparison itself is kept as evidence.
 - **Validation** (`tools/validate_run.py`): `--expect N` fails when the folders found are not exactly N; `--require-records` fails a model run without decision records and prompts (a folder holding one valid journal line passed). Journal-only validation stays available without the flag.
 - **Tests:** `tests/test_ab_runs_complete.py`, `tests/test_validate_run.py`.
+- **Amended (2026-12-20, the S2c3 review; still PROPOSED):**
+  - `validate_run.py` counts each canonical folder once: two patterns naming one run had passed `--expect 2`.
+  - Checklist items may be `opt_in` and then run only when named with `--only`. The budget comparison and its blind ratings moved to their own opt-in checklist (`G5_S2C_BUDGET.yaml`), so `G5_S2C3_RECHECK.yaml` selects exactly its four items.
+  - `rate_batch.py` gives the key (which folder, so which arm) only once every window has closed, retries included.
 
 ## D-193 — The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read
 **Status:** PROPOSED (2026-12-20), the S2c2 recheck. Amends D-190. Measures only.

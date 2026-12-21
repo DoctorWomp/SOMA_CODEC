@@ -12,8 +12,8 @@
 #   escort_reread    PASS (a measure): the recheck's natural escort re-read with the new partition; expected about
 #                    "boundary RULE_ARRIVED at 40700 ms; moves before 0, crossing 1, after 1, unlinked 0" and the first
 #                    move's evidence 40100, dispatched 42000, executed 42066
-# Nothing here changes a default; the guard stays off. The budget comparison runs only once the owner approves it:
-# then run the budget item alone (--only budget) on a clean baseline, and the blind ratings after it.
+# Nothing here changes a default; the guard stays off. S2c3 (the review): the budget comparison and its blind ratings
+# moved to their own opt-in checklist, G5_S2C_BUDGET.yaml, so this one selects exactly the four items above.
 checklist_id: G5_S2C3
 title: "G5 sprint 2c recheck 3: the scorer's clock, both arms checked, escort partition, explicit validation"
 reviewed_sha: 22010b4
@@ -60,34 +60,10 @@ items:
     timeout_s: 300
     accept: [{exit: 0}]
 
-  - id: budget
-    kind: AUTO
-    title: "Only after the owner approves it: budget_200 against budget_90, 10 runs each, counterbalanced"
-    requires: [at_sha, godot, llama, gpu]
-    timing: true
-    command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "budget_200", "budget_90", "--runs", "10",
-              "--counterbalance", "--batch", "s2c_budget_{stamp}"]
-    timeout_s: 9000
-    accept: [{exit: 0}]
-    collect: ["results/ab/s2c_budget_{stamp}.json", "results/ab/s2c_budget_{stamp}.md"]
-    report_from: "results/ab/s2c_budget_{stamp}.json"
-    report: [arms.budget_200.performance.verdict_code, arms.budget_200.performance.fallback_decisions,
-             arms.budget_200.performance.eligible_decisions, arms.budget_200.diagnosis.useful_replies,
-             arms.budget_90.performance.verdict_code, arms.budget_90.performance.fallback_decisions,
-             arms.budget_90.performance.eligible_decisions, arms.budget_90.diagnosis.useful_replies,
-             arms.budget_90.default_change.eligible, arms.budget_90.default_change.missing,
-             arms.budget_90.load.under_load]
-
-  - id: ratings
-    kind: OWNER
-    title: "Blind ratings of the budget runs"
-    look_for: >-
-      after the budget item: uv run python tools/rate_batch.py with the batch's run folders (blind, D-129). Rate
-      whether each of Robot R's replies was useful and complete, without knowing the arm.
-
   - id: approve
     kind: OWNER
     title: "The decisions in G5_S2C_PLAN.md §11.6"
     look_for: >-
-      D-183 to D-193; S2-4 with D-191's scorer; the budget comparison; the escort conditions; S2-6 with the blind
-      BET-ACK ratings locked before any VIS study; the VIS-0 plan. Nothing changes a default.
+      D-183 to D-193 (D-191 and D-192 amended by the S2c3 review); S2-4 with the scorer's frozen tests; the budget
+      comparison (G5_S2C_BUDGET.yaml); the escort conditions; S2-6 with the blind BET-ACK ratings locked before any VIS
+      study; the VIS-0 plan (D-194). Nothing changes a default.

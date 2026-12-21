@@ -29,3 +29,12 @@ def test_expect_refuses_a_different_number_of_folders(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert vr.main(["a_*", "--expect", "2"]) == 0
     assert vr.main(["a_*", "--expect", "3"]) == 1
+
+
+def test_the_same_folder_named_twice_counts_once(tmp_path, monkeypatch):
+    """The S2c3 review: two patterns matching one run passed --expect 2 as '2 run(s)'."""
+    _journal_only(tmp_path / "review_frames_1")
+    monkeypatch.chdir(tmp_path)
+    assert vr.runs_from(["review_frames_*", "*frames_1", str(tmp_path / "review_frames_1")]) == [Path("review_frames_1")]
+    assert vr.main(["review_frames_*", "*frames_1", "--expect", "2"]) == 1
+    assert vr.main(["review_frames_*", "*frames_1", "--expect", "1"]) == 0

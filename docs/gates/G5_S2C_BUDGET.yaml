@@ -1,0 +1,52 @@
+# The answer-budget comparison (G5_S2C_PLAN.md §11.2), PROPOSED: run it only after the owner approves it, on a clean GPU
+# baseline (no --allow-load). Its one AUTO item is opt-in: a plain run of this checklist runs nothing.
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2C_BUDGET.yaml --only budget
+#
+# budget_200 against budget_90: both streamed, the guard off and salvage on, only Robot R's output cap differs; 10 runs
+# per arm, counterbalanced. Read it on useful, complete replies (diagnosis.useful_replies) beside D-87, never latency
+# alone; 39 of 82 historical addressed answers used more than 90 tokens, so 90 is a stress test. If 90 loses substance,
+# 120 is the follow-up (another approval). Nothing here changes a default or is promoted automatically.
+#
+# Then the blind ratings: tools/rate_batch.py with the batch's run folders. Each window shows only "run i of N"; the
+# key (which folder, so which arm) is printed only after every window has closed, retries included (S2c3). The folder
+# names carry the arm: give the rater the shuffled list, not the names.
+checklist_id: G5_S2C_BUDGET
+title: "The answer-budget comparison (proposed; opt-in)"
+reviewed_sha: b039ec3
+
+preconditions:
+  at_sha: {kind: git_contains, sha: b039ec3}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  llama: {kind: llama_ready, models: [F3, N3]}
+  gpu: {kind: gpu_baseline, max_mib: 1024}
+
+items:
+  - id: budget
+    kind: AUTO
+    opt_in: true
+    title: "budget_200 against budget_90, 10 runs each, counterbalanced, clean baseline"
+    requires: [at_sha, clean, godot, llama, gpu]
+    timing: true
+    command: ["uv", "run", "python", "tools/ab_runs.py", "--arms", "budget_200", "budget_90", "--runs", "10",
+              "--counterbalance", "--batch", "s2c_budget_{stamp}"]
+    then: [["uv", "run", "python", "tools/validate_run.py", "--batch", "s2c_budget_{stamp}", "--expect", "20",
+            "--require-records"]]
+    timeout_s: 9000
+    accept: [{exit: 0}]
+    collect: ["results/ab/s2c_budget_{stamp}.json", "results/ab/s2c_budget_{stamp}.md"]
+    report_from: "results/ab/s2c_budget_{stamp}.json"
+    report: [arms.budget_200.performance.verdict_code, arms.budget_200.performance.fallback_decisions,
+             arms.budget_200.performance.eligible_decisions, arms.budget_200.diagnosis.useful_replies,
+             arms.budget_90.performance.verdict_code, arms.budget_90.performance.fallback_decisions,
+             arms.budget_90.performance.eligible_decisions, arms.budget_90.diagnosis.useful_replies,
+             arms.budget_90.default_change.eligible, arms.budget_90.default_change.missing,
+             arms.budget_90.load.under_load]
+
+  - id: ratings
+    kind: OWNER
+    title: "Blind ratings of the budget runs"
+    look_for: >-
+      uv run python tools/rate_batch.py with the batch's 20 run folders. Rate whether each of Robot R's replies was
+      useful and complete. The key is printed only when every window is closed.

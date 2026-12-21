@@ -6,8 +6,8 @@
 The runs are shuffled and each opens in the replay's rating mode (tools/view_run.py --rate) under a
 neutral label ("run 2 of 4"): the window never shows which folder, and so which arm, it is. Rate
 Robot R's lines (Up/Down, 1 👍, 2 👎, 3 unsure, Q-Y a reason after 👎), close the window, and the
-next run opens. Only after a run's ratings are saved (its window closed) does this tool say which
-run it was; at the end it prints every run's shares. Then compare the arms with
+next run opens. S2c3 (the review): the key (which run each label was, so which arm) is printed only once every
+window has closed, retries included, so no rating is made knowing an earlier run's arm; then every run's shares. Then compare the arms with
 ``tools/compare_runs.py``. Note: what the replay shows can still give an arm away (a model's way of
 speaking, a capability card naming the model); the label only hides the folder.
 """
@@ -50,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     shuffled = order(runs, args.seed)
     tool = Path(__file__).resolve().parent / "view_run.py"
+    codes: list[int] = []
     for i, run in enumerate(shuffled, start=1):
         label = f"run {i} of {len(shuffled)}"
         print(f"Opening {label} for rating (close the window when done)...")
@@ -57,10 +58,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.rate_script is not None:
             cmd += ["--rate-script", str(args.rate_script)]
         code = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode
+        codes.append(code)
+        print(f"  {label} closed{'' if code == 0 else f' (the viewer exited with {code})'}")
+    # The batch is locked: every window has closed. Only now is the key given.
+    print("\nKey (the batch is locked):")
+    for i, (run, code) in enumerate(zip(shuffled, codes), start=1):
         r = shares(run, args.rater)
-        # Saved: now it may be said which run (and so which arm) it was.
-        print(f"  {label} was {run.name}: {r['rated']} of {r['lines']} lines rated ({r['up']} 👍, {r['down']} 👎, "
-              f"{r['unsure']} unsure){'' if code == 0 else f'; the viewer exited with {code}'}")
+        print(f"  run {i} of {len(shuffled)} was {run.name}: {r['rated']} of {r['lines']} lines rated ({r['up']} 👍, "
+              f"{r['down']} 👎, {r['unsure']} unsure){'' if code == 0 else f'; the viewer exited with {code}'}")
     print("\nCompare the arms: uv run python tools/compare_runs.py " + " ".join(str(r) for r in runs))
     return 0
 

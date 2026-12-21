@@ -100,8 +100,9 @@ def test_no_agent_sense_or_world_code_can_read_a_label():
                    for p in (ROOT / "godot_app" / "data" / "scenarios").glob("*.json"))
 
 
-def _row(key, intent, ambiguity="CLEAR", at=5000, run="r1", scene=None):
+def _row(key, intent, ambiguity="CLEAR", at=5000, run="r1", scene=None, available=None):
     return {"event_id": key, "intent": intent, "ambiguity": ambiguity, "scored": True, "at_ms": at,
+            "available_ms": at + 34 if available is None else available,     # the observer's first packet (S2c3)
             "observer": "robot_r", "run": run, "scene": scene or key}
 
 
@@ -128,7 +129,11 @@ def _score(reads, rows=CASES + NEGATIVES, a0_miss=0.5, **kw):
     pos = [r for r in rows if r.get("intent") == "TO_ME" and r.get("ambiguity") == "CLEAR"]
     a0 = None
     if a0_miss is not None:
-        a0 = matched_baseline(rows, {})
+        # A complete A0 trace: a verified absence through the deadline for every clear positive (S2c3), then its
+        # effective miss set to the value the test needs.
+        a0 = matched_baseline(rows, {(r["run"], r["observer"], r["event_id"]): {"absent_through_ms": r["at_ms"] + 4000}
+                                     for r in pos})
+        assert a0["complete"] or not pos
         a0["effective_miss"] = a0_miss if pos else None
     return score_reads(rows, reads, a0, min_lines=kw.pop("min_lines", 1), min_scenes=kw.pop("min_scenes", 1), **kw)
 
@@ -214,3 +219,85 @@ def test_repeats_never_add_to_a_denominator_and_scenes_are_counted():
     few_neg = score_reads(many, {_key(f"n{i}"): _rev("TO_OTHER", "COMMIT") for i in range(10)}, None,
                           min_lines=1, min_scenes=1)
     assert few_neg["false_engagement"] == 0.0 and "FALSE_ENGAGEMENT_UNDERPOWERED" in few_neg["reasons"]
+
+
+# ---------- S2c3: the scorer's real input path, frozen before any reader is tuned ----------
+
+def _bench(scene_of=lambda i: f"scene{i % 3}"):
+    """The review's bench: 59 clear negatives, 10 clear positives, 10 ambiguous; line at 1,000 ms, first packet at
+    1,100 ms; reads at 1,120 ms."""
+    from range_service.eval.utterance_labels import opportunity
+    rows, reads = [], {}
+    for i in range(59):
+        for event, intent, amb in ((1, "TO_OTHER", "CLEAR"), (2, "TO_ME", "CLEAR"), (3, "TO_ME", "AMBIGUOUS")):
+            if event > 1 and i >= 10:
+                continue
+            r = dict(run=f"r{i}", observer="robot_r", event_id=str(event), at_ms=1000, available_ms=1100,
+                     intent=intent, ambiguity=amb, scored=True, scene=scene_of(i))
+            rows.append(r)
+            reads[opportunity(r)] = _rev(intent if event != 3 else "UNKNOWN", "COMMIT" if event != 3 else "HELD_OPEN",
+                                         at=1120)
+    return rows, reads
+
+
+def test_the_evidence_clock_is_the_observers_packet_and_both_boundaries_hold():
+    """The S2c3 review: rows carried the emission time only, so a revision 1 ms after emission was READ though no
+    packet had reached the observer (17 to 100 ms later in 24 real archives). Availability is the first delivered
+    packet; a line without one has no evidence; the deadline stays the emission time + 4 s."""
+    from range_service.eval.utterance_labels import freeze_read
+    row = dict(run="r", observer="robot_r", event_id="e", at_ms=11383, available_ms=11400)
+    st = {t: freeze_read(row, _rev("TO_ME", "COMMIT", at=t))["status"] for t in (11384, 11399, 11400, 15383, 15384)}
+    assert st == {11384: "PREMATURE", 11399: "PREMATURE", 11400: "READ", 15383: "READ", 15384: "LATE"}
+    no_packet = {k: v for k, v in row.items() if k != "available_ms"}
+    assert freeze_read(no_packet, _rev("TO_ME", "COMMIT", at=11400))["status"] == "NO_EVIDENCE"
+
+
+def test_first_delivery_reads_the_observers_packets():
+    from range_service.eval.utterance_labels import first_delivery, utterance_labels
+    j = _line(1, "visitor_x", None, ["robot_r"], t=11383)
+    pkt = {"kind": "OBSERVATION_DELIVERED", "sim_time_ms": 11400, "actor_id": "robot_r",
+           "payload": {"observer_id": "robot_r", "sim_time_ms": 11400,
+                       "observations": [{"kind": "AUDIO_SPEECH", "event_id": "evt_000001"}]}}
+    later = dict(pkt, sim_time_ms=11500, payload=dict(pkt["payload"], sim_time_ms=11500))
+    other = dict(pkt, payload=dict(pkt["payload"], observer_id="visitor_y"))
+    assert first_delivery(j + [other, pkt, later], "robot_r") == {"evt_000001": 11400}
+    (row,) = utterance_labels(j + [pkt, later], "robot_r", None, run="r1", scene="s1")
+    assert (row["available_ms"], row["run"], row["scene"]) == (11400, "r1", "s1")
+    (unheard,) = utterance_labels(j, "robot_r", None, run="r1", scene="s1")
+    assert "available_ms" not in unheard
+
+
+def test_an_empty_or_broken_baseline_cannot_be_beaten():
+    """The S2c3 review: a reader missing one clear positive failed against a complete A0 but passed against an empty
+    or wholly malformed one (the baseline collapsed to a 100% miss rate)."""
+    from range_service.eval.utterance_labels import matched_baseline, opportunity, score_reads
+    rows, reads = _bench()
+    pos = [r for r in rows if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR"]
+    weaker = {**reads, opportunity(pos[0]): _rev("TO_OTHER", "COMMIT", at=1120)}
+    complete = matched_baseline(rows, reads)
+    assert complete["complete"] and score_reads(rows, reads, complete)["verdict"] == "PASS"
+    assert score_reads(rows, weaker, complete)["verdict"] == "FAIL"
+    for broken in ({}, {k: [{}] for k in reads}, {opportunity(r): _rev("TO_ME", "COMMIT", at=1120) for r in pos[:5]}):
+        base = matched_baseline(rows, broken)
+        out = score_reads(rows, weaker, base)
+        assert base["complete"] is False and out["verdict"] == "INCONCLUSIVE" and "A0_INCOMPLETE" in out["reasons"]
+    # A verified absence through the deadline is a valid (missed) baseline record; one before it is not.
+    absent = matched_baseline(rows, {opportunity(r): {"absent_through_ms": 5000} for r in pos})
+    assert absent["complete"] and absent["effective_miss"] == 1.0
+    early = matched_baseline(rows, {opportunity(r): {"absent_through_ms": 4999} for r in pos})
+    assert early["complete"] is False
+    # A hard failure elsewhere still stands with a broken baseline.
+    eager = {k: _rev("TO_ME", "COMMIT", at=1120) for k in reads}
+    assert score_reads(rows, eager, matched_baseline(rows, {}))["verdict"] == "FAIL"
+
+
+def test_scenes_must_be_declared_and_never_fall_back_to_runs():
+    """The S2c3 review: with no scene ids, 59 runs of one script counted as 59 scenes and passed."""
+    from range_service.eval.utterance_labels import matched_baseline, score_reads
+    rows, reads = _bench(scene_of=lambda i: None)
+    out = score_reads(rows, reads, matched_baseline(rows, reads))
+    assert out["verdict"] == "INCONCLUSIVE" and "SCENE_KEY_MISSING" in out["reasons"] and out["scenes"]["clear_negative"] == 0
+    one, r1 = _bench(scene_of=lambda i: "the_one_script")
+    assert score_reads(one, r1, matched_baseline(one, r1))["scenes"]["clear_negative"] == 1
+    unrun = [dict(r, run=None) for r in rows[:3]]
+    assert "RUN_KEY_MISSING" in score_reads(unrun, {}, None)["reasons"]

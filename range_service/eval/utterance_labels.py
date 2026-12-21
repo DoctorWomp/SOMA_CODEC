@@ -89,8 +89,25 @@ def _relative(target: str | None, observer: str) -> str | None:
     return "TO_ME" if target == observer else "TO_OTHER"
 
 
+def first_delivery(journal: list[dict[str, Any]], observer: str) -> dict[str, int]:
+    """event id to the sim time of the first packet delivered to ``observer`` that carried that speech (S2c3: the
+    evidence clock is the observer's packet, never the line's emission)."""
+    out: dict[str, int] = {}
+    for e in journal:
+        if e["kind"] != "OBSERVATION_DELIVERED":
+            continue
+        p = e["payload"]
+        if p.get("observer_id") != observer:
+            continue
+        for o in p.get("observations") or []:
+            if o.get("kind") == "AUDIO_SPEECH" and o.get("event_id") and o["event_id"] not in out:
+                out[o["event_id"]] = int(p["sim_time_ms"])
+    return out
+
+
 def utterance_labels(journal: list[dict[str, Any]], observer: str = "robot_r",
-                     labels: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+                     labels: dict[str, Any] | None = None, run: str | None = None,
+                     scene: str | None = None) -> list[dict[str, Any]]:
     """One record per line ``observer`` heard (the COMMS event's ``delivered_to``), with intent, explicit
     addressing and ambiguity kept apart. ``label`` is the scored truth (the intent), None when unscored."""
     heard: dict[str, list[str]] = {}
@@ -98,6 +115,7 @@ def utterance_labels(journal: list[dict[str, Any]], observer: str = "robot_r",
         if e["kind"] == "COMMS_EVENT" and e["payload"].get("channel") == "LOCAL":
             heard[e["payload"].get("source_event_id")] = list(e["payload"].get("delivered_to") or [])
     authored = _authored(labels)
+    delivered = first_delivery(journal, observer)
     nth: Counter = Counter()
     out = []
     for e in journal:
@@ -128,6 +146,10 @@ def utterance_labels(journal: list[dict[str, Any]], observer: str = "robot_r",
                     "addressee": addressee, "observer": observer, "line_id": (line or {}).get("id"),
                     "intent": intent, "intent_source": source, "explicit": explicit, "ambiguity": ambiguity,
                     "label": intent, "scored": intent is not None,
+                    # S2c3: the scoring keys and the evidence clock. available_ms is absent when no packet carried the
+                    # line to this observer (then the line has no evidence to read, never the emission time).
+                    "run": run, "scene": scene, **({"available_ms": delivered[p["event_id"]]}
+                                                   if p["event_id"] in delivered else {}),
                     "listeners": len(listeners), "modality": p.get("modality")})
     return out
 
@@ -158,8 +180,13 @@ def label_counts(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # must be proven to be on the same opportunities, observer, deadline and definition, else INCONCLUSIVE. A clean
 # false-engagement count on a few negatives is not evidence of a low rate: its one-sided 95% upper bound must clear
 # the limit too.
+# v4 (the S2c3 review): the evidence clock comes from the observer's own packet (``available_ms`` from
+# ``first_delivery``); a line no packet carried has no evidence (NO_EVIDENCE: no credit, coverage fails) and is never
+# timed from its emission. Run and scene keys must be explicit (no scene falls back to a run). An A0 baseline must
+# hold a valid record for every opportunity (a read, or a verified absence through the deadline); an empty, broken or
+# partial baseline makes the comparison unavailable, never a 100% miss rate to beat.
 
-SCORER_VERSION = "reads_v3"
+SCORER_VERSION = "reads_v4"
 CANDIDATES = ("TO_ME", "TO_OTHER", "NOT_A_BID", "UNKNOWN")
 STRENGTHS = ("COMMIT", "LEAN", "HELD_OPEN", "UNKNOWN")
 OPEN = ("HELD_OPEN", "UNKNOWN")
@@ -187,25 +214,47 @@ def _lookup(reads: dict[Any, Any], row: dict[str, Any]) -> Any:
 def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS,
                 allow_instant: bool = False) -> dict[str, Any]:
     """The read that counts for ``row``: the latest valid revision published between the line's availability to this
-    observer (``available_ms``, else the line's time) and the deadline, both inclusive. Status READ, MISSING, LATE
-    (only after the deadline), PREMATURE (only before the line was available: a forecast) or MALFORMED (with a
-    reason: a revision that is not a mapping, an unknown category, a committed UNKNOWN, a timestamp or revision that
-    is not an integer, two revisions at the same time and number that disagree, or the instant tuple shorthand
-    outside synthetic tests)."""
+    observer (``available_ms``, from its first delivered packet) and the deadline (the line's time + ``due_ms``),
+    both inclusive. Status:
+
+    - READ;
+    - MISSING (nothing), LATE (only after the deadline), PREMATURE (only before the evidence was available: a
+      forecast);
+    - NO_EVIDENCE: the row has no ``available_ms`` (no packet carried the line to this observer); emission is never
+      substituted;
+    - VERIFIED_ABSENCE: an explicit ``{"absent_through_ms": t}`` with t at or past the deadline (a baseline's
+      verified no-response; worth nothing as a reader's output);
+    - MALFORMED with a reason."""
     def bad(reason: str) -> dict[str, Any]:
         return {"status": "MALFORMED", "reason": reason, "candidate": None, "strength": None, "forecasts": 0}
+
+    def plain(status: str, forecasts: int = 0) -> dict[str, Any]:
+        return {"status": status, "reason": None, "candidate": None, "strength": None, "forecasts": forecasts}
+    if not _is_int(row.get("at_ms")):
+        return bad("ROW_WITHOUT_CLOCK")
+    available = row.get("available_ms")
+    if available is None:
+        return plain("NO_EVIDENCE")
+    if not _is_int(available):
+        return bad("ROW_WITHOUT_CLOCK")
+    due = row["at_ms"] + due_ms
     if read is None:
-        return {"status": "MISSING", "reason": None, "candidate": None, "strength": None, "forecasts": 0}
-    available = row.get("available_ms", row.get("at_ms"))
+        return plain("MISSING")
+    if isinstance(read, dict) and "absent_through_ms" in read:
+        t = read["absent_through_ms"]
+        if not _is_int(t) or set(read) != {"absent_through_ms"}:
+            return bad("BAD_ABSENCE")
+        return plain("VERIFIED_ABSENCE") if t >= due else bad("ABSENCE_BEFORE_DEADLINE")
     if isinstance(read, tuple):
         if not allow_instant:
             return bad("INSTANT_SHORTHAND")
         read = [{"candidate": read[0], "strength": read[1] if len(read) > 1 else None, "at_ms": available,
                  "revision": 0}]
     revs = [read] if isinstance(read, dict) else read if isinstance(read, list) else None
+    if revs is None:
+        return bad("NOT_A_REVISION_LIST")
     if not revs:
-        return bad("NOT_A_REVISION_LIST") if revs is None else \
-            {"status": "MISSING", "reason": None, "candidate": None, "strength": None, "forecasts": 0}
+        return plain("MISSING")
     for r in revs:
         if not isinstance(r, dict):
             return bad("NOT_A_MAPPING")
@@ -215,14 +264,10 @@ def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS,
             return bad("UNKNOWN_CATEGORY")
         if r["candidate"] == "UNKNOWN" and r["strength"] not in OPEN:
             return bad("COMMITTED_UNKNOWN")
-    if not _is_int(available) or not _is_int(row.get("at_ms")):
-        return bad("ROW_WITHOUT_CLOCK")
-    due = row["at_ms"] + due_ms
     forecasts = sum(1 for r in revs if r["at_ms"] < available)
     timely = [r for r in revs if available <= r["at_ms"] <= due]
     if not timely:
-        status = "LATE" if any(r["at_ms"] > due for r in revs) else "PREMATURE"
-        return {"status": status, "reason": None, "candidate": None, "strength": None, "forecasts": forecasts}
+        return plain("LATE" if any(r["at_ms"] > due for r in revs) else "PREMATURE", forecasts)
     top = max((r["at_ms"], r["revision"]) for r in timely)
     same = {(r["candidate"], r["strength"]) for r in timely if (r["at_ms"], r["revision"]) == top}
     if len(same) > 1:
@@ -275,15 +320,26 @@ def _groups(rows: list[dict[str, Any]]) -> tuple[dict[str, list], list, int]:
     return group, unique, dup
 
 
+BASELINE_VALID = ("READ", "VERIFIED_ABSENCE")
+
+
 def matched_baseline(rows: list[dict[str, Any]], reads: dict[Any, Any], due_ms: int = REPLY_DUE_MS,
                      allow_instant: bool = False) -> dict[str, Any]:
-    """The A0 baseline as a record ``score_reads`` can join: its effective miss on these rows' clear positives,
-    with the opportunities, observers, deadline and scorer version it was computed on."""
-    out = score_reads(rows, reads, None, due_ms, min_lines=0, min_scenes=0, allow_instant=allow_instant)
+    """The A0 baseline as a record ``score_reads`` can join (S2c3): its effective miss on these rows' clear
+    positives, the opportunities, observers, deadline and scorer version it was computed on, and **its own evidence
+    per opportunity**. ``complete`` is True only when every clear positive has a valid baseline record (a READ, or a
+    VERIFIED_ABSENCE through the deadline); an empty, malformed or partial baseline is incomplete, and an incomplete
+    baseline cannot carry a comparison."""
     group, _, _ = _groups(rows)
+    status: dict[str, int] = {}
+    for r in group["clear_positive"]:
+        st = freeze_read(r, _lookup(reads, r), due_ms, allow_instant)["status"]
+        status[st] = status.get(st, 0) + 1
+    out = score_reads(rows, reads, None, due_ms, min_lines=0, min_scenes=0, allow_instant=allow_instant)
     return {"effective_miss": out["effective_miss"], "keys": sorted(map(list, map(opportunity, group["clear_positive"]))),
             "observers": sorted({str(r.get("observer")) for r in group["clear_positive"]}), "due_ms": due_ms,
-            "definition": SCORER_VERSION}
+            "definition": SCORER_VERSION, "record_status": status,
+            "complete": bool(group["clear_positive"]) and set(status) <= set(BASELINE_VALID)}
 
 
 def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str, Any] | None = None,
@@ -342,8 +398,17 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
         keys = sorted(map(list, map(opportunity, pos)))
         a0_ok = (a0.get("definition") == SCORER_VERSION and a0.get("due_ms") == due_ms and a0.get("keys") == keys
                  and a0.get("observers") == sorted({str(r.get("observer")) for r in pos}))
-    if a0_ok is not True:
+        if a0_ok and a0.get("complete") is not True:
+            a0_ok = False
+            reasons.append("A0_INCOMPLETE")
+        elif not a0_ok:
+            reasons.append("A0_UNMATCHED")
+    else:
         reasons.append("A0_UNMATCHED" if a0 is not None else "A0_MISSING")
+    if any(r.get("run") is None for r in required):
+        reasons.append("RUN_KEY_MISSING")
+    if any(not r.get("scene") for r in required):
+        reasons.append("SCENE_KEY_MISSING")
 
     def gate(value, ok):
         return None if value is None else ok(value)
@@ -355,7 +420,7 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
              else m["effective_miss"] <= a0["effective_miss"]}
     if gates["false_engagement"] and (m["false_engagement_upper95"] or 0) > g["false_engagement_max"]:
         reasons.append("FALSE_ENGAGEMENT_UNDERPOWERED")
-    scenes = {k: len({str(r.get("scene") or r.get("run") or "?") for r in v}) for k, v in group.items()}
+    scenes = {k: len({str(r["scene"]) for r in v if r.get("scene")}) for k, v in group.items()}
     short = [k for k in ("clear_positive", "clear_negative", "ambiguous") if len(group[k]) < need]
     few_scenes = [k for k in ("clear_positive", "clear_negative", "ambiguous") if scenes[k] < need_scenes]
     reasons += [f"FEW_LINES:{k}" for k in short] + [f"FEW_SCENES:{k}" for k in few_scenes]

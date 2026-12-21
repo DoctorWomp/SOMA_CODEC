@@ -123,7 +123,8 @@ def test_the_privacy_filter_refuses_private_files_and_track_ids(tmp_path):
 
 
 @pytest.mark.parametrize("name", ["G5_S2A_CHECKLIST.yaml", "G5_S2B_CHECKLIST.yaml", "G5_S2C_CHECKLIST.yaml",
-                                  "G5_S2C2_RECHECK.yaml", "G5_S2C3_RECHECK.yaml"])
+                                  "G5_S2C2_RECHECK.yaml", "G5_S2C3_RECHECK.yaml", "G5_S2C_BUDGET.yaml",
+                                  "G5_S2C4_RECHECK.yaml"])
 def test_the_sprint_2_checklists_are_valid(name):
     path = Path(rr.REPO) / "docs" / "gates" / name
     data = rr.load_checklist(path)
@@ -272,3 +273,25 @@ def test_every_timing_row_carries_its_load_even_without_the_gpu_precondition(tmp
         _, doc = rr.run_checklist(_checklist(items), None, False, tmp_path / "review", stamp=f"l{used}")
         row = doc["items"][0]
         assert row["load"]["baseline_mib"] == used and bool(row.get("provisional")) is provisional, used
+
+
+def test_an_opt_in_item_runs_only_when_named(tmp_path, clean, monkeypatch):
+    """The S2c3 review: the budget item ran by default with its preconditions met, despite needing the owner's
+    approval. Opt-in items are NOT RUN unless named with --only; the recheck selects exactly its four items."""
+    monkeypatch.setattr(rr, "REPO", tmp_path)
+    (tmp_path / "runs").mkdir()
+    items = [{"id": "plain", "kind": "AUTO", "title": "plain", "command": ["{python}", "-c", "pass"], "accept": [{"exit": 0}]},
+             {"id": "exp", "kind": "AUTO", "title": "experiment", "opt_in": True, "command": ["{python}", "-c", "pass"],
+              "accept": [{"exit": 0}]}]
+    _, default = rr.run_checklist(_checklist(items), None, False, tmp_path / "review", stamp="o1")
+    assert {r["id"]: r["status"] for r in default["items"]} == {"plain": "PASS", "exp": "NOT RUN"}
+    _, named = rr.run_checklist(_checklist(items), ["exp"], False, tmp_path / "review", stamp="o2")
+    assert {r["id"]: r["status"] for r in named["items"]} == {"plain": "NOT RUN", "exp": "PASS"}
+    recheck = rr.load_checklist(ROOT_REPO / "docs" / "gates" / "G5_S2C3_RECHECK.yaml")
+    assert [i["id"] for i in recheck["items"] if i["kind"] == "AUTO" and not i.get("opt_in")] == [
+        "check", "old_runs", "recheck_runs", "escort_reread"]
+    budget = rr.load_checklist(ROOT_REPO / "docs" / "gates" / "G5_S2C_BUDGET.yaml")
+    assert all(i.get("opt_in") for i in budget["items"] if i["kind"] == "AUTO")
+
+
+ROOT_REPO = Path(__file__).resolve().parents[1]
