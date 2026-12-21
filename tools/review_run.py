@@ -352,7 +352,7 @@ TO_ME TO_OTHER TO_GROUP NOT_A_BID AMBIGUOUS CLEAR AUTHORED EXPLICIT UNLABELLED C
 SPEAK MOVE_TO YIELD TURN_TO GESTURE WAVE
 perf_counter process_time thread_time monotonic time
 v0 v1 drop reassociate partner off on default stream npc_none deadline_probe tail guard stream_guard
-budget_200 budget_120 budget_90 WALL SIM_ESTIMATE
+budget_200 budget_120 budget_90 WALL SIM_ESTIMATE FIRING_TICK PACKETS_LEGACY
 """.split())
 RESOLUTION = re.compile(r"^\d{3,5}x\d{3,5}$")
 CODED = re.compile(r"^ESCORT_[A-Z_]{2,24}(:[A-Z_]{2,32})?$")   # escort events with their reason code

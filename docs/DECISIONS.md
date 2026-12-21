@@ -202,6 +202,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-192 | Promotion checks the control as well as the candidate; validation states how many runs it expected and that model runs hold their records | PROPOSED (2026-12-20) |
 | D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
+| D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
 
 ---
 
@@ -2237,3 +2238,27 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Acceptance:** the recorded guided-escort case (`tests/fixtures/vis/vis0_recorded_case.json`, from Codex's S2c2 recheck): heard, not located, not interpreted at 11.4 s; the stale track distance never joined to the audio arc (a negative control); seek equals play.
 - **Evaluation:** the blind BET-ACK ratings on clean footage are locked before any VIS comprehension study, with fresh raters or counterbalanced clips.
 - **Later:** live VIS (VIS-1) after the budget comparison and a VIS off / lines / FX render-tax A/B measured with Godot's own CPU and GPU frame times, within the existing 10% render allowance; PRISM, HAZE and BET marks (VIS-2) once they have real records; effects (VIS-3) at G6.
+
+## D-195 — The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic
+**Status:** PROPOSED (2026-12-21), the S2c5 Windows review. Amends D-167 and D-172 (measurement only). FN-30.
+
+- **Why:** CI's repeated load step failed the guided escort's cue geometry on main `a4644da` and on #71. The participant controller fires on frame-exact geometry (head-relative angle ≥ 2.0 rad, progress, speed > 0.2 m/s, range). The evaluator judged the latest packet before the cue, up to 100 ms old, against 1.75 rad. In the review's trace one valid cue (2.0092 rad at 12.316 s) came out PASS at four sampling phases and FAIL at two (66 and 83 ms old).
+- **Record:** when a cue fires, the controller writes the geometry it decided on into that `participant_cue` scenario event, as an optional `cue` object (`journal_entry`, backward-compatible). It holds the tick, the arming tick, the script step, the speaker and target, the target's position, head direction and velocity, the participant's position and the arming position. The event's `resulting_event_ids` names the line it said. The record is evaluator truth in the journal only. The journal never reaches the sidecar, so the record never enters a packet, prompt or memory; the guided check also searches the sidecar's received packets and prompts for it.
+- **Judgement** (`range_service/eval/stimulus.py`, `source` FIRING_TICK). The record is never taken on its word:
+  - identity: the speaker, target, script step and tick must match the cue's event;
+  - the line: the cue's own event, with its text, at that tick;
+  - agreement with the packets: each position within 2 m/s × the gap to the nearest packet, plus 5 cm;
+  - the controller's four predicates, recomputed exactly, with no tolerance.
+
+  A missing or non-finite value, or no packet to corroborate, is INCONCLUSIVE. A cue line's speech check matches the event id the cue names.
+- **Unchanged:** the controller's trigger and its 2.0 rad threshold; what Robot R observes, and when.
+- **Legacy** (no record, `source` PACKETS_LEGACY): judged as before, with the same PASS threshold; no wider tolerance. A miss within what a head turning at 6 rad/s could cover since the packet is INCONCLUSIVE, never FAIL. A clear miss still fails.
+- **Guided escort:** a PASS must come from FIRING_TICK (`tools/godot_check.py`).
+- **Also found:** the packet path armed at script time (8.000 s), but the script clock starts after sim time 0. The record's arming position is the one the controller used.
+- **P3 diagnostic:** when the SB12_p3 check fails, `tools/godot_check.py` writes `runs/_check_failures/<stamp>/SB12_p3.json` before the suite deletes its folders. It holds typed values only:
+  - the reveal's time, event, addressee and delivery to Robot R;
+  - the next decisions' triggers, ticks, fallback, call outcomes, proposed actions with addressees, and the gate's results;
+  - whom Robot R spoke to next.
+
+  It holds no prompts and no words.
+- **Tests:** `tests/test_cue_at_fire.py` (the review's trace, `tests/fixtures/participant/s2c5_cue_trace.json`, all six phases and negative controls), `tests/test_reveal_diagnostic.py`.

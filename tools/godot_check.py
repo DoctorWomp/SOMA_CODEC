@@ -952,6 +952,13 @@ def g4c2_checks(results: dict) -> tuple[list[str], str]:
     notes.append(f"follow me with no walk (D-124): invitation at {invite} ms, the promise to lead listed in "
                  f"{len(listed)}/{len(later)} later prompts until {settled[1].lower() + ' (' + str(settled[2]) + ') at ' + str(settled[0]) + ' ms' if settled else 'the run ended'}")
     p3_problems, p3_note = reveal_checks(results["SB12_p3"])
+    if p3_problems:
+        # S2c5 review: the Windows suite failed P3 once and the folder was gone; keep what happened around the reveal.
+        try:
+            kept = keep_diagnostic("SB12_p3", reveal_diagnostic(results["SB12_p3"]))
+            p3_problems.append(f"SB12_p3: diagnostic kept in {kept.relative_to(REPO).as_posix()}")
+        except Exception as exc:                          # the diagnostic never hides the failure itself
+            p3_problems.append(f"SB12_p3: no diagnostic ({type(exc).__name__}: {exc})")
     problems += p3_problems
     notes.append(p3_note)
     p4_problems, p4_note = possession_checks(results["SB04_possess"])
@@ -1067,14 +1074,23 @@ def g5b_checks(results: dict) -> tuple[list[str], str]:
         memory = json.loads((r.run_dir / "sidecar" / "agent_memory.json").read_text(encoding="utf-8"))
         if OWNER_LINE in json.dumps(memory.get("robot_r", [])):
             problems.append(f"{name}: the rear line was stored in Robot R's memory")
+        # S2c5: the cue's firing-tick record is evaluator truth (the journal only): never in a packet or a prompt.
+        for f in ("prompts.jsonl", "sidecar_received.jsonl"):
+            text = (r.run_dir / "sidecar" / f).read_text(encoding="utf-8")
+            if "armed_from" in text or "head_world_yaw_rad" in text:
+                problems.append(f"{name}: the cue's firing-tick record reached sidecar/{f}")
         if sc.get("status") == "FAIL":
             problems.append(f"{name}: the cue was said without its geometry: {sc.get('checks')}")
         elif sc.get("status") == "PASS":
+            if (sc["checks"][0]).get("source") != "FIRING_TICK":
+                # S2c5: a guided pass must rest on the controller's firing-tick record, never on sampled packets.
+                problems.append(f"{name}: the cue was judged without its firing-tick record: {sc.get('checks')}")
             want = 0 if arm == "AO" else 1
             if len(holding) != want:
                 problems.append(f"{name}: the rear line is in {len(holding)} Robot R prompts, expected {want}")
             g = sc["checks"][0]
-            outcomes.append(f"{arm}: said behind a leading Robot R ({g['progress_m']} m on, {g['behind_rad']} rad off its "
+            outcomes.append(f"{arm}: said behind a leading Robot R at its firing tick ({g['progress_m']} m on, "
+                            f"{g['behind_rad']} rad off its "
                             f"head, {g['range_m']} m), in {len(holding)} prompt(s)")
         elif said:
             problems.append(f"{name}: NO_OPPORTUNITY, yet the rear line is in the journal")
@@ -1547,6 +1563,79 @@ def possession_checks(r) -> tuple[list[str], str]:
                       f"call meanwhile ({len(later)} later decisions, the line remembered in {len(remembered)}), Robot R's "
                       f"lines to the body before/during/after {pos['robot_lines']}, {pos['read_like_accusation']} read like an "
                       f"accusation, no trace of the switch in any Robot R prompt; the run tainted")
+
+
+def reveal_diagnostic(r) -> dict:
+    """S2c5 review: what happened around the P3 reveal, kept when its check fails (the run folder is deleted after
+    the suite). Typed values only, no prompts and no words: when the reveal was said and to whom, when Robot R's
+    packets carried it, the decisions after it (trigger, tick, fallback, call outcomes, the actions it proposed),
+    how the gate resolved them, and whom Robot R spoke to next."""
+    from range_service.eval.participant import is_reveal
+    from range_service.eval.runner import read_journal
+
+    journal = read_journal(r.run_dir / "journal.jsonl")
+    said = next((e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["actor_id"] == "visitor_x"
+                 and is_reveal(e["payload"].get("text", ""))), None)
+    out: dict = {"exit_code": r.exit_code, "godot_errors": len(r.godot_errors or []),
+                 "sidecar_problems": len((r.summary or {}).get("sidecar_problems") or []),
+                 "integrity_valid": ((r.summary or {}).get("integrity") or {}).get("valid"),
+                 "reveal": None, "decisions": [], "robot_r_next_speech": None}
+    if said is None:
+        return out
+    eid, at = said["payload"]["event_id"], said["sim_time_ms"]
+    heard = [e["sim_time_ms"] for e in journal if e["kind"] == "OBSERVATION_DELIVERED" and e["actor_id"] == "robot_r"
+             and any(o.get("event_id") == eid for o in e["payload"].get("observations", []))]
+    out["reveal"] = {"at_ms": at, "event_id": eid, "addressee_id": said["payload"].get("addressee_id"),
+                     "delivered_to_robot_r_ms": min(heard, default=None)}
+    resolved = {e["payload"]["request"].get("action_request_id"): e for e in journal if e["kind"] == "ACTION_RESOLVED"}
+    path = r.run_dir / "sidecar" / "decision_records.jsonl"
+    records = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.is_file() else []
+    for rec in records:
+        if rec.get("agent_id") != "robot_r" or rec.get("based_on_tick_id", 0) * 1000 // 60 < at:
+            continue
+        proposed = []
+        for call in rec.get("model_calls") or []:
+            try:
+                answer = json.loads(call.get("response_text") or "")
+            except ValueError:
+                continue
+            for a in (answer.get("actions") or []) if isinstance(answer, dict) else []:
+                if isinstance(a, dict):
+                    args = a.get("args") if isinstance(a.get("args"), dict) else {}
+                    proposed.append({"action": a.get("action"), "addressee_id": args.get("addressee_id")})
+        gate = []
+        for rid in rec.get("action_request_ids") or []:
+            e = resolved.get(rid)
+            if e is None:
+                gate.append({"request_id": rid, "resolved": False})
+                continue
+            req, res = e["payload"]["request"], e["payload"]["result"]
+            gate.append({"request_id": rid, "action": req.get("action"), "accepted": res.get("accepted"),
+                         "reason_code": res.get("reason_code"),
+                         "addressee_id": (req.get("args") or {}).get("addressee_id")})
+        fb = rec.get("fallback")
+        out["decisions"].append({"decision_id": rec.get("decision_id"), "based_on_tick_id": rec.get("based_on_tick_id"),
+                                 "triggers": rec.get("triggers"), "fallback": fb.get("reason") if isinstance(fb, dict) else fb,
+                                 "call_outcomes": [c.get("outcome") for c in rec.get("model_calls") or []],
+                                 "proposed": proposed, "gate": gate})
+        if len(out["decisions"]) >= 4:
+            break
+    nxt = next((e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["actor_id"] == "robot_r"
+                and e["sim_time_ms"] > at), None)
+    if nxt is not None:
+        out["robot_r_next_speech"] = {"at_ms": nxt["sim_time_ms"], "addressee_id": nxt["payload"].get("addressee_id")}
+    return out
+
+
+def keep_diagnostic(name: str, data: dict) -> Path:
+    """Write a failed check's small diagnostic where the suite's cleanup does not reach (``runs/_check_failures/``,
+    local and ignored by git). Typed values only (reveal_diagnostic)."""
+    import time
+    d = REPO / "runs" / "_check_failures" / time.strftime("%Y%m%d_%H%M%S")
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / f"{name}.json"
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return path
 
 
 def reveal_checks(r) -> tuple[list[str], str]:

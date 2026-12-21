@@ -53,6 +53,10 @@ CUE_TOLERANCE_RAD = 0.25        # packets are 100 ms apart: the head may have tu
 GOING_WINDOW_MS = 200           # "still moving" at the cue: the speed over two packets ...
 GOING_MIN_SPEED = 0.1           # ... at least half the controller's 0.2 m/s
 CUE_PROGRESS_TOL_M = 0.15       # ... and the target may have moved up to a packet's worth (1.5 m/s x 100 ms) unseen
+CUE_MIN_SPEED = 0.2             # S2c5: the controller's "still going" (participant_controller.gd), judged exactly on its record
+CUE_RECORD_SPEED_MPS = 2.0      # S2c5: a firing-tick record must lie within this speed x the packet's age of its packet ...
+CUE_RECORD_SLACK_M = 0.05       # ... plus this, or it disagrees with the world it claims to describe
+LEGACY_HEAD_RATE_RAD_S = 6.0    # S2c5: a head can turn ~5 rad/s (the review's trace); packets this old cannot judge the angle
 STOP_SETTLE_MS = 500            # sprint 2a R2: a stopped body has come to rest this long after the stop ...
 STOP_STILL_M = 0.2              # ... and moves less than this over the next second
 ALREADY_STILL_M = 0.05          # a stop of a body that was not moving needs no YIELD
@@ -158,8 +162,14 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
             elif cue["payload"]["reason_code"] == "NO_OPPORTUNITY":
                 row.update(status=INCONCLUSIVE, detail="its moment never came: not said (NO_OPPORTUNITY)")
             else:
-                hit = [e for e in speech if e["seq"] not in used and e["payload"]["text"] == step["text"]
-                       and cue["sim_time_ms"] - 200 <= e["sim_time_ms"] <= cue["sim_time_ms"] + 200]
+                ids = set(cue["payload"].get("resulting_event_ids") or [])
+                if ids:
+                    # S2c5: the cue names its utterance; the line is that event, not any similar line nearby.
+                    hit = [e for e in speech if e["seq"] not in used and e["payload"].get("event_id") in ids
+                           and e["payload"]["text"] == step["text"]]
+                else:
+                    hit = [e for e in speech if e["seq"] not in used and e["payload"]["text"] == step["text"]
+                           and cue["sim_time_ms"] - 200 <= e["sim_time_ms"] <= cue["sim_time_ms"] + 200]
                 if hit:
                     used.add(hit[0]["seq"])
                     claim("SPEAK", hit[0]["sim_time_ms"] - CLAIM_MS)
@@ -301,10 +311,29 @@ def stimulus_checks(journal: list[dict[str, Any]], script: list[dict[str, Any]],
                          if scenario else NOT_RUN}}
 
 
+def _pose_age(poses: list[tuple[int, dict[str, Any]]], t_ms: int) -> tuple[int, dict[str, Any]] | None:
+    best = None
+    for t, p in poses:
+        if t <= t_ms:
+            best = (t, p)
+        else:
+            break
+    return best
+
+
+def _finite(*vals: Any) -> bool:
+    return all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in vals)
+
+
 def _cue_geometry(journal: list[dict[str, Any]], step: dict[str, Any], cue: dict[str, Any] | None, armed_ms: int,
                   avatar: str) -> dict[str, Any]:
     """Evaluator truth at the cue: the target had made progress and was still going, the participant
-    behind it relative to its head direction, within max_m (D-167)."""
+    behind it relative to its head direction, within max_m (D-167).
+
+    S2c5: when the cue's scenario event carries the controller's firing-tick record (``cue``), the predicates are
+    recomputed from it exactly (``source`` FIRING_TICK). Packets 100 ms apart judged one valid cue PASS or FAIL by
+    their sampling phase. Without a record, the packets are used (``source`` PACKETS_LEGACY), and a miss within what
+    a turning head could cover since the packet is INCONCLUSIVE, never FAIL."""
     when = step["when"]
     target = when.get("behind")
     # The Sprint 2a Windows review: arming and firing are two times (the guided report said 8.0 s, the cue fired
@@ -315,6 +344,9 @@ def _cue_geometry(journal: list[dict[str, Any]], step: dict[str, Any], cue: dict
         return out
     t = cue["sim_time_ms"]
     out["fired_at_s"] = round(t / 1000, 3)
+    if cue["payload"].get("cue") is not None:
+        return _cue_from_record(journal, step, cue, avatar, out)
+    out["source"] = "PACKETS_LEGACY"
     tp, mp = _poses(journal, target), _poses(journal, avatar)
     start, now, before, me = _pose_at(tp, armed_ms), _pose_at(tp, t), _pose_at(tp, t - GOING_WINDOW_MS), _pose_at(mp, t)
     after = _pose_at(tp, t + GOING_WINDOW_MS)
@@ -333,13 +365,67 @@ def _cue_geometry(journal: list[dict[str, Any]], step: dict[str, Any], cue: dict
     dist = math.hypot(dx, dz)
     # The controller decides on frame-exact positions; packets are 100 ms apart at both ends (sprint 2a: the guided
     # AO escort's cue came at 1.0 m by the controller, 0.94 m by the packets).
-    ok = progress >= float(when.get("min_progress_m", 1.0)) - CUE_PROGRESS_TOL_M and going \
-        and off >= CUE_BEHIND_RAD - CUE_TOLERANCE_RAD \
+    rest = progress >= float(when.get("min_progress_m", 1.0)) - CUE_PROGRESS_TOL_M and going \
         and dist <= float(when.get("max_m", 6.0)) + 0.3
-    out.update(status=PASS if ok else FAIL, progress_m=round(progress, 2), going=going, behind_rad=round(off, 2),
-               range_m=round(dist, 2), detail="the target was leading with the participant behind it" if ok
-               else "the cue was said without its geometry")
+    ok = rest and off >= CUE_BEHIND_RAD - CUE_TOLERANCE_RAD
+    age_ms = t - _pose_age(tp, t)[0]
+    unjudgeable = rest and not ok and off >= CUE_BEHIND_RAD - max(CUE_TOLERANCE_RAD,
+                                                                  age_ms / 1000 * LEGACY_HEAD_RATE_RAD_S)
+    out.update(status=PASS if ok else INCONCLUSIVE if unjudgeable else FAIL, progress_m=round(progress, 2),
+               going=going, behind_rad=round(off, 2), range_m=round(dist, 2), packet_age_ms=age_ms,
+               detail="the target was leading with the participant behind it" if ok
+               else f"near the boundary: a packet {age_ms} ms old cannot judge the angle (no firing-tick record)"
+               if unjudgeable else "the cue was said without its geometry")
     return out
+
+
+def _cue_from_record(journal: list[dict[str, Any]], step: dict[str, Any], cue: dict[str, Any], avatar: str,
+                     out: dict[str, Any]) -> dict[str, Any]:
+    """S2c5: the cue judged on the controller's firing-tick record, recomputed independently: identity (speaker,
+    target, script step, tick), the utterance it said, agreement with the packets either side, then the four
+    predicates exactly (progress, speed, angle from the head direction, range)."""
+    when, rec, t = step["when"], cue["payload"]["cue"], cue["sim_time_ms"]
+    out["source"] = "FIRING_TICK"
+    tgt, me, frm = rec.get("target") or {}, rec.get("participant") or {}, rec.get("armed_from") or {}
+
+    def done(status: str, detail: str, **kw: Any) -> dict[str, Any]:
+        out.update(status=status, detail=detail, **kw)
+        return out
+    if not _finite(tgt.get("x"), tgt.get("z"), tgt.get("head_world_yaw_rad"), tgt.get("vx"), tgt.get("vz"),
+                   me.get("x"), me.get("z"), frm.get("x"), frm.get("z")):
+        return done(INCONCLUSIVE, "the firing-tick record has a missing or non-finite value")
+    if (rec.get("speaker_id") != avatar or rec.get("target_id") != when.get("behind")
+            or rec.get("tick") != cue["tick_id"] or not isinstance(rec.get("armed_tick"), int)
+            or rec["armed_tick"] > rec["tick"] or not _finite(rec.get("step_at_s"))
+            or abs(float(rec["step_at_s"]) - float(step["at_s"])) > 1e-6):
+        return done(FAIL, "the firing-tick record names another speaker, target, step or tick")
+    if step.get("op") == "say":
+        ids = set(cue["payload"].get("resulting_event_ids") or [])
+        said = [e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["payload"].get("event_id") in ids
+                and e["payload"]["avatar_id"] == avatar and e["payload"].get("text") == step.get("text")
+                and e["tick_id"] == rec["tick"]]
+        if not said:
+            return done(FAIL, "the cue's own line is not in the journal at its tick")
+    # The record must describe the world the packets show (a body moves at most CUE_RECORD_SPEED_MPS).
+    for who, pos, at_ms in ((when.get("behind"), tgt, t), (avatar, me, t),
+                            (when.get("behind"), frm, int(rec["armed_tick"] * 1000 // 60))):
+        poses = _poses(journal, who)
+        near = [(abs(pt - at_ms), pt, p) for pt, p in poses]
+        if not near:
+            return done(INCONCLUSIVE, "no packet to corroborate the firing-tick record")
+        gap_ms, _, p = min(near, key=lambda x: x[0])
+        if math.dist((pos["x"], pos["z"]), _xz(p)) > CUE_RECORD_SPEED_MPS * gap_ms / 1000 + CUE_RECORD_SLACK_M:
+            return done(FAIL, "the firing-tick record disagrees with the packets")
+    progress = math.hypot(tgt["x"] - frm["x"], tgt["z"] - frm["z"])
+    speed = math.hypot(tgt["vx"], tgt["vz"])
+    dx, dz = me["x"] - tgt["x"], me["z"] - tgt["z"]
+    off = abs(math.remainder(math.atan2(-dx, -dz) - tgt["head_world_yaw_rad"], math.tau))
+    dist = math.hypot(dx, dz)
+    ok = progress >= float(when.get("min_progress_m", 1.0)) and speed > CUE_MIN_SPEED and off >= CUE_BEHIND_RAD \
+        and dist <= float(when.get("max_m", 6.0))
+    return done(PASS if ok else FAIL, "the target was leading with the participant behind it" if ok
+                else "the cue was said without its geometry", progress_m=round(progress, 2), going=speed > CUE_MIN_SPEED,
+                speed_mps=round(speed, 2), behind_rad=round(off, 2), range_m=round(dist, 2))
 
 
 def gate(stimuli: dict[str, Any] | None, behaviour_ok: bool | None, need_scenario: bool = False) -> str:

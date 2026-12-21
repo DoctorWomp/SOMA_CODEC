@@ -56,6 +56,7 @@ JSON Schema (draft 2020-12) files that define every message, record and config f
 - Gestures come from one shared vocabulary, `common.schema.json#/$defs/gesture`, used by `body`, `action_request` and `observation` (D-36). Expression channels likewise (`SPEECH`, `FACE`, `LIGHT`).
 - S2c (D-184): `decision_record` model calls gain optional `stream` (`first_content_ms`, `content_chunks`, `server_tokens`; sprint 2b had written it without the schema, FN-25) and `wall` (`started_unix_ms`, `ended_unix_ms`). All backward-compatible, versions unchanged.
 - S2c round 2 (D-187): `decision_record` `context.tokenizer` gets its own grammar (`approx_chars_v1`, or `llama_tokenize:<model>[@<revision>][+approx_fallback]`; the general pattern had refused every real model's name, FN-27) and `model_call.provider` gains `SIMGPU` (FN-28). Names recorded earlier still validate. Backward-compatible, versions unchanged.
+- S2c5 (D-195): `journal_entry` `scenario_event` gains optional `cue`, the participant controller's geometry at a cue's firing tick (evaluator truth, journal only). Backward-compatible (written only when a cue fires), versions unchanged.
 
 ## Examples
 

@@ -9,5 +9,6 @@
   "unknown_field": "additionalProperties",
   "unknown_kind": "enum",
   "expression_shown_strobe": "enum",
-  "applied_with_reason": "type"
+  "applied_with_reason": "type",
+  "participant_cue_with_verdict": "additionalProperties"
 }
