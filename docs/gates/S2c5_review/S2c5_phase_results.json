@@ -1,0 +1,97 @@
+{
+  "controller": {
+    "dx": -0.50650691986084,
+    "dz": -1.10105228424072,
+    "moved": 1.30347657203674,
+    "ms": 12316,
+    "off": 2.00923617116959,
+    "range": 1.21196758747101,
+    "speed": 0.394242644309998,
+    "yaw": -1.57808028777414
+  },
+  "native": {
+    "armed_at_s": 8.0,
+    "fired_at_s": 12.316,
+    "target": "robot_r",
+    "status": "PASS",
+    "progress_m": 1.19,
+    "going": true,
+    "behind_rad": 1.93,
+    "range_m": 1.21,
+    "detail": "the target was leading with the participant behind it"
+  },
+  "resampled": [
+    {
+      "age_ms": 16,
+      "armed_at_s": 8.0,
+      "fired_at_s": 12.316,
+      "target": "robot_r",
+      "status": "PASS",
+      "progress_m": 1.19,
+      "going": true,
+      "behind_rad": 1.93,
+      "range_m": 1.21,
+      "detail": "the target was leading with the participant behind it"
+    },
+    {
+      "age_ms": 0,
+      "armed_at_s": 8.0,
+      "fired_at_s": 12.316,
+      "target": "robot_r",
+      "status": "PASS",
+      "progress_m": 1.13,
+      "going": true,
+      "behind_rad": 2.01,
+      "range_m": 1.21,
+      "detail": "the target was leading with the participant behind it"
+    },
+    {
+      "age_ms": 83,
+      "armed_at_s": 8.0,
+      "fired_at_s": 12.316,
+      "target": "robot_r",
+      "status": "FAIL",
+      "progress_m": 1.13,
+      "going": true,
+      "behind_rad": 1.59,
+      "range_m": 1.19,
+      "detail": "the cue was said without its geometry"
+    },
+    {
+      "age_ms": 66,
+      "armed_at_s": 8.0,
+      "fired_at_s": 12.316,
+      "target": "robot_r",
+      "status": "FAIL",
+      "progress_m": 1.14,
+      "going": true,
+      "behind_rad": 1.68,
+      "range_m": 1.19,
+      "detail": "the cue was said without its geometry"
+    },
+    {
+      "age_ms": 50,
+      "armed_at_s": 8.0,
+      "fired_at_s": 12.316,
+      "target": "robot_r",
+      "status": "PASS",
+      "progress_m": 1.16,
+      "going": true,
+      "behind_rad": 1.76,
+      "range_m": 1.2,
+      "detail": "the target was leading with the participant behind it"
+    },
+    {
+      "age_ms": 33,
+      "armed_at_s": 8.0,
+      "fired_at_s": 12.316,
+      "target": "robot_r",
+      "status": "PASS",
+      "progress_m": 1.18,
+      "going": true,
+      "behind_rad": 1.84,
+      "range_m": 1.2,
+      "detail": "the target was leading with the participant behind it"
+    }
+  ]
+}

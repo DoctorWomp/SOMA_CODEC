@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "seq": 412,
+  "tick_id": 739,
+  "sim_time_ms": 12316,
+  "kind": "SCENARIO_EVENT",
+  "actor_id": "visitor_x",
+  "payload": {
+    "index": 3,
+    "event_type": "participant_cue",
+    "actor_id": "visitor_x",
+    "reason_code": "OK",
+    "resulting_event_ids": [
+      "evt_000057"
+    ],
+    "cue": {
+      "tick": 739,
+      "armed_tick": 480,
+      "step_at_s": 8.0,
+      "speaker_id": "visitor_x",
+      "target_id": "robot_r",
+      "target": {
+        "x": 14.2,
+        "z": 9.9,
+        "head_world_yaw_rad": -1.578,
+        "vx": -0.39,
+        "vz": 0.05,
+        "verdict": "PASS"
+      },
+      "participant": {
+        "x": 13.69,
+        "z": 8.8
+      },
+      "armed_from": {
+        "x": 15.4,
+        "z": 10.3
+      }
+    }
+  }
+}

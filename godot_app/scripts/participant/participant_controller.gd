@@ -343,7 +343,8 @@ func _play_script() -> void:
 		_played += 1
 		if step.has("when"):
 			var target: Avatar = world.avatars.get(String(step["when"].get("behind", "")))
-			_armed.append({"step": step, "armed_ms": now_ms, "from": target.global_position if target != null else Vector3.ZERO})
+			_armed.append({"step": step, "armed_ms": now_ms, "armed_tick": world.clock.tick,
+				"from": target.global_position if target != null else Vector3.ZERO})
 		else:
 			play_step(step)
 	for cue in _armed.duplicate():
@@ -360,21 +361,40 @@ func _check_cue(cue: Dictionary, now_ms: int) -> void:
 	var target: Avatar = world.avatars.get(String(when.get("behind", "")))
 	var me := own()
 	var said := false
+	var record = null
+	var event_ids: Array = []
 	if target != null and me != null:
 		var moved := Vector2(target.global_position.x - cue["from"].x, target.global_position.z - cue["from"].z).length()
-		var going := Vector2(target.velocity.x, target.velocity.z).length() > 0.2
+		var speed := Vector2(target.velocity.x, target.velocity.z).length()
+		var going := speed > 0.2
 		var to_me := me.global_position - target.global_position
 		var dist := Vector2(to_me.x, to_me.z).length()
-		var off := absf(wrapf(atan2(-to_me.x, -to_me.z) - target.head_world_yaw(), -PI, PI))
+		var head := target.head_world_yaw()
+		var off := absf(wrapf(atan2(-to_me.x, -to_me.z) - head, -PI, PI))
 		if moved >= float(when.get("min_progress_m", 1.0)) and going and off >= CUE_BEHIND_RAD \
 				and dist <= float(when.get("max_m", 6.0)):
-			play_step(step)
+			# S2c5 review: the geometry this tick decided on, for the evaluator only (the journal; never an
+			# observation or a prompt). Packets 100 ms apart had judged one valid cue PASS or FAIL by their phase.
+			record = {"tick": world.clock.tick, "armed_tick": int(cue["armed_tick"]), "step_at_s": float(step["at_s"]),
+				"speaker_id": avatar_id, "target_id": target.avatar_id,
+				"target": {"x": target.global_position.x, "z": target.global_position.z, "head_world_yaw_rad": head,
+					"vx": target.velocity.x, "vz": target.velocity.z},
+				"participant": {"x": me.global_position.x, "z": me.global_position.z},
+				"armed_from": {"x": cue["from"].x, "z": cue["from"].z}}
+			if String(step.get("op", "")) == "say":
+				var res := say(String(step.get("text", "")), bool(step.get("to_front", false)))
+				event_ids = res.get("resulting_event_ids", [])
+			else:
+				play_step(step)
 			said = true
 	var timed_out := now_ms - int(cue["armed_ms"]) >= int(float(when.get("timeout_s", 30.0)) * 1000.0)
 	if said or timed_out:
 		_armed.erase(cue)
-		world.journal_write("SCENARIO_EVENT", avatar_id, {"index": _played, "event_type": "participant_cue",
-			"actor_id": avatar_id, "reason_code": "OK" if said else "NO_OPPORTUNITY", "resulting_event_ids": []})
+		var payload := {"index": _played, "event_type": "participant_cue", "actor_id": avatar_id,
+			"reason_code": "OK" if said else "NO_OPPORTUNITY", "resulting_event_ids": event_ids}
+		if record != null:
+			payload["cue"] = record
+		world.journal_write("SCENARIO_EVENT", avatar_id, payload)
 
 
 ## What the keys and mouse ask for, every frame of a windowed run. While a script owns the avatar (D-166) idle

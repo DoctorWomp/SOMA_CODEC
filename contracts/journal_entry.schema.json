@@ -765,6 +765,41 @@
           "items": {
             "$ref": "common.schema.json#/$defs/id"
           }
+        },
+        "cue": {
+          "description": "S2c5: for a participant_cue said on evidence, the geometry the participant controller decided on, at the firing tick (world truth, evaluator only: never in an observation or a prompt). Optional; written only when a cue fires.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tick", "armed_tick", "step_at_s", "speaker_id", "target_id", "target", "participant", "armed_from"],
+          "properties": {
+            "tick": {"$ref": "common.schema.json#/$defs/tick"},
+            "armed_tick": {"$ref": "common.schema.json#/$defs/tick"},
+            "step_at_s": {"type": "number", "minimum": 0},
+            "speaker_id": {"$ref": "common.schema.json#/$defs/id"},
+            "target_id": {"$ref": "common.schema.json#/$defs/id"},
+            "target": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "z", "head_world_yaw_rad", "vx", "vz"],
+              "properties": {
+                "x": {"type": "number"}, "z": {"type": "number"},
+                "head_world_yaw_rad": {"type": "number"},
+                "vx": {"type": "number"}, "vz": {"type": "number"}
+              }
+            },
+            "participant": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "z"],
+              "properties": {"x": {"type": "number"}, "z": {"type": "number"}}
+            },
+            "armed_from": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "z"],
+              "properties": {"x": {"type": "number"}, "z": {"type": "number"}}
+            }
+          }
         }
       }
     },
