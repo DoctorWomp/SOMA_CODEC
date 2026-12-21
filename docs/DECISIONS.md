@@ -2191,6 +2191,14 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - **Keys:** the run and the scene must be explicit (`utterance_labels(..., run=, scene=)`). A missing run is RUN_KEY_MISSING; a missing scene is SCENE_KEY_MISSING (a scene never falls back to a run: 59 runs of one script are one scene).
   - **A0 evidence:** `matched_baseline` keeps the baseline's own record per clear positive and is `complete` only when each is a READ or a VERIFIED_ABSENCE (`{"absent_through_ms": t}` with t at or past the deadline). An empty, malformed or partial baseline is A0_INCOMPLETE: no comparison, never a 100% miss rate to beat. A hard failure on another gate still stands.
   - **Tests frozen before any reader is tuned:** `tests/test_utterance_labels.py` (both clock boundaries, the packet join, the empty, malformed and partial baselines, verified absence, scene and run keys) and the review's `S2c3_Probe.py` in `tests/test_s2a_review_probes.py`.
+- **Amended (2026-12-21, the S2c4 review; scorer `reads_v5`; still PROPOSED):**
+  - **A0 bound to each evidence window:** `matched_baseline` records, per clear positive, its evidence window (run, scene, observer, event, emission, availability, absolute deadline) with A0's status there. `score_reads` compares A0's windows with its own. Different windows are A0_WINDOWS_DIFFER (an A0 on clocks shifted 100 ms had matched by id and passed). Completeness is recomputed from the per-opportunity evidence, never taken from a flag alone.
+  - **Keys before sorting:** a missing or empty run or observer is invalid input: INCONCLUSIVE with RUN_KEY_MISSING / OBSERVER_KEY_MISSING, whatever the gates say. Sorting is total over mixed and missing ids (one missing run among present ones had raised TypeError).
+  - **Tests:** `tests/test_utterance_labels.py` and the review's `S2c4_Controls.py` in `tests/test_s2a_review_probes.py`.
+- **Amended (2026-12-21, the S2c5 review; scorer `reads_v6`; still PROPOSED):**
+  - **A0's miss from its evidence:** `evidence_miss` recomputes A0's effective miss from its per-opportunity evidence; a clear positive is found only when A0 READ it as TO_ME with a committed strength. A summary that is missing, not a number, or different is A0_INCONSISTENT, as is a malformed evidence entry. The recomputed value is the one compared. Changing only the cached value from 0 to 0.1 had let a weaker reader pass.
+  - **Event keys:** a scored row with a missing or empty event id is EVENT_KEY_MISSING (INCONCLUSIVE); it had raised KeyError while grouping. Keys are checked on every scored row, not only the three groups.
+  - **Tests:** `tests/test_utterance_labels.py` and the review's `S2c5_Controls.py` in `tests/test_s2a_review_probes.py`, whose output must equal the reviewer's `S2c5_patch_results.json`.
 
 ## D-192 — Promotion checks the control as well as the candidate; validation states how many runs it expected and that model runs hold their records
 **Status:** PROPOSED (2026-12-20), the S2c2 recheck. Amends D-189 and D-187.
@@ -2202,6 +2210,13 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - `validate_run.py` counts each canonical folder once: two patterns naming one run had passed `--expect 2`.
   - Checklist items may be `opt_in` and then run only when named with `--only`. The budget comparison and its blind ratings moved to their own opt-in checklist (`G5_S2C_BUDGET.yaml`), so `G5_S2C3_RECHECK.yaml` selects exactly its four items.
   - `rate_batch.py` gives the key (which folder, so which arm) only once every window has closed, retries included.
+- **Amended (2026-12-21, the S2c4 review; still PROPOSED):** closing a window does not finish the batch. `rate_batch.py` is final only when every planned run has all of Robot R's lines rated or was skipped explicitly (`--skip N`). Until then:
+  - the key, the folder names and the comparison command are withheld, and the exit code is 1;
+  - missing ratings are counted apart from skipped runs;
+  - the shuffle is kept in `.rate_batch_<id>.json` beside the runs, so a retry reopens only the unfinished runs under the same labels.
+
+  A failed window or a batch with no ratings had printed the key and exited 0. Tests: `tests/test_ratings.py`.
+- **Amended (2026-12-21, the S2c5 review; still PROPOSED):** once a batch is final and its key was shown, `--skip` is refused (exit 2, the batch file unchanged). Before the key, retries and skips work as before. A revealed batch had accepted `--skip 1` and changed its saved skips. Tests: `tests/test_ratings.py`.
 
 ## D-193 — The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read
 **Status:** PROPOSED (2026-12-20), the S2c2 recheck. Amends D-190. Measures only.

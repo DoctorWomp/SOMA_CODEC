@@ -1,0 +1,50 @@
+{
+  "head_sha": "1895b86c55cc4903039a00e56c1a6b29d314de2a",
+  "reviewed_sha": "b039ec3",
+  "checklist_id": "G5_S2C4",
+  "counts": {
+    "BLOCKED": 0,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "NOT RUN": 1,
+    "PASS": 4
+  },
+  "stamp": "20261220_185537",
+  "items": [
+    {
+      "id": "check",
+      "kind": "AUTO",
+      "status": "PASS",
+      "exit": 0,
+      "seconds": 852.2
+    },
+    {
+      "id": "archives_join",
+      "kind": "AUTO",
+      "status": "PASS",
+      "exit": 0,
+      "seconds": 1.6
+    },
+    {
+      "id": "one_folder",
+      "kind": "AUTO",
+      "status": "PASS",
+      "exit": 0,
+      "seconds": 3.4
+    },
+    {
+      "id": "selection",
+      "kind": "AUTO",
+      "status": "PASS",
+      "exit": 0,
+      "seconds": 0.4
+    },
+    {
+      "id": "approve",
+      "kind": "OWNER",
+      "status": "NOT RUN",
+      "exit": null,
+      "seconds": null
+    }
+  ]
+}

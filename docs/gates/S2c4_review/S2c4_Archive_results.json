@@ -1,0 +1,13 @@
+{
+  "folders": 24,
+  "rows": 322,
+  "scored": 276,
+  "matches_received_sample": 322,
+  "both_keys": 322,
+  "one_before_correct": 322,
+  "at_delivery_correct": 322,
+  "at_deadline_correct": 322,
+  "one_after_correct": 322,
+  "gap_min_ms": 17,
+  "gap_max_ms": 100
+}

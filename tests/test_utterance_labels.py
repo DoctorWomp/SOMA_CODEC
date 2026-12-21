@@ -123,18 +123,16 @@ GOOD = {_key("p"): _rev("TO_ME", "COMMIT"), _key("n"): _rev("TO_OTHER", "COMMIT"
         _key("a"): _rev("UNKNOWN", "HELD_OPEN"), **{_key(f"m{i}"): _rev("NOT_A_BID", "LEAN") for i in range(59)}}
 
 
-def _score(reads, rows=CASES + NEGATIVES, a0_miss=0.5, **kw):
-    """Scored with a matched A0 baseline whose effective miss is ``a0_miss`` (built on the same clear positives)."""
+def _score(reads, rows=CASES + NEGATIVES, with_a0=True, **kw):
+    """Scored with a matched A0 baseline: a verified absence through the deadline for every clear positive (S2c3), so
+    A0 misses every clear positive. Its miss rate comes from that evidence and is never overwritten (S2c5)."""
     from range_service.eval.utterance_labels import matched_baseline, score_reads
     pos = [r for r in rows if r.get("intent") == "TO_ME" and r.get("ambiguity") == "CLEAR"]
     a0 = None
-    if a0_miss is not None:
-        # A complete A0 trace: a verified absence through the deadline for every clear positive (S2c3), then its
-        # effective miss set to the value the test needs.
+    if with_a0:
         a0 = matched_baseline(rows, {(r["run"], r["observer"], r["event_id"]): {"absent_through_ms": r["at_ms"] + 4000}
                                      for r in pos})
         assert a0["complete"] or not pos
-        a0["effective_miss"] = a0_miss if pos else None
     return score_reads(rows, reads, a0, min_lines=kw.pop("min_lines", 1), min_scenes=kw.pop("min_scenes", 1), **kw)
 
 
@@ -157,7 +155,7 @@ def test_missing_denominators_unrated_ambiguity_and_an_unmatched_baseline_are_no
     assert one_negative["verdict"] == "INCONCLUSIVE"
     unrated = _score(GOOD, rows=[_row("p", "TO_ME", None)])
     assert unrated["lines"]["unrated"] == 1 and unrated["lines"]["clear_positive"] == 0 and unrated["verdict"] == "INCONCLUSIVE"
-    assert "A0_MISSING" in _score(GOOD, a0_miss=None)["reasons"]
+    assert "A0_MISSING" in _score(GOOD, with_a0=False)["reasons"]
     from range_service.eval.utterance_labels import score_reads
     scalar = score_reads(CASES, GOOD, {"effective_miss": 0.5}, min_lines=1, min_scenes=1)
     assert scalar["verdict"] == "INCONCLUSIVE" and "A0_UNMATCHED" in scalar["reasons"]
@@ -301,3 +299,71 @@ def test_scenes_must_be_declared_and_never_fall_back_to_runs():
     assert score_reads(one, r1, matched_baseline(one, r1))["scenes"]["clear_negative"] == 1
     unrun = [dict(r, run=None) for r in rows[:3]]
     assert "RUN_KEY_MISSING" in score_reads(unrun, {}, None)["reasons"]
+
+
+def test_a0_on_a_different_evidence_window_is_never_compared():
+    """The S2c4 review (control 1): the join bound ids only. A baseline late on the true clock was INCONCLUSIVE, but
+    the same baseline computed on clocks shifted 100 ms later matched the candidate's ids and passed."""
+    from range_service.eval.utterance_labels import evidence_window, matched_baseline, opportunity, score_reads
+    rows, reads = _bench()
+    pos = [r for r in rows if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR"]
+    weaker = {**reads, opportunity(pos[0]): _rev("TO_OTHER", "COMMIT", at=1120)}
+    altered = {**reads, opportunity(pos[0]): {"absent_through_ms": 5100},
+               opportunity(pos[1]): _rev("TO_ME", "COMMIT", at=5050)}
+    for r in pos[2:]:
+        altered[opportunity(r)] = _rev("TO_ME", "COMMIT", at=1300)
+    on_truth = score_reads(rows, weaker, matched_baseline(rows, altered))
+    assert on_truth["verdict"] == "INCONCLUSIVE" and "A0_INCOMPLETE" in on_truth["reasons"]
+    later = [dict(r, at_ms=r["at_ms"] + 100, available_ms=r["available_ms"] + 100) for r in rows]
+    shifted = matched_baseline(later, altered)
+    assert shifted["complete"]                                    # on its own clocks it is a valid baseline
+    out = score_reads(rows, weaker, shifted)
+    assert out["verdict"] == "INCONCLUSIVE" and "A0_WINDOWS_DIFFER" in out["reasons"] and out["a0"] is None
+    assert out["gates"]["effective_miss_vs_a0"] is None
+    # Each opportunity carries its own window and evidence.
+    (first,) = [e for e in matched_baseline(rows, reads)["evidence"] if e["window"] == evidence_window(pos[0])]
+    assert first["status"] == "READ" and first["window"][-1] == pos[0]["at_ms"] + 4000
+    # A record that survives JSON still joins; an independent failure still stands with a differing window.
+    import json
+    assert score_reads(rows, reads, json.loads(json.dumps(matched_baseline(rows, reads))))["verdict"] == "PASS"
+    eager = {k: _rev("TO_ME", "COMMIT", at=1120) for k in reads}
+    assert score_reads(rows, eager, shifted)["verdict"] == "FAIL"
+
+
+def test_one_missing_run_key_in_a_mixed_batch_is_invalid_input_not_a_crash():
+    """The S2c4 review (control 2): one row without a run among valid ones raised TypeError while sorting."""
+    from range_service.eval.utterance_labels import matched_baseline, opportunity, score_reads
+    rows, reads = _bench()
+    pos = [r for r in rows if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR"]
+    mixed = [dict(r, run=None) if opportunity(r) == opportunity(pos[0]) else r for r in rows]
+    a0 = matched_baseline(mixed, reads)
+    assert a0["complete"] is False and a0["key_problems"] == ["RUN_KEY_MISSING"]
+    out = score_reads(mixed, reads, a0)
+    assert out["verdict"] == "INCONCLUSIVE" and "RUN_KEY_MISSING" in out["reasons"]
+    no_obs = [dict(r, observer="") if opportunity(r) == opportunity(pos[1]) else r for r in rows]
+    out = score_reads(no_obs, {k: _rev("TO_ME", "COMMIT", at=1120) for k in reads}, matched_baseline(no_obs, reads))
+    assert out["verdict"] == "INCONCLUSIVE" and "OBSERVER_KEY_MISSING" in out["reasons"]   # never FAIL or PASS
+
+
+def test_a0s_summary_must_agree_with_its_evidence_and_an_event_key_is_required():
+    """The S2c5 review: changing only A0's cached miss from 0 to 0.1 let a weaker reader pass, removing it raised
+    KeyError, and one row without an event id raised KeyError while grouping."""
+    from range_service.eval.utterance_labels import evidence_miss, matched_baseline, opportunity, score_reads
+    rows, reads = _bench()
+    a0 = matched_baseline(rows, reads)
+    assert evidence_miss(a0["evidence"]) == a0["effective_miss"] == 0.0
+    pos = [r for r in rows if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR"]
+    worse = {**reads, opportunity(pos[0]): _rev("TO_OTHER", "COMMIT", at=1120)}
+    assert score_reads(rows, worse, a0)["verdict"] == "FAIL"
+    damaged = [{**a0, "effective_miss": v} for v in (0.1, None, False, "0.0")]
+    damaged.append({k: v for k, v in a0.items() if k != "effective_miss"})
+    forged = {**a0, "evidence": [dict(e, candidate="TO_ME", strength="HELD_OPEN") if i == 0 else e
+                                 for i, e in enumerate(a0["evidence"])]}
+    damaged.append(forged)                      # an evidence entry changed while the summary stayed at 0.0
+    for base in damaged:
+        out = score_reads(rows, worse, base)
+        assert out["verdict"] == "INCONCLUSIVE" and "A0_INCONSISTENT" in out["reasons"], base.get("effective_miss")
+    no_event = [{k: v for k, v in r.items() if k != "event_id"} if r is pos[0] else r for r in rows]
+    for base in (matched_baseline(no_event, reads), a0):
+        out = score_reads(no_event, reads, base)
+        assert out["verdict"] == "INCONCLUSIVE" and "EVENT_KEY_MISSING" in out["reasons"]

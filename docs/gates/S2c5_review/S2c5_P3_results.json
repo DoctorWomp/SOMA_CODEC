@@ -1,0 +1,34 @@
+{
+  "P3_1": {
+    "errors": 0,
+    "revealed_ms": 30133,
+    "to_robot": true,
+    "heard_ms": 30200,
+    "first_reply_ms": 30233,
+    "repair_ms": 100
+  },
+  "P3_2": {
+    "errors": 0,
+    "revealed_ms": 30133,
+    "to_robot": true,
+    "heard_ms": 30200,
+    "first_reply_ms": 30233,
+    "repair_ms": 100
+  },
+  "P3_3": {
+    "errors": 0,
+    "revealed_ms": 30133,
+    "to_robot": true,
+    "heard_ms": 30200,
+    "first_reply_ms": 30233,
+    "repair_ms": 100
+  },
+  "P3_4": {
+    "errors": 0,
+    "revealed_ms": 30133,
+    "to_robot": true,
+    "heard_ms": 30200,
+    "first_reply_ms": 30233,
+    "repair_ms": 100
+  }
+}

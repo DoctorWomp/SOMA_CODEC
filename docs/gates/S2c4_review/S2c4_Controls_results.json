@@ -1,0 +1,82 @@
+{
+  "scoring": {
+    "perfect": {
+      "verdict": "PASS",
+      "a0_matched": true,
+      "a0_miss": 0,
+      "candidate_miss": 0,
+      "reasons": []
+    },
+    "worse": {
+      "verdict": "FAIL",
+      "a0_matched": true,
+      "a0_miss": 0,
+      "candidate_miss": 0.1,
+      "reasons": []
+    },
+    "partial": {
+      "verdict": "INCONCLUSIVE",
+      "a0_matched": false,
+      "a0_miss": 0.1,
+      "candidate_miss": 0.1,
+      "reasons": [
+        "A0_INCOMPLETE"
+      ]
+    },
+    "empty": {
+      "verdict": "INCONCLUSIVE",
+      "a0_matched": false,
+      "a0_miss": 1,
+      "candidate_miss": 0.1,
+      "reasons": [
+        "A0_INCOMPLETE"
+      ]
+    },
+    "valid_absence": {
+      "verdict": "PASS",
+      "a0_matched": true,
+      "a0_miss": 0.1,
+      "candidate_miss": 0.1,
+      "reasons": []
+    },
+    "late_on_original_clock": {
+      "verdict": "INCONCLUSIVE",
+      "a0_matched": false,
+      "a0_miss": 0.2,
+      "candidate_miss": 0.1,
+      "reasons": [
+        "A0_INCOMPLETE"
+      ]
+    },
+    "same_keys_changed_clock": {
+      "verdict": "PASS",
+      "a0_matched": true,
+      "a0_miss": 0.1,
+      "candidate_miss": 0.1,
+      "reasons": []
+    },
+    "mixed_missing_and_present_run": "TypeError"
+  },
+  "mock_blind_complete": {
+    "return_code": 0,
+    "windows": 2,
+    "names_before_last_close": false,
+    "names_at_exit": true
+  },
+  "mock_blind_viewer_error": {
+    "return_code": 0,
+    "windows": 2,
+    "names_before_last_close": false,
+    "names_at_exit": true
+  },
+  "mock_blind_unrated": {
+    "return_code": 0,
+    "windows": 2,
+    "names_before_last_close": false,
+    "names_at_exit": true
+  },
+  "mock_budget_default": [],
+  "mock_budget_named": [
+    "budget"
+  ]
+}

@@ -48,11 +48,14 @@ def test_the_s2c2_recheck_edges_now_come_out_as_proposed():
     r = subprocess.run([sys.executable, str(probe)], cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr[-2000:]
     out = json.loads(r.stdout)
-    for case in ("missing_output", "late", "before_line", "unstamped_revision", "bad_timestamp", "malformed_entry"):
-        assert out[case].get("verdict") == "FAIL", (case, out[case])
-    # Its control passes a bare A0 number and 10 negatives (unmatched, underpowered); since S2c3 its rows also carry no
-    # evidence clock (no packet time), so every read is NO_EVIDENCE and coverage fails: never a PASS.
-    assert out["positive_control"]["verdict"] == "FAIL" and out["positive_control"]["read_status"] == {"NO_EVIDENCE": 30}
+    # The probe's rows carry no run key and no evidence clock. Since S2c4 (reads_v5) a missing run key is invalid
+    # input: INCONCLUSIVE (RUN_KEY_MISSING; the probe prints no reasons), never a PASS. The same defects on keyed rows still FAIL
+    # (tests/test_utterance_labels.py::test_reads_are_frozen_between_availability_and_the_deadline and
+    # ::test_absence_is_never_restraint).
+    for case in ("missing_output", "late", "before_line", "unstamped_revision", "bad_timestamp", "malformed_entry",
+                 "positive_control"):
+        assert out[case].get("verdict") == "INCONCLUSIVE", (case, out[case])
+    assert out["positive_control"]["read_status"] == {"NO_EVIDENCE": 30}
     assert out["one_distinct_line_per_class_repeated"]["verdict"] != "PASS"
     assert out["loaded_control"]["alternative"]["eligible"] is False
     e = out["escort"]
@@ -77,3 +80,41 @@ def test_the_s2c3_review_probes_now_come_out_as_proposed():
     assert r.returncode == 0, r.stderr[-2000:]
     picked = json.loads(r.stdout)
     assert picked["mock_default"] == picked["mock_narrow"] == ["check", "old_runs", "recheck_runs", "escort_reread"]
+
+
+def test_the_s2c4_review_controls_now_come_out_as_proposed():
+    """docs/gates/S2c4_review/S2c4_Controls.py as handed over. On a4644da (main after #69 and #70) an A0 computed on
+    clocks shifted 100 ms matched the candidate's ids and passed, one missing run key raised TypeError, and a batch
+    whose window failed or that had no ratings printed the arm key and exited 0. The handed-over results file keeps
+    the before state."""
+    import json
+    probe = ROOT / "docs" / "gates" / "S2c4_review" / "S2c4_Controls.py"
+    r = subprocess.run([sys.executable, str(probe)], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    out = json.loads(r.stdout)
+    s = out["scoring"]
+    assert (s["perfect"]["verdict"], s["worse"]["verdict"], s["valid_absence"]["verdict"]) == ("PASS", "FAIL", "PASS")
+    for case in ("partial", "empty", "late_on_original_clock"):
+        assert s[case]["verdict"] == "INCONCLUSIVE" and "A0_INCOMPLETE" in s[case]["reasons"], case
+    assert s["same_keys_changed_clock"]["verdict"] == "INCONCLUSIVE"
+    assert s["same_keys_changed_clock"]["reasons"] == ["A0_WINDOWS_DIFFER"]
+    assert s["mixed_missing_and_present_run"] == "INCONCLUSIVE"
+    assert out["mock_blind_complete"] == {"return_code": 0, "windows": 2, "names_before_last_close": False,
+                                          "names_at_exit": True}
+    for case in ("mock_blind_viewer_error", "mock_blind_unrated"):
+        assert out[case]["return_code"] == 1 and out[case]["windows"] == 2, case
+        assert not out[case]["names_before_last_close"] and not out[case]["names_at_exit"], case
+    assert out["mock_budget_default"] == [] and out["mock_budget_named"] == ["budget"]
+
+
+def test_the_s2c5_review_controls_now_come_out_as_proposed():
+    """docs/gates/S2c5_review/S2c5_Controls.py as handed over: on #71's first head a changed A0 summary let a weaker
+    reader pass, a removed one and a missing event id raised KeyError, and --skip changed a revealed batch. Its
+    expected output after the fix is the reviewer's S2c5_patch_results.json."""
+    import json
+    folder = ROOT / "docs" / "gates" / "S2c5_review"
+    r = subprocess.run([sys.executable, str(folder / "S2c5_Controls.py")], cwd=ROOT, capture_output=True, text=True,
+                       timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    expected = json.loads((folder / "S2c5_patch_results.json").read_text(encoding="utf-8-sig"))
+    assert json.loads(r.stdout) == expected

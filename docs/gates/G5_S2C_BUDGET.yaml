@@ -49,4 +49,6 @@ items:
     title: "Blind ratings of the budget runs"
     look_for: >-
       uv run python tools/rate_batch.py with the batch's 20 run folders. Rate whether each of Robot R's replies was
-      useful and complete. The key is printed only when every window is closed.
+      useful and complete. The key is printed only when the batch is final: every run has all of Robot R's lines
+      rated, or was skipped with --skip N. An incomplete batch exits 1 without the key; run the same command again to
+      continue under the same labels (S2c4).

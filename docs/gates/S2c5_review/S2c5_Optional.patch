@@ -1,0 +1,144 @@
+--- a/range_service/eval/utterance_labels.py
++++ b/range_service/eval/utterance_labels.py
+@@ -197,7 +197,7 @@
+ 
+ def opportunity(row: dict[str, Any]) -> tuple[Any, Any, Any]:
+     """One scoring opportunity: (run, observer, event). A row without a run is one run."""
+-    return (row.get("run"), row.get("observer"), row["event_id"])
++    return tuple(v if isinstance(v, str) else None for v in (row.get("run"), row.get("observer"), row.get("event_id")))
+ 
+ 
+ def _is_int(v: Any) -> bool:
+@@ -208,7 +208,7 @@
+     key = opportunity(row)
+     if key in reads:
+         return reads[key]
+-    return reads.get(row["event_id"]) if row.get("run") is None else None
++    return reads.get(key[2]) if row.get("run") is None else None
+ 
+ 
+ def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS,
+@@ -354,7 +354,26 @@
+         out.append("RUN_KEY_MISSING")
+     if any(not isinstance(r.get("observer"), str) or not r.get("observer") for r in scored):
+         out.append("OBSERVER_KEY_MISSING")
++    if any(not isinstance(r.get("event_id"), str) or not r.get("event_id") for r in scored):
++        out.append("EVENT_KEY_MISSING")
+     return out
++
++
++def _consistent_miss(evidence, reported) -> bool:
++    """Verify the aggregate against the clear-positive records used for the join."""
++    if not evidence or type(reported) not in (int, float):
++        return False
++    hits = 0
++    for entry in evidence:
++        cand, strength = entry.get("candidate"), entry.get("strength")
++        if entry["status"] == "VERIFIED_ABSENCE":
++            if cand is not None or strength is not None:
++                return False
++            continue
++        if cand not in CANDIDATES or strength not in STRENGTHS or (cand == "UNKNOWN" and strength not in OPEN):
++            return False
++        hits += int(cand == "TO_ME" and strength not in OPEN)
++    return reported == (len(evidence) - hits) / len(evidence)
+ 
+ 
+ def matched_baseline(rows: list[dict[str, Any]], reads: dict[Any, Any], due_ms: int = REPLY_DUE_MS,
+@@ -456,9 +475,12 @@
+               or any(e.get("status") not in BASELINE_VALID for e in ev)):
+             a0_ok = False
+             reasons.append("A0_INCOMPLETE")
++        elif not _consistent_miss(ev, a0.get("effective_miss")):
++            a0_ok = False
++            reasons.append("A0_INCONSISTENT")
+     else:
+         reasons.append("A0_UNMATCHED" if a0 is not None else "A0_MISSING")
+-    invalid_keys = key_problems(required)
++    invalid_keys = key_problems(rows)
+     reasons += invalid_keys
+     if any(not r.get("scene") for r in required):
+         reasons.append("SCENE_KEY_MISSING")
+--- a/tools/rate_batch.py
++++ b/tools/rate_batch.py
+@@ -105,6 +105,9 @@
+         print(f"Continuing the batch in {state_path.name} (the same order and labels).")
+     shuffled = [Path(p) for p in state["order"]]
+     n = len(shuffled)
++    if args.skip and state["final"]:
++        print("FAIL  this batch is locked. Its skips cannot change after the key was shown.")
++        return 2
+     bad = [k for k in args.skip if not 1 <= k <= n]
+     if bad:
+         print(f"FAIL  --skip {bad[0]}: the batch has runs 1 to {n}")
+--- a/tests/test_utterance_labels.py
++++ b/tests/test_utterance_labels.py
+@@ -123,18 +123,15 @@
+         _key("a"): _rev("UNKNOWN", "HELD_OPEN"), **{_key(f"m{i}"): _rev("NOT_A_BID", "LEAN") for i in range(59)}}
+ 
+ 
+-def _score(reads, rows=CASES + NEGATIVES, a0_miss=0.5, **kw):
+-    """Scored with a matched A0 baseline whose effective miss is ``a0_miss`` (built on the same clear positives)."""
++def _score(reads, rows=CASES + NEGATIVES, with_a0=True, **kw):
++    """Use verified A0 absences for all clear positives."""
+     from range_service.eval.utterance_labels import matched_baseline, score_reads
+     pos = [r for r in rows if r.get("intent") == "TO_ME" and r.get("ambiguity") == "CLEAR"]
+     a0 = None
+-    if a0_miss is not None:
+-        # A complete A0 trace: a verified absence through the deadline for every clear positive (S2c3), then its
+-        # effective miss set to the value the test needs.
++    if with_a0:
+         a0 = matched_baseline(rows, {(r["run"], r["observer"], r["event_id"]): {"absent_through_ms": r["at_ms"] + 4000}
+                                      for r in pos})
+         assert a0["complete"] or not pos
+-        a0["effective_miss"] = a0_miss if pos else None
+     return score_reads(rows, reads, a0, min_lines=kw.pop("min_lines", 1), min_scenes=kw.pop("min_scenes", 1), **kw)
+ 
+ 
+@@ -157,7 +154,7 @@
+     assert one_negative["verdict"] == "INCONCLUSIVE"
+     unrated = _score(GOOD, rows=[_row("p", "TO_ME", None)])
+     assert unrated["lines"]["unrated"] == 1 and unrated["lines"]["clear_positive"] == 0 and unrated["verdict"] == "INCONCLUSIVE"
+-    assert "A0_MISSING" in _score(GOOD, a0_miss=None)["reasons"]
++    assert "A0_MISSING" in _score(GOOD, with_a0=False)["reasons"]
+     from range_service.eval.utterance_labels import score_reads
+     scalar = score_reads(CASES, GOOD, {"effective_miss": 0.5}, min_lines=1, min_scenes=1)
+     assert scalar["verdict"] == "INCONCLUSIVE" and "A0_UNMATCHED" in scalar["reasons"]
+@@ -345,3 +342,21 @@
+     no_obs = [dict(r, observer="") if opportunity(r) == opportunity(pos[1]) else r for r in rows]
+     out = score_reads(no_obs, {k: _rev("TO_ME", "COMMIT", at=1120) for k in reads}, matched_baseline(no_obs, reads))
+     assert out["verdict"] == "INCONCLUSIVE" and "OBSERVER_KEY_MISSING" in out["reasons"]   # never FAIL or PASS
++
++
++def test_inconsistent_a0_or_missing_event_cannot_qualify():
++    from range_service.eval.utterance_labels import matched_baseline, opportunity, score_reads
++    rows, reads = _bench()
++    a0 = matched_baseline(rows, reads)
++    pos = next(r for r in rows if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR")
++    worse = {**reads, opportunity(pos): _rev("TO_OTHER", "COMMIT", at=1120)}
++    assert score_reads(rows, worse, a0)["verdict"] == "FAIL"
++    for summary in (0.1, None, False):
++        damaged = {**a0, "effective_miss": summary}
++        if summary is None:
++            damaged.pop("effective_miss")
++        out = score_reads(rows, worse, damaged)
++        assert out["verdict"] == "INCONCLUSIVE" and "A0_INCONSISTENT" in out["reasons"]
++    pos.pop("event_id")
++    out = score_reads(rows, reads, matched_baseline(rows, reads))
++    assert out["verdict"] == "INCONCLUSIVE" and "EVENT_KEY_MISSING" in out["reasons"]
+--- a/tests/test_ratings.py
++++ b/tests/test_ratings.py
+@@ -150,3 +150,13 @@
+     code, out = _run_batch(rb, runs, rated, seen, [], capsys, monkeypatch, argv=("--skip", str(failed)))
+     assert code == 0 and "runs skipped: 1" in out and "; skipped" in out
+     assert rb.main([str(runs[0]), "--skip", "1"]) == 2       # --skip needs a started batch
++
++
++def test_no_skip_after_reveal(tmp_path, monkeypatch, capsys):
++    rb, runs, rated, seen, codes = _batch(tmp_path, monkeypatch, [0, 0])
++    code, _ = _run_batch(rb, runs, rated, seen, codes, capsys, monkeypatch)
++    assert code == 0
++    path = rb.batch_file(runs, "owner")
++    before = path.read_bytes()
++    code, _ = _run_batch(rb, runs, rated, seen, codes, capsys, monkeypatch, argv=("--skip", "1"))
++    assert code == 2 and path.read_bytes() == before

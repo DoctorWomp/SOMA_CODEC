@@ -1,0 +1,45 @@
+# G5 sprint 2c recheck 5: only what the S2c4 review's findings changed (G5_S2C_PLAN.md §13). Pure Python; it can be
+# folded into the next Windows cycle. On the owner's Windows PC:
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2C5_RECHECK.yaml
+#
+# No contract changes, no model runs, no timing, no ratings window. Expected output on a working head:
+#   check     PASS (includes the S2c4 controls test and the VIS-0 fixture test)
+#   controls  PASS: the review's S2c4_Controls.py exits 0. In its output "same_keys_changed_clock" is INCONCLUSIVE
+#             with ["A0_WINDOWS_DIFFER"] (it was PASS), "mixed_missing_and_present_run" is "INCONCLUSIVE" (it was
+#             "TypeError"), and "mock_blind_viewer_error" and "mock_blind_unrated" have return_code 1 and
+#             names_at_exit false (they were 0 and true). Compare with S2c4_Controls_results.json (the before state)
+# Proposals stay proposals; nothing here approves anything or changes a default.
+checklist_id: G5_S2C5
+title: "G5 sprint 2c recheck 5: A0 bound to evidence windows, keys validated, a rating batch final only when complete"
+reviewed_sha: 00d70fe
+
+preconditions:
+  at_sha: {kind: git_contains, sha: 00d70fe}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+
+items:
+  - id: check
+    kind: AUTO
+    title: "Every check"
+    requires: [at_sha, clean, godot]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: controls
+    kind: AUTO
+    title: "The review's S2c4 controls on this head"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "docs/gates/S2c4_review/S2c4_Controls.py"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: approve
+    kind: OWNER
+    title: "The open decisions in G5_S2C_PLAN.md §13.3"
+    look_for: >-
+      D-183 to D-194; S2-4; the budget comparison (G5_S2C_BUDGET.yaml, opt-in); the escort conditions; S2-6; the VIS-0
+      plan. After merging, check on main for docs/gates/S2c4_review/, tests/fixtures/vis/vis0_pose_controls.json and
+      the D-191 and D-192 amendments of 2026-12-21.
