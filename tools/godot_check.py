@@ -1570,10 +1570,16 @@ def reveal_diagnostic(r) -> dict:
     the suite). Typed values only, no prompts and no words: when the reveal was said and to whom, when Robot R's
     packets carried it, the decisions after it (trigger, tick, fallback, call outcomes, the actions it proposed),
     how the gate resolved them, and whom Robot R spoke to next."""
+    from range_service.agents.handles import HANDLE, TRACK
     from range_service.eval.participant import is_reveal
     from range_service.eval.runner import read_journal
 
     journal = read_journal(r.run_dir / "journal.jsonl")
+    common = json.loads((REPO / "contracts" / "common.schema.json").read_text(encoding="utf-8"))
+    ACTION_NAMES = set(common["$defs"]["action_name"]["enum"])
+    started = next((e["payload"] for e in journal if e["kind"] == "RUN_STARTED"), {})
+    cast = {a.get("avatar_id") for a in started.get("avatars", []) if isinstance(a, dict)} | {
+        e["actor_id"] for e in journal if isinstance(e.get("actor_id"), str)}
     said = next((e for e in journal if e["kind"] == "SPEECH_EMITTED" and e["actor_id"] == "visitor_x"
                  and is_reveal(e["payload"].get("text", ""))), None)
     out: dict = {"exit_code": r.exit_code, "godot_errors": len(r.godot_errors or []),
@@ -1595,14 +1601,25 @@ def reveal_diagnostic(r) -> dict:
             continue
         proposed = []
         for call in rec.get("model_calls") or []:
+            # S2c6 review: model text never reaches the diagnostic. Only a VALID call's actions are read, an action
+            # only when it is in the contract's vocabulary, a target only when it is one of this run's avatars, a
+            # handle or an anonymous track id; anything else is dropped (the call's outcome code stays).
+            if call.get("outcome") != "VALID":
+                continue
             try:
                 answer = json.loads(call.get("response_text") or "")
-            except ValueError:
+            except (TypeError, ValueError):
                 continue
-            for a in (answer.get("actions") or []) if isinstance(answer, dict) else []:
-                if isinstance(a, dict):
-                    args = a.get("args") if isinstance(a.get("args"), dict) else {}
-                    proposed.append({"action": a.get("action"), "addressee_id": args.get("addressee_id")})
+            actions = answer.get("actions") if isinstance(answer, dict) else None
+            for a in actions if isinstance(actions, list) else []:
+                if not isinstance(a, dict) or a.get("action") not in ACTION_NAMES:
+                    continue
+                args = a.get("args") if isinstance(a.get("args"), dict) else {}
+                target = args.get("addressee_id")
+                if not (isinstance(target, str) and (target in cast or HANDLE.fullmatch(target)
+                                                     or TRACK.fullmatch(target))):
+                    target = None
+                proposed.append({"action": a["action"], "addressee_id": target})
         gate = []
         for rid in rec.get("action_request_ids") or []:
             e = resolved.get(rid)

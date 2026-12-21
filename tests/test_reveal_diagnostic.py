@@ -59,3 +59,30 @@ def test_a_diagnostic_is_kept_outside_the_suites_temporary_root(tmp_path, monkey
     monkeypatch.setattr(godot_check, "REPO", tmp_path)
     path = godot_check.keep_diagnostic("SB12_p3", {"reveal": None})
     assert path.is_file() and path.parent.parent == tmp_path / "runs" / "_check_failures"
+
+
+def test_model_text_never_reaches_the_diagnostic(tmp_path):
+    """The S2c6 review: arbitrary model text in an action or addressee field was copied into the diagnostic. Only a
+    VALID call's actions are read, an action only from the contract's vocabulary, a target only when it is one of
+    the run's avatars, a handle or an anonymous track id."""
+    import godot_check   # noqa: PLC0415
+    r = _run(tmp_path)
+    path = tmp_path / "sidecar" / "decision_records.jsonl"
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    call = rec["model_calls"][0]
+    call["response_text"] = json.dumps({"actions": [
+        {"action": CANARY}, {"action": "SPEAK", "args": {"addressee_id": CANARY}},
+        {"action": "SPEAK", "args": {"addressee_id": "P2"}}, {"action": "TURN_TO", "args": {"addressee_id": "visitor_x"}},
+        "not a mapping"]})
+    for outcome in ("VALID", "INVALID_OUTPUT"):
+        call["outcome"] = outcome
+        path.write_text(json.dumps(rec) + "\n", encoding="utf-8")
+        d = godot_check.reveal_diagnostic(r)
+        (dec,) = d["decisions"]
+        assert CANARY not in json.dumps(d) and dec["call_outcomes"] == [outcome]
+        if outcome == "VALID":
+            assert dec["proposed"] == [{"action": "SPEAK", "addressee_id": None},
+                                       {"action": "SPEAK", "addressee_id": "P2"},
+                                       {"action": "TURN_TO", "addressee_id": "visitor_x"}]
+        else:
+            assert dec["proposed"] == []
