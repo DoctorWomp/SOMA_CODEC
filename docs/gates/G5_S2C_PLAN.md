@@ -463,3 +463,46 @@ draft PRs open against main (CLAUDE.md).
 
 D-183 to D-194; S2-4; the budget comparison; the escort conditions; S2-6; the VIS-0 plan. S2-3 (measurement) is the only
 sprint-2 approval since S2-1, S2-2, S2-5 and S2-8. The GPU guard stays off.
+
+## 13. The S2c4 Windows review (2026-12-21)
+
+Codex ran the S2C4 recheck on #70's head (`1895b86`): all four automatic items passed.
+- Archive join: 24 runs, 322 of 322 lines carried the packet time; 0 premature reads were accepted.
+- One folder named twice counted once.
+- The S2C3 recheck selected only its four items.
+
+Codex recommended merging #69 and #70, and both are merged (`459cd1e`, `a4644da`). On main at `a4644da`:
+- the four VIS-0 files and D-194 (PROPOSED) are present;
+- the D-191 and D-192 amendments are present;
+- `G5_S2C3_RECHECK.yaml` holds check, old_runs, recheck_runs, escort_reread and approve;
+- `G5_S2C_BUDGET.yaml` is opt-in.
+
+### 13.1 Changed in this round (reproduced first on `a4644da` with the review's `S2c4_Controls.py`)
+
+The review proposed bundling these with the first PRISM PR. They are fixed now, in their own PR against main, because
+they are defects in code already on main and need no S2-4 approval. Their recheck is pure Python
+(`G5_S2C5_RECHECK.yaml`) and can be folded into the next Windows cycle.
+
+| Finding | Fix |
+|---|---|
+| `matched_baseline` bound ids, not windows: an A0 computed on clocks shifted 100 ms later matched the candidate's ids and passed | Each A0 record carries its opportunity's evidence window (run, scene, observer, event, emission, availability, absolute deadline) with its status. A different window is A0_WINDOWS_DIFFER: no comparison, and independent failures still stand. Completeness is recomputed from the per-opportunity evidence. Scorer `reads_v5` (D-191 amended) |
+| One missing run key among valid rows raised TypeError while sorting | Keys are validated before anything is sorted, and the sort is total over mixed and missing ids. A missing run or observer is invalid input: INCONCLUSIVE with RUN_KEY_MISSING / OBSERVER_KEY_MISSING, never PASS or FAIL (D-191 amended) |
+| A failed window or a batch with no ratings printed the key and exited 0 | The batch is final only when every planned run has all of Robot R's lines rated or was skipped explicitly (`--skip N`). Until then the key, the folder names and the comparison command are withheld, and the exit code is 1. Missing ratings are counted apart from skipped runs. The shuffle is kept beside the runs, so a retry reopens only the unfinished runs under the same labels (D-192 amended) |
+| The VIS-0 fixture had no yaw at 11.6 s | The review's pose samples are committed as `tests/fixtures/vis/vis0_pose_controls.json`, checked against the recorded case (VIS0_PLAN §12) |
+
+The old S2c2 edge probe's rows carry no run key, so they are now INCONCLUSIVE (invalid input) where they were FAIL.
+The same defects on keyed rows still FAIL in `tests/test_utterance_labels.py`.
+
+### 13.2 Unchanged by design
+
+- PRISM Q-A is still not built (S2-4 awaits the owner). When it is approved, its first PR freezes §10.3's equivalence
+  cases before any tuning. A0 and the candidate get the same evidence windows. The PR reports replayable successes,
+  wrong commitments, misses, abstentions and genuine ambiguities alongside coverage. There are no live prompt, wake,
+  action or motion changes, and evaluator labels never reach the reader.
+- VIS-0 is still a plan (D-194), replay only.
+- The budget study is not launched. The escort options and S2-6 remain separate decisions.
+
+### 13.3 Owner approvals still open
+
+Unchanged from §12.3: D-183 to D-194; S2-4; the budget comparison; the escort conditions; S2-6; the VIS-0 plan. The
+GPU guard stays off.

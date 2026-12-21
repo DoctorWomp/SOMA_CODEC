@@ -1,0 +1,124 @@
+{
+  "purpose": "Supplement to vis0_recorded_case.json for VIS-0 replay tests. No live inputs.",
+  "source": "6976f02",
+  "clock": "Simulation milliseconds. Sampled yaw uses Godot radians, positive left. Head yaw is relative to body.",
+  "samples": [
+    {
+      "sample_ms": 2200,
+      "body_yaw_rad": 0,
+      "head_yaw_rad": 0
+    },
+    {
+      "sample_ms": 2300,
+      "body_yaw_rad": 0.1,
+      "head_yaw_rad": -0.1071
+    },
+    {
+      "sample_ms": 11400,
+      "body_yaw_rad": 2.3173,
+      "head_yaw_rad": -0.8203
+    },
+    {
+      "sample_ms": 11600,
+      "body_yaw_rad": 2.3173,
+      "head_yaw_rad": -1.1345
+    },
+    {
+      "sample_ms": 11800,
+      "body_yaw_rad": 2.3173,
+      "head_yaw_rad": -1.3963
+    },
+    {
+      "sample_ms": 11900,
+      "body_yaw_rad": 2.2173,
+      "head_yaw_rad": -1.3963
+    },
+    {
+      "sample_ms": 12000,
+      "body_yaw_rad": 2.1747,
+      "head_yaw_rad": -1.3963
+    },
+    {
+      "sample_ms": 12300,
+      "body_yaw_rad": 2.1747,
+      "head_yaw_rad": -1.3963
+    },
+    {
+      "sample_ms": 12500,
+      "body_yaw_rad": 2.1747,
+      "head_yaw_rad": -1.3963
+    },
+    {
+      "sample_ms": 13300,
+      "body_yaw_rad": 2.1806,
+      "head_yaw_rad": -1.3963
+    },
+    {
+      "sample_ms": 13700,
+      "body_yaw_rad": 2.1806,
+      "head_yaw_rad": -1.3963
+    }
+  ],
+  "arc": {
+    "sample_ms": 11400,
+    "bearing_rad": -2.9334,
+    "range_m": null,
+    "validity": "UNKNOWN_SOURCE",
+    "expires_ms": 12400,
+    "event_ref": 1
+  },
+  "end": {
+    "sample_ms": 13300,
+    "event_ref": 1
+  },
+  "proposals": [
+    {
+      "cut_ms": 2300,
+      "onsets_ms": [
+        2200
+      ]
+    },
+    {
+      "cut_ms": 11400,
+      "onsets_ms": [
+        11400
+      ]
+    },
+    {
+      "cut_ms": 13700,
+      "onsets_ms": []
+    }
+  ],
+  "derived_display_controls": {
+    "description": "A sampled ray retains its original direction. For a body-up display only, subtract current body yaw from sampled world yaw. No parallax estimate or endpoint when range is unknown. A frozen sample view keeps the original local bearing.",
+    "sampled_world_yaw_rad": -0.6161,
+    "body_up_ray_only": [
+      {
+        "at_ms": 11400,
+        "angle_rad": -2.9334
+      },
+      {
+        "at_ms": 11600,
+        "angle_rad": -2.9334
+      },
+      {
+        "at_ms": 11800,
+        "angle_rad": -2.9334
+      },
+      {
+        "at_ms": 11900,
+        "angle_rad": -2.8334
+      },
+      {
+        "at_ms": 12000,
+        "angle_rad": -2.7908
+      },
+      {
+        "at_ms": 12300,
+        "angle_rad": -2.7908
+      }
+    ],
+    "expired_check_ms": 12501,
+    "epsilon_rad": 0.0002
+  }
+}

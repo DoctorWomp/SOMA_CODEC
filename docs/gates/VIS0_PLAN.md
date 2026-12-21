@@ -200,3 +200,23 @@ inset checks that the warning count does not grow.
 
 **S2-6 order.** Test the neutral cue first with the base stationary or continuing its current route. Take and lock the
 blind judgements of notice, agreement and actual turning on clean footage before anyone is shown VIS.
+
+## 12. The S2c4 review's pose controls (2026-12-21; still a plan, nothing built)
+
+Codex's S2c4 review ([S2c4_review/](S2c4_review/SOMA_S2c4_Windows_Review.md)) found the recorded fixture has no yaw
+samples at 11.6 s, which §11's head-motion row needs. Its supplement is committed as
+`tests/fixtures/vis/vis0_pose_controls.json`. The supplement has 11 samples from the same guided A0 run (`6976f02`),
+the 11.4 s arc, its end and the proposal sets. `tests/test_vis0_fixtures.py` checks that it agrees with
+`vis0_recorded_case.json` and that its derived angles follow from the samples. The VIS-0 implementation uses both
+fixtures:
+
+| Replay time | Expected |
+|---|---|
+| 11.400 → 11.600 s | Head yaw moves from −0.8203 to −1.1345 rad and body yaw stays at 2.3173 rad: the sampled bearing is unchanged. Head rotation and body rotation are tested separately |
+| 11.900 → 12.300 s | Body yaw moves to 2.2173, then 2.1747 rad. The sampled world direction stays at −0.6161 rad. A current-body-up inset shows −2.8334, then −2.7908 rad. A frozen-sample view shows −2.9334 rad throughout. No new physical location is ever estimated |
+| 12.501 → 13.300 → 13.700 s | Expiry, the explicit end and the empty proposal set stay three separate events. Nothing implies that Robot R answered or turned because of a proposal |
+
+The fixture's `event_ref` is an observer-local alias, not a journal event id. The implementation also keeps:
+- the Director's lock separate from FOCUS;
+- the opacity and FX controls;
+- the clean blind footage for BET-ACK and S2-6, which never shows VIS.

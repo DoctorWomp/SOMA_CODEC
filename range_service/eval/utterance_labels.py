@@ -186,7 +186,7 @@ def label_counts(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # hold a valid record for every opportunity (a read, or a verified absence through the deadline); an empty, broken or
 # partial baseline makes the comparison unavailable, never a 100% miss rate to beat.
 
-SCORER_VERSION = "reads_v4"
+SCORER_VERSION = "reads_v5"   # S2c4: A0 bound to each evidence window; keys validated first
 CANDIDATES = ("TO_ME", "TO_OTHER", "NOT_A_BID", "UNKNOWN")
 STRENGTHS = ("COMMIT", "LEAN", "HELD_OPEN", "UNKNOWN")
 OPEN = ("HELD_OPEN", "UNKNOWN")
@@ -323,23 +323,66 @@ def _groups(rows: list[dict[str, Any]]) -> tuple[dict[str, list], list, int]:
 BASELINE_VALID = ("READ", "VERIFIED_ABSENCE")
 
 
+def _sortable(v: Any) -> tuple:
+    """A total order over identifiers of mixed or missing type (S2c4: one missing run among present ones raised
+    TypeError while sorting)."""
+    if v is None:
+        return (0, 0, "")
+    if _is_int(v):
+        return (1, v, "")
+    return (2, 0, str(v))
+
+
+def _ordered(items: Any) -> list[list[Any]]:
+    return sorted((list(w) for w in items), key=lambda w: tuple(_sortable(v) for v in w))
+
+
+def evidence_window(row: dict[str, Any], due_ms: int = REPLY_DUE_MS) -> list[Any]:
+    """One opportunity's evidence window, as A0 and a candidate must share it (S2c4): run, scene, observer, event,
+    emission, availability to the observer and the absolute deadline."""
+    at = row.get("at_ms")
+    return [row.get("run"), row.get("scene"), row.get("observer"), row.get("event_id"), at, row.get("available_ms"),
+            at + due_ms if _is_int(at) else None]
+
+
+def key_problems(rows: list[dict[str, Any]]) -> list[str]:
+    """Identifier problems in scored rows, checked before anything is grouped or sorted: a run or observer that is
+    missing or not a non-empty string (S2c4)."""
+    out = []
+    scored = [r for r in rows if r.get("scored")]
+    if any(not isinstance(r.get("run"), str) or not r.get("run") for r in scored):
+        out.append("RUN_KEY_MISSING")
+    if any(not isinstance(r.get("observer"), str) or not r.get("observer") for r in scored):
+        out.append("OBSERVER_KEY_MISSING")
+    return out
+
+
 def matched_baseline(rows: list[dict[str, Any]], reads: dict[Any, Any], due_ms: int = REPLY_DUE_MS,
                      allow_instant: bool = False) -> dict[str, Any]:
     """The A0 baseline as a record ``score_reads`` can join (S2c3): its effective miss on these rows' clear
     positives, the opportunities, observers, deadline and scorer version it was computed on, and **its own evidence
-    per opportunity**. ``complete`` is True only when every clear positive has a valid baseline record (a READ, or a
-    VERIFIED_ABSENCE through the deadline); an empty, malformed or partial baseline is incomplete, and an incomplete
-    baseline cannot carry a comparison."""
+    per opportunity**: each clear positive's evidence window (``evidence_window``) with the status, candidate and
+    strength A0 had there (S2c4: the join bound keys only, so A0 computed on shifted clocks still matched).
+    ``complete`` is True only when every clear positive has a valid baseline record (a READ, or a VERIFIED_ABSENCE
+    through the deadline) and valid keys; an empty, malformed, partial or unkeyed baseline is incomplete, and an
+    incomplete baseline cannot carry a comparison."""
     group, _, _ = _groups(rows)
+    pos = group["clear_positive"]
+    evidence = []
+    for r in pos:
+        f = freeze_read(r, _lookup(reads, r), due_ms, allow_instant)
+        evidence.append({"window": evidence_window(r, due_ms), "status": f["status"], "candidate": f["candidate"],
+                         "strength": f["strength"]})
+    evidence.sort(key=lambda e: tuple(_sortable(v) for v in e["window"]))
     status: dict[str, int] = {}
-    for r in group["clear_positive"]:
-        st = freeze_read(r, _lookup(reads, r), due_ms, allow_instant)["status"]
-        status[st] = status.get(st, 0) + 1
+    for e in evidence:
+        status[e["status"]] = status.get(e["status"], 0) + 1
     out = score_reads(rows, reads, None, due_ms, min_lines=0, min_scenes=0, allow_instant=allow_instant)
-    return {"effective_miss": out["effective_miss"], "keys": sorted(map(list, map(opportunity, group["clear_positive"]))),
-            "observers": sorted({str(r.get("observer")) for r in group["clear_positive"]}), "due_ms": due_ms,
-            "definition": SCORER_VERSION, "record_status": status,
-            "complete": bool(group["clear_positive"]) and set(status) <= set(BASELINE_VALID)}
+    return {"effective_miss": out["effective_miss"], "keys": _ordered(map(opportunity, pos)),
+            "observers": sorted({str(r.get("observer")) for r in pos}), "due_ms": due_ms,
+            "definition": SCORER_VERSION, "record_status": status, "evidence": evidence,
+            "key_problems": key_problems(pos),
+            "complete": bool(pos) and not key_problems(pos) and set(status) <= set(BASELINE_VALID)}
 
 
 def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str, Any] | None = None,
@@ -351,7 +394,9 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
     clear positives, clear negatives, ambiguous; apart: TO_GROUP and unrated ambiguity. Measures: coverage, false
     engagement (with its 95% upper bound), effective miss (split into wrong commitment, explicit abstention and
     absent output), abstention on clear positives, ambiguous held open. ``a0`` must be ``matched_baseline`` on the
-    same opportunities, observers, deadline and definition, else the comparison is INCONCLUSIVE (A0_UNMATCHED).
+    same opportunities, observers, deadline and definition, else the comparison is INCONCLUSIVE (A0_UNMATCHED), and
+    on the same evidence window per opportunity, else A0_WINDOWS_DIFFER (S2c4). A missing run or observer key is
+    invalid input: INCONCLUSIVE with RUN_KEY_MISSING / OBSERVER_KEY_MISSING, whatever the gates say (S2c4).
 
     ``verdict``: FAIL when a gate fails; INCONCLUSIVE when a gate cannot be computed, a group has too few unique
     lines or scenes, A0 is unmatched, or false engagement passes on its point estimate but not its upper bound;
@@ -395,18 +440,26 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
     reasons: list[str] = []
     a0_ok = None
     if a0 is not None and isinstance(a0, dict):
-        keys = sorted(map(list, map(opportunity, pos)))
+        keys = _ordered(map(opportunity, pos))
+        windows = _ordered(evidence_window(r, due_ms) for r in pos)
+        ev = a0.get("evidence")
+        ev_ok = isinstance(ev, list) and all(isinstance(e, dict) and isinstance(e.get("window"), list) for e in ev)
         a0_ok = (a0.get("definition") == SCORER_VERSION and a0.get("due_ms") == due_ms and a0.get("keys") == keys
-                 and a0.get("observers") == sorted({str(r.get("observer")) for r in pos}))
-        if a0_ok and a0.get("complete") is not True:
+                 and a0.get("observers") == sorted({str(r.get("observer")) for r in pos}) and ev_ok)
+        if not a0_ok:
+            reasons.append("A0_UNMATCHED")
+        elif _ordered(e["window"] for e in ev) != windows:
+            # The same ids on a different evidence window (S2c4): never compared.
+            a0_ok = False
+            reasons.append("A0_WINDOWS_DIFFER")
+        elif (a0.get("complete") is not True or not pos
+              or any(e.get("status") not in BASELINE_VALID for e in ev)):
             a0_ok = False
             reasons.append("A0_INCOMPLETE")
-        elif not a0_ok:
-            reasons.append("A0_UNMATCHED")
     else:
         reasons.append("A0_UNMATCHED" if a0 is not None else "A0_MISSING")
-    if any(r.get("run") is None for r in required):
-        reasons.append("RUN_KEY_MISSING")
+    invalid_keys = key_problems(required)
+    reasons += invalid_keys
     if any(not r.get("scene") for r in required):
         reasons.append("SCENE_KEY_MISSING")
 
@@ -425,7 +478,9 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
     few_scenes = [k for k in ("clear_positive", "clear_negative", "ambiguous") if scenes[k] < need_scenes]
     reasons += [f"FEW_LINES:{k}" for k in short] + [f"FEW_SCENES:{k}" for k in few_scenes]
     reasons += [f"NO_VALUE:{k}" for k, v in gates.items() if v is None and k != "effective_miss_vs_a0"]
-    if any(v is False for v in gates.values()):
+    if invalid_keys:
+        verdict = "INCONCLUSIVE"     # invalid input (S2c4): the opportunities cannot be joined, so nothing is judged
+    elif any(v is False for v in gates.values()):
         verdict = "FAIL"
     elif reasons:
         verdict = "INCONCLUSIVE"

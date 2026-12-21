@@ -301,3 +301,47 @@ def test_scenes_must_be_declared_and_never_fall_back_to_runs():
     assert score_reads(one, r1, matched_baseline(one, r1))["scenes"]["clear_negative"] == 1
     unrun = [dict(r, run=None) for r in rows[:3]]
     assert "RUN_KEY_MISSING" in score_reads(unrun, {}, None)["reasons"]
+
+
+def test_a0_on_a_different_evidence_window_is_never_compared():
+    """The S2c4 review (control 1): the join bound ids only. A baseline late on the true clock was INCONCLUSIVE, but
+    the same baseline computed on clocks shifted 100 ms later matched the candidate's ids and passed."""
+    from range_service.eval.utterance_labels import evidence_window, matched_baseline, opportunity, score_reads
+    rows, reads = _bench()
+    pos = [r for r in rows if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR"]
+    weaker = {**reads, opportunity(pos[0]): _rev("TO_OTHER", "COMMIT", at=1120)}
+    altered = {**reads, opportunity(pos[0]): {"absent_through_ms": 5100},
+               opportunity(pos[1]): _rev("TO_ME", "COMMIT", at=5050)}
+    for r in pos[2:]:
+        altered[opportunity(r)] = _rev("TO_ME", "COMMIT", at=1300)
+    on_truth = score_reads(rows, weaker, matched_baseline(rows, altered))
+    assert on_truth["verdict"] == "INCONCLUSIVE" and "A0_INCOMPLETE" in on_truth["reasons"]
+    later = [dict(r, at_ms=r["at_ms"] + 100, available_ms=r["available_ms"] + 100) for r in rows]
+    shifted = matched_baseline(later, altered)
+    assert shifted["complete"]                                    # on its own clocks it is a valid baseline
+    out = score_reads(rows, weaker, shifted)
+    assert out["verdict"] == "INCONCLUSIVE" and "A0_WINDOWS_DIFFER" in out["reasons"] and out["a0"] is None
+    assert out["gates"]["effective_miss_vs_a0"] is None
+    # Each opportunity carries its own window and evidence.
+    (first,) = [e for e in matched_baseline(rows, reads)["evidence"] if e["window"] == evidence_window(pos[0])]
+    assert first["status"] == "READ" and first["window"][-1] == pos[0]["at_ms"] + 4000
+    # A record that survives JSON still joins; an independent failure still stands with a differing window.
+    import json
+    assert score_reads(rows, reads, json.loads(json.dumps(matched_baseline(rows, reads))))["verdict"] == "PASS"
+    eager = {k: _rev("TO_ME", "COMMIT", at=1120) for k in reads}
+    assert score_reads(rows, eager, shifted)["verdict"] == "FAIL"
+
+
+def test_one_missing_run_key_in_a_mixed_batch_is_invalid_input_not_a_crash():
+    """The S2c4 review (control 2): one row without a run among valid ones raised TypeError while sorting."""
+    from range_service.eval.utterance_labels import matched_baseline, opportunity, score_reads
+    rows, reads = _bench()
+    pos = [r for r in rows if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR"]
+    mixed = [dict(r, run=None) if opportunity(r) == opportunity(pos[0]) else r for r in rows]
+    a0 = matched_baseline(mixed, reads)
+    assert a0["complete"] is False and a0["key_problems"] == ["RUN_KEY_MISSING"]
+    out = score_reads(mixed, reads, a0)
+    assert out["verdict"] == "INCONCLUSIVE" and "RUN_KEY_MISSING" in out["reasons"]
+    no_obs = [dict(r, observer="") if opportunity(r) == opportunity(pos[1]) else r for r in rows]
+    out = score_reads(no_obs, {k: _rev("TO_ME", "COMMIT", at=1120) for k in reads}, matched_baseline(no_obs, reads))
+    assert out["verdict"] == "INCONCLUSIVE" and "OBSERVER_KEY_MISSING" in out["reasons"]   # never FAIL or PASS
