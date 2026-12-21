@@ -197,7 +197,10 @@ PROPOSED_GATES = {"coverage_min": 1.0, "false_engagement_max": 0.05, "ambiguous_
 
 def opportunity(row: dict[str, Any]) -> tuple[Any, Any, Any]:
     """One scoring opportunity: (run, observer, event). A row without a run is one run."""
-    return (row.get("run"), row.get("observer"), row.get("event_id"))   # S2c5: a missing event is flagged, not raised
+    # S2c5: a missing event is flagged, not raised. S2c6: an id that is not a scalar (a list, a mapping) cannot be a
+    # key; it becomes None here, and key_problems makes the result INCONCLUSIVE.
+    return tuple(v if v is None or isinstance(v, (str, int)) and not isinstance(v, bool) else None
+                 for v in (row.get("run"), row.get("observer"), row.get("event_id")))
 
 
 def _is_int(v: Any) -> bool:
