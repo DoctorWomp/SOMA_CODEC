@@ -14,10 +14,10 @@
 # Proposals stay proposals; nothing here approves anything or changes a default.
 checklist_id: G5_S2C7
 title: "G5 sprint 2c recheck 7: the cue bracketed at its firing tick, validated diagnostic proposals, scalar ids and scenes"
-reviewed_sha: 1d6ba58
+reviewed_sha: 8a8adcf
 
 preconditions:
-  at_sha: {kind: git_contains, sha: 1d6ba58}
+  at_sha: {kind: git_contains, sha: 8a8adcf}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
 
