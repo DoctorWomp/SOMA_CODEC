@@ -10,9 +10,10 @@
 # Proposals stay proposals; nothing here approves anything or changes a default.
 checklist_id: G5_S2C7
 title: "G5 sprint 2c recheck 7: the cue bracketed at its firing tick, validated diagnostic proposals, scalar ids"
-reviewed_sha: HEAD
+reviewed_sha: 1d6ba58
 
 preconditions:
+  at_sha: {kind: git_contains, sha: 1d6ba58}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
 
@@ -20,7 +21,7 @@ items:
   - id: check
     kind: AUTO
     title: "Every check"
-    requires: [clean, godot]
+    requires: [at_sha, clean, godot]
     command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
     timeout_s: 7200
     accept: [{exit: 0}]
@@ -28,7 +29,7 @@ items:
   - id: edges
     kind: AUTO
     title: "The review's S2c6 edges on this head"
-    requires: [clean]
+    requires: [at_sha]
     command: ["uv", "run", "python", "docs/gates/S2c6_review/S2c6_Edges.py"]
     timeout_s: 300
     accept: [{exit: 0}]
