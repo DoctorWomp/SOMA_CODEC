@@ -118,3 +118,20 @@ def test_the_s2c5_review_controls_now_come_out_as_proposed():
     assert r.returncode == 0, r.stderr[-2000:]
     expected = json.loads((folder / "S2c5_patch_results.json").read_text(encoding="utf-8-sig"))
     assert json.loads(r.stdout) == expected
+
+
+def test_the_s2c6_review_edges_now_come_out_as_proposed():
+    """docs/gates/S2c6_review/S2c6_Edges.py as handed over: on main 52cc8e7 a firing-tick record passed with only
+    arming-era packets or a displaced next packet, model text reached the P3 diagnostic, and ids that are not
+    scalars raised TypeError."""
+    import json
+    folder = ROOT / "docs" / "gates" / "S2c6_review"
+    r = subprocess.run([sys.executable, str(folder / "S2c6_Edges.py")], cwd=ROOT, capture_output=True, text=True,
+                       timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    out = json.loads(r.stdout)
+    assert out == json.loads((folder / "S2c6_edges_fixed.json").read_text(encoding="utf-8"))
+    assert out["cue"]["six_offsets"] == ["PASS"] * 6 and out["cue"]["contradictory_next_pose_5m"] == "FAIL"
+    assert out["cue"]["only_old_packets"] == "INCONCLUSIVE"
+    assert not out["diagnostic"]["malformed_output_has_canary"]
+    assert set(out["scorer"].values()) == {"INCONCLUSIVE"}

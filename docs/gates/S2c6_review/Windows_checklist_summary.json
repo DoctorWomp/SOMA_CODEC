@@ -1,0 +1,75 @@
+{
+  "checklist_id": "G5_S2C6",
+  "head_sha": "5951e148148cbc14e78b38a12cbff6ed60bbbd5a",
+  "counts": {
+    "BLOCKED": 0,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "NOT RUN": 1,
+    "PASS": 3
+  },
+  "items": [
+    {
+      "checks": [
+        {
+          "criterion": "exit == 0",
+          "holds": true,
+          "value": 0
+        }
+      ],
+      "exit": 0,
+      "id": "check",
+      "kind": "AUTO",
+      "reason": "",
+      "report": {},
+      "run_dir": null,
+      "seconds": 949.7,
+      "status": "PASS",
+      "title": "Every check"
+    },
+    {
+      "checks": [
+        {
+          "criterion": "exit == 0",
+          "holds": true,
+          "value": 0
+        }
+      ],
+      "exit": 0,
+      "id": "load",
+      "kind": "AUTO",
+      "reason": "",
+      "report": {},
+      "run_dir": null,
+      "seconds": 3836.8,
+      "status": "PASS",
+      "title": "CI's repeated load step: the guided cue under CPU load"
+    },
+    {
+      "checks": [
+        {
+          "criterion": "exit == 0",
+          "holds": true,
+          "value": 0
+        }
+      ],
+      "exit": 0,
+      "id": "controls",
+      "kind": "AUTO",
+      "reason": "",
+      "report": {},
+      "run_dir": null,
+      "seconds": 0.4,
+      "status": "PASS",
+      "title": "The review's S2c5 controls on this head"
+    },
+    {
+      "id": "approve",
+      "kind": "OWNER",
+      "look_for": "D-183 to D-195; S2-4; the budget comparison (G5_S2C_BUDGET.yaml, opt-in); the escort conditions; S2-6; the VIS-0 plan. After merging, check on main for tests/test_cue_at_fire.py, docs/gates/S2c5_review/, D-195 and the D-191 and D-192 amendments of 2026-12-21 (S2c5).",
+      "reason": "for the owner",
+      "status": "NOT RUN",
+      "title": "The open decisions in G5_S2C_PLAN.md \u00a714.4"
+    }
+  ]
+}
