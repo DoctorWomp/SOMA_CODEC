@@ -1,0 +1,57 @@
+{
+  "checklist_id": "G5_S2C5",
+  "head_sha": "cce5dbdaabe9d45ef8117bb0bf75593189ff779d",
+  "counts": {
+    "BLOCKED": 0,
+    "FAIL": 1,
+    "INCONCLUSIVE": 0,
+    "NOT RUN": 1,
+    "PASS": 1
+  },
+  "items": [
+    {
+      "checks": [
+        {
+          "criterion": "exit == 0",
+          "holds": false,
+          "value": 1
+        }
+      ],
+      "exit": 1,
+      "id": "check",
+      "kind": "AUTO",
+      "reason": "exit == 0: got 1",
+      "report": {},
+      "run_dir": null,
+      "seconds": 951.5,
+      "status": "FAIL",
+      "title": "Every check"
+    },
+    {
+      "checks": [
+        {
+          "criterion": "exit == 0",
+          "holds": true,
+          "value": 0
+        }
+      ],
+      "exit": 0,
+      "id": "controls",
+      "kind": "AUTO",
+      "reason": "",
+      "report": {},
+      "run_dir": null,
+      "seconds": 0.5,
+      "status": "PASS",
+      "title": "The review's S2c4 controls on this head"
+    },
+    {
+      "id": "approve",
+      "kind": "OWNER",
+      "look_for": "D-183 to D-194; S2-4; the budget comparison (G5_S2C_BUDGET.yaml, opt-in); the escort conditions; S2-6; the VIS-0 plan. After merging, check on main for docs/gates/S2c4_review/, tests/fixtures/vis/vis0_pose_controls.json and the D-191 and D-192 amendments of 2026-12-21.",
+      "reason": "for the owner",
+      "status": "NOT RUN",
+      "title": "The open decisions in G5_S2C_PLAN.md \u00a713.3"
+    }
+  ]
+}

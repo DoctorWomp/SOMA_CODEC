@@ -1,0 +1,57 @@
+# G5 sprint 2c recheck 6: only what the S2c5 review's findings changed (G5_S2C_PLAN.md §14). Run on #71's head
+# after #72 has merged into main and main into #71. On the owner's Windows PC:
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2C6_RECHECK.yaml
+#
+# No model runs, no ratings window. If Godot cannot open its user directory, set a writable profile for the process
+# (the S2c5 review did). Expected output on a working head:
+#   check     PASS (includes tests/test_cue_at_fire.py, tests/test_reveal_diagnostic.py and the S2c5 controls test)
+#   load      PASS: CI's repeated load step, 5 runs with 4 busy processes; every guided cue judged FIRING_TICK.
+#             Long (about an hour and a half on a cloud machine)
+#   controls  PASS: the review's S2c5_Controls.py exits 0, with output equal to S2c5_patch_results.json
+#             (stale_summary and missing_summary INCONCLUSIVE A0_INCONSISTENT, missing_event_id EVENT_KEY_MISSING,
+#             skip_after_locked exit 2 with the skips unchanged)
+# If SB12_p3 fails again, runs/_check_failures/<stamp>/SB12_p3.json holds its typed diagnostic (no words): attach it.
+# Proposals stay proposals; nothing here approves anything or changes a default.
+checklist_id: G5_S2C6
+title: "G5 sprint 2c recheck 6: the guided cue on its firing tick, A0's miss from its evidence, no skip after the key"
+reviewed_sha: HEAD
+
+preconditions:
+  has_cue_fix: {kind: git_contains, sha: 7db3e5a}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+
+items:
+  - id: check
+    kind: AUTO
+    title: "Every check"
+    requires: [has_cue_fix, clean, godot]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: load
+    kind: AUTO
+    title: "CI's repeated load step: the guided cue under CPU load"
+    requires: [has_cue_fix, clean, godot]
+    command: ["uv", "run", "python", "tools/godot_check.py", "--require", "--filter", "determinis", "--repeat", "5",
+              "--cpu-load", "4"]
+    timeout_s: 14400
+    accept: [{exit: 0}]
+
+  - id: controls
+    kind: AUTO
+    title: "The review's S2c5 controls on this head"
+    requires: [has_cue_fix]
+    command: ["uv", "run", "python", "docs/gates/S2c5_review/S2c5_Controls.py"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: approve
+    kind: OWNER
+    title: "The open decisions in G5_S2C_PLAN.md §14.4"
+    look_for: >-
+      D-183 to D-195; S2-4; the budget comparison (G5_S2C_BUDGET.yaml, opt-in); the escort conditions; S2-6; the VIS-0
+      plan. After merging, check on main for tests/test_cue_at_fire.py, docs/gates/S2c5_review/, D-195 and the D-191
+      and D-192 amendments of 2026-12-21 (S2c5).

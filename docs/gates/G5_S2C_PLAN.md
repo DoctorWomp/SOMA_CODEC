@@ -506,3 +506,43 @@ The same defects on keyed rows still FAIL in `tests/test_utterance_labels.py`.
 
 Unchanged from §12.3: D-183 to D-194; S2-4; the budget comparison; the escort conditions; S2-6; the VIS-0 plan. The
 GPU guard stays off.
+
+## 14. The S2c5 Windows review (2026-12-21)
+
+Codex held the merge.
+- The S2C4 controls passed on #71.
+- The full Windows check failed once in SB12_p3 (the tester reveal at 30.133 s had no reply addressed to Visitor X),
+  and four isolated repeats passed.
+- GitHub's repeated load step failed the guided rear cue's geometry. That step also fails on main `a4644da`.
+
+### 14.1 Changed on #71 (reproduced first with the review's `S2c5_Controls.py`)
+
+| Finding | Fix |
+|---|---|
+| Changing only A0's cached miss from 0 to 0.1 let a weaker reader pass; removing it raised KeyError | A0's miss is recomputed from its per-opportunity evidence; a missing, non-numeric or different summary is A0_INCONSISTENT. Scorer `reads_v6` (D-191 amended) |
+| A row without an event id raised KeyError while grouping | EVENT_KEY_MISSING, INCONCLUSIVE; keys are checked on every scored row (D-191 amended) |
+| A revealed rating batch accepted `--skip 1` | Refused with exit 2 once the key was shown; the batch file is unchanged (D-192 amended) |
+
+The output of the review's controls now equals the reviewer's `S2c5_patch_results.json`
+(`tests/test_s2a_review_probes.py`). The optional patch was read but not applied; #71 makes its own version of the
+same three changes. The difference: `opportunity` keeps an id's type and flags a missing one, where the patch turned
+every non-string id into None.
+
+### 14.2 In its own PR against main (#72, D-195, FN-30)
+
+The guided cue is judged on the controller's firing tick, not on sampled packets: the controller records the geometry
+it fired on, and the evaluator recomputes the predicates exactly and ties them to the step, the tick and the line. A
+failed SB12_p3 keeps a typed diagnostic in `runs/_check_failures/`. **Merge #72 first.** #71 then takes main, because
+#71's CI runs the same repeated load step.
+
+### 14.3 Unchanged
+
+PRISM is not built (S2-4). When it is approved, its first shadow reader uses the existing equivalence fixtures, labels
+only what the observer could know, and shows its first errors on held-out scenes before any tuning. It stays out of
+prompts, movement and live decisions, independent of the SB12 repair. VIS-0 stays replay-only, the budget study
+opt-in, and the GPU guard off.
+
+### 14.4 Owner approvals still open
+
+D-183 to D-195; S2-4; the budget comparison; the escort conditions; S2-6; the VIS-0 plan.
+

@@ -105,3 +105,16 @@ def test_the_s2c4_review_controls_now_come_out_as_proposed():
         assert out[case]["return_code"] == 1 and out[case]["windows"] == 2, case
         assert not out[case]["names_before_last_close"] and not out[case]["names_at_exit"], case
     assert out["mock_budget_default"] == [] and out["mock_budget_named"] == ["budget"]
+
+
+def test_the_s2c5_review_controls_now_come_out_as_proposed():
+    """docs/gates/S2c5_review/S2c5_Controls.py as handed over: on #71's first head a changed A0 summary let a weaker
+    reader pass, a removed one and a missing event id raised KeyError, and --skip changed a revealed batch. Its
+    expected output after the fix is the reviewer's S2c5_patch_results.json."""
+    import json
+    folder = ROOT / "docs" / "gates" / "S2c5_review"
+    r = subprocess.run([sys.executable, str(folder / "S2c5_Controls.py")], cwd=ROOT, capture_output=True, text=True,
+                       timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    expected = json.loads((folder / "S2c5_patch_results.json").read_text(encoding="utf-8-sig"))
+    assert json.loads(r.stdout) == expected
