@@ -139,3 +139,22 @@ def test_the_cue_line_is_matched_by_its_event_id():
     out = stimulus_checks(_packets(0) + [other, dict(_cue(_record()), seq=2)], [step], "visitor_x")
     (row,) = [c for c in out["checks"] if c["op"] == "say"]
     assert row["status"] == FAIL
+
+
+def test_the_firing_tick_is_corroborated_on_both_sides():
+    """The S2c6 review: with only arming-era packets left, or the next packet displaced by 5 m, the record still
+    passed, because only the nearest packet was compared."""
+    rec = _record()
+    old = [e for e in _packets(0) if e["sim_time_ms"] < 8100] + [_speech()]
+    assert _judge(old, _cue(rec))["status"] == INCONCLUSIVE
+    for phase in range(6):
+        j = _packets(phase)
+        # The first packet at or after the tick (an exact sample brackets the tick by itself).
+        after = min((e for e in j if e["actor_id"] == "robot_r" and e["sim_time_ms"] >= CUE_MS),
+                    key=lambda e: e["sim_time_ms"])
+        pose = after["payload"]["observer_pose"]
+        after["payload"]["observer_pose"] = dict(pose, x=pose["x"] + 5)
+        assert _judge(j + [_speech()], _cue(rec))["status"] == FAIL, phase
+    # A gap at the firing tick (no packet within 150 ms after it) is not judged.
+    gap = [e for e in _packets(0) if not CUE_MS < e["sim_time_ms"] <= CUE_MS + 160]
+    assert _judge(gap + [_speech()], _cue(rec))["status"] == INCONCLUSIVE
