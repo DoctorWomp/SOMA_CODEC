@@ -135,3 +135,15 @@ def test_the_s2c6_review_edges_now_come_out_as_proposed():
     assert out["cue"]["only_old_packets"] == "INCONCLUSIVE"
     assert not out["diagnostic"]["malformed_output_has_canary"]
     assert set(out["scorer"].values()) == {"INCONCLUSIVE"}
+
+
+def test_the_s2c7_review_extra_cases_now_come_out_as_proposed():
+    """docs/gates/S2c7_review/S2c7_Extra.py as handed over: on #74's head 344ecea a missing run with a list or mapping
+    event id crashed the scorer, list-wrapped scenes passed, and a list or mapping action crashed the diagnostic. Its
+    expected output is the reviewer's S2c7_after.json (the cue's 150 ms bracket unchanged)."""
+    import json
+    folder = ROOT / "docs" / "gates" / "S2c7_review"
+    r = subprocess.run([sys.executable, str(folder / "S2c7_Extra.py")], cwd=ROOT, capture_output=True, text=True,
+                       timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert json.loads(r.stdout) == json.loads((folder / "S2c7_after.json").read_text(encoding="utf-8-sig"))

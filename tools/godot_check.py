@@ -1612,7 +1612,8 @@ def reveal_diagnostic(r) -> dict:
                 continue
             actions = answer.get("actions") if isinstance(answer, dict) else None
             for a in actions if isinstance(actions, list) else []:
-                if not isinstance(a, dict) or a.get("action") not in ACTION_NAMES:
+                # S2c7: the type first; a list or mapping as an action name is unhashable.
+                if not isinstance(a, dict) or not isinstance(a.get("action"), str) or a["action"] not in ACTION_NAMES:
                     continue
                 args = a.get("args") if isinstance(a.get("args"), dict) else {}
                 target = args.get("addressee_id")

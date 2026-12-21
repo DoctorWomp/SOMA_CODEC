@@ -71,7 +71,7 @@ def test_model_text_never_reaches_the_diagnostic(tmp_path):
     rec = json.loads(path.read_text(encoding="utf-8"))
     call = rec["model_calls"][0]
     call["response_text"] = json.dumps({"actions": [
-        {"action": CANARY}, {"action": "SPEAK", "args": {"addressee_id": CANARY}},
+        {"action": []}, {"action": {}}, {"action": CANARY}, {"action": "SPEAK", "args": {"addressee_id": CANARY}},
         {"action": "SPEAK", "args": {"addressee_id": "P2"}}, {"action": "TURN_TO", "args": {"addressee_id": "visitor_x"}},
         "not a mapping"]})
     for outcome in ("VALID", "INVALID_OUTPUT"):

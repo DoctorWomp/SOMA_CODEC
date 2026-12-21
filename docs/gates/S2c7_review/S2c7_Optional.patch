@@ -1,0 +1,111 @@
+diff --git a/range_service/eval/utterance_labels.py b/range_service/eval/utterance_labels.py
+index 67759c1..29da0d0 100644
+--- a/range_service/eval/utterance_labels.py
++++ b/range_service/eval/utterance_labels.py
+@@ -211,7 +211,8 @@ def _lookup(reads: dict[Any, Any], row: dict[str, Any]) -> Any:
+     key = opportunity(row)
+     if key in reads:
+         return reads[key]
+-    return reads.get(row.get("event_id")) if row.get("run") is None else None
++    # The single-run fallback must use the same checked event id as the tuple lookup.
++    return reads.get(key[2]) if row.get("run") is None and key[2] is not None else None
+ 
+ 
+ def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS,
+@@ -326,6 +327,11 @@ def _groups(rows: list[dict[str, Any]]) -> tuple[dict[str, list], list, int]:
+ BASELINE_VALID = ("READ", "VERIFIED_ABSENCE")
+ 
+ 
++def _has_scene(row: dict[str, Any]) -> bool:
++    scene = row.get("scene")
++    return isinstance(scene, str) and bool(scene.strip())
++
++
+ def _sortable(v: Any) -> tuple:
+     """A total order over identifiers of mixed or missing type (S2c4: one missing run among present ones raised
+     TypeError while sorting)."""
+@@ -409,7 +415,8 @@ def matched_baseline(rows: list[dict[str, Any]], reads: dict[Any, Any], due_ms:
+             "observers": sorted({str(r.get("observer")) for r in pos}), "due_ms": due_ms,
+             "definition": SCORER_VERSION, "record_status": status, "evidence": evidence,
+             "key_problems": key_problems(pos),
+-            "complete": bool(pos) and not key_problems(pos) and set(status) <= set(BASELINE_VALID)}
++            "complete": bool(pos) and not key_problems(pos) and all(map(_has_scene, pos))
++            and set(status) <= set(BASELINE_VALID)}
+ 
+ 
+ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str, Any] | None = None,
+@@ -499,7 +506,7 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
+         reasons.append("A0_UNMATCHED" if a0 is not None else "A0_MISSING")
+     invalid_keys = key_problems(rows)
+     reasons += invalid_keys
+-    if any(not r.get("scene") for r in required):
++    if not all(map(_has_scene, required)):
+         reasons.append("SCENE_KEY_MISSING")
+ 
+     def gate(value, ok):
+@@ -512,7 +519,7 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
+              else m["effective_miss"] <= a0["effective_miss"]}
+     if gates["false_engagement"] and (m["false_engagement_upper95"] or 0) > g["false_engagement_max"]:
+         reasons.append("FALSE_ENGAGEMENT_UNDERPOWERED")
+-    scenes = {k: len({str(r["scene"]) for r in v if r.get("scene")}) for k, v in group.items()}
++    scenes = {k: len({r["scene"] for r in v if _has_scene(r)}) for k, v in group.items()}
+     short = [k for k in ("clear_positive", "clear_negative", "ambiguous") if len(group[k]) < need]
+     few_scenes = [k for k in ("clear_positive", "clear_negative", "ambiguous") if scenes[k] < need_scenes]
+     reasons += [f"FEW_LINES:{k}" for k in short] + [f"FEW_SCENES:{k}" for k in few_scenes]
+diff --git a/tests/test_reveal_diagnostic.py b/tests/test_reveal_diagnostic.py
+index 8579920..c583ffa 100644
+--- a/tests/test_reveal_diagnostic.py
++++ b/tests/test_reveal_diagnostic.py
+@@ -71,7 +71,7 @@ def test_model_text_never_reaches_the_diagnostic(tmp_path):
+     rec = json.loads(path.read_text(encoding="utf-8"))
+     call = rec["model_calls"][0]
+     call["response_text"] = json.dumps({"actions": [
+-        {"action": CANARY}, {"action": "SPEAK", "args": {"addressee_id": CANARY}},
++        {"action": []}, {"action": {}}, {"action": CANARY}, {"action": "SPEAK", "args": {"addressee_id": CANARY}},
+         {"action": "SPEAK", "args": {"addressee_id": "P2"}}, {"action": "TURN_TO", "args": {"addressee_id": "visitor_x"}},
+         "not a mapping"]})
+     for outcome in ("VALID", "INVALID_OUTPUT"):
+diff --git a/tests/test_utterance_labels.py b/tests/test_utterance_labels.py
+index fa9a9f5..13801b4 100644
+--- a/tests/test_utterance_labels.py
++++ b/tests/test_utterance_labels.py
+@@ -380,3 +380,26 @@ def test_ids_that_are_not_scalars_are_invalid_input_not_a_crash():
+         for base in (a0, matched_baseline(bad, reads)):
+             out = score_reads(bad, reads, base)
+             assert out["verdict"] == "INCONCLUSIVE" and reason in out["reasons"], (key, value)
++
++
++def test_single_run_fallback_does_not_hash_an_unchecked_event():
++    from range_service.eval.utterance_labels import matched_baseline, score_reads
++    rows, reads = _bench()
++    i = next(i for i, r in enumerate(rows) if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR")
++    for value in ([], {}):
++        bad = rows.copy()
++        bad[i] = dict(rows[i], run=None, event_id=value)
++        base = matched_baseline(bad, reads)
++        result = score_reads(bad, reads, base)
++        assert not base["complete"] and result["verdict"] == "INCONCLUSIVE"
++        assert {"RUN_KEY_MISSING", "EVENT_KEY_MISSING"} <= set(result["reasons"])
++
++
++def test_non_string_or_blank_scene_does_not_supply_scene_coverage():
++    from range_service.eval.utterance_labels import matched_baseline, score_reads
++    for scene_of in (lambda i: [i % 3], lambda i: {"tag": i % 3}, lambda i: " " * (1 + i % 3)):
++        rows, reads = _bench(scene_of=scene_of)
++        base = matched_baseline(rows, reads)
++        result = score_reads(rows, reads, base)
++        assert not base["complete"] and result["verdict"] == "INCONCLUSIVE"
++        assert "SCENE_KEY_MISSING" in result["reasons"] and result["scenes"]["clear_positive"] == 0
+diff --git a/tools/godot_check.py b/tools/godot_check.py
+index 898fb9d..7b078b7 100644
+--- a/tools/godot_check.py
++++ b/tools/godot_check.py
+@@ -1612,7 +1612,7 @@ def reveal_diagnostic(r) -> dict:
+                 continue
+             actions = answer.get("actions") if isinstance(answer, dict) else None
+             for a in actions if isinstance(actions, list) else []:
+-                if not isinstance(a, dict) or a.get("action") not in ACTION_NAMES:
++                if not isinstance(a, dict) or not isinstance(a.get("action"), str) or a["action"] not in ACTION_NAMES:
+                     continue
+                 args = a.get("args") if isinstance(a.get("args"), dict) else {}
+                 target = args.get("addressee_id")

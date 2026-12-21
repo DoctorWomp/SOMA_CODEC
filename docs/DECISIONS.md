@@ -2201,6 +2201,7 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - **Event keys:** a scored row with a missing or empty event id is EVENT_KEY_MISSING (INCONCLUSIVE); it had raised KeyError while grouping. Keys are checked on every scored row, not only the three groups.
   - **Tests:** `tests/test_utterance_labels.py` and the review's `S2c5_Controls.py` in `tests/test_s2a_review_probes.py`, whose output must equal the reviewer's `S2c5_patch_results.json`.
 - **Amended (2026-12-21, the S2c6 review; `reads_v6` unchanged for valid input):** an id that is not a scalar (a list or a mapping as run, observer or event) is invalid input, INCONCLUSIVE with that key's reason; it had raised TypeError while grouping.
+- **Amended (2026-12-21, the S2c7 review; `reads_v6` unchanged for valid input):** the single-run fallback looks up the checked event id, so a missing run together with a list or mapping event id is INCONCLUSIVE, not a TypeError. A scene counts only when it is a non-blank string: list-wrapped, mapping or blank scenes give SCENE_KEY_MISSING, add nothing to scene coverage, and make a baseline holding such a clear positive incomplete.
 
 ## D-192 — Promotion checks the control as well as the candidate; validation states how many runs it expected and that model runs hold their records
 **Status:** PROPOSED (2026-12-20), the S2c2 recheck. Amends D-189 and D-187.
@@ -2265,5 +2266,5 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Tests:** `tests/test_cue_at_fire.py` (the review's trace, `tests/fixtures/participant/s2c5_cue_trace.json`, all six phases and negative controls), `tests/test_reveal_diagnostic.py`.
 - **Amended (2026-12-21, the S2c6 review; still PROPOSED):**
   - **Corroboration on both sides:** the firing positions need a packet at or before the tick and one at or after it, each within 150 ms, and must agree with both; an exact sample brackets itself. Only arming-era packets, or a gap at the tick, is INCONCLUSIVE. The arming position keeps the nearest packet. The nearest-packet rule above had passed a record whose next packet was displaced by 5 m.
-  - **The P3 diagnostic reads only validated proposals:** a VALID call's actions only; an action only from the contract's vocabulary; a target only when it is one of the run's avatars, a handle or an anonymous track id. Model text had reached the diagnostic through those fields.
+  - **The P3 diagnostic reads only validated proposals** (S2c7: an action name must be a string before it is looked up, so a list or mapping in a damaged VALID record is dropped): a VALID call's actions only; an action only from the contract's vocabulary; a target only when it is one of the run's avatars, a handle or an anonymous track id. Model text had reached the diagnostic through those fields.
   - **Tests:** `tests/test_cue_at_fire.py`, `tests/test_reveal_diagnostic.py`, and the review's `S2c6_Edges.py` in `tests/test_s2a_review_probes.py`.
