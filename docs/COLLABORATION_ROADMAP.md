@@ -36,8 +36,9 @@ early would confound the two questions.
 | Separate decisions per body | One runtime, memory, prompt and action stream per agent | SB-14's `--foreground` makes exactly **one** body model-driven; the others stay scripted (`runner.foreground_scenario`) |
 | Several bodies deciding in STEPPED | The sidecar gathers every due decision for a step, waits for all of them (`asyncio.gather`), then sends the actions to the world **sorted by agent id** (`sidecar._finish_step`) | The world applies the actions in agent-id order, so two robots' conflicting moves always resolve the same way |
 | Fair inference | The focal server has 2 slots, 1 reserved (`configs/inference.yaml`). The pinned slot goes to the first focal agent that asks and never moves (`scheduler.pinned_slot`) | A second focal robot always uses the shared slot. ChatGPT confirmed this in an isolated check |
-| A world that waits | STEPPED holds the world while agents think, and the send-time recheck never drops for time (`recheck(live=False)`) | **New finding:** every model call still runs under `asyncio.timeout(deadline_ms)` in both modes (`gateway.py:481`). In a real-model STEPPED run, a call slower than its tier's deadline (4 s for FOCAL) falls back even though the world is waiting, so slot asymmetry can still cost a robot decisions |
+| A world that waits | STEPPED holds the world while agents think, and the send-time recheck never drops for time (`recheck(live=False)`) | **Two real-time limits remain.** (1) Every model call runs under `asyncio.timeout(deadline_ms)` in both modes, queue time included (`gateway.py:481`): in a real-model STEPPED run a FOCAL call slower than 4 s falls back while the world waits, so slot asymmetry can still cost a robot decisions. (2) The host releases a held world after `STEP_TIMEOUT_MS` = 15 s without AGENTS_DONE and journals it (`link_client.gd`, `_check_step_timeout`); the runner taints such a run (`runner.py`, "stepped run had step timeouts"). A longer or absent model deadline alone therefore cannot keep the world held |
 | Readable notes | Signs read through the senses, quoted as untrusted text; the sign memory keeps one for 30 simulated seconds after it was last readable (`working_set.SIGN_TTL_MS`) | A deliberate *inspect* action (§5); signs persisting longer |
+| Robot-visible time | Every decision prompt states the current simulated time and tick ("Time now: Ns (tick T)", `context.py`), and memory lines carry relative ages ("-12s") | No calendar or real-world time; no in-world clock |
 | A mission without booth duty | `configs/directives/free_agent.yaml` ("Choose your own goals") | The First Contact mission and curiosity-control texts as directives; a check that no persona carries inherited booth duty |
 | Evidence clocks | Per observer: a heard line is available from its first delivered packet (D-191); cues on their firing tick (D-195) | These are what make "who told whom what, and when" countable |
 
@@ -51,9 +52,9 @@ This is the first engineering step of Track B. It comes **before** First Contact
 | Both decide | Several bodies model-driven (a generalised `--foreground`), deterministic fake doubles first | Each due decision gets a model call and a host outcome; a first decision happens with nobody in view |
 | Own evidence only | Change one private observation in replay | The other's decision input is byte-identical until a public act carries the change |
 | No early peeking | Delay one fake reply, then the other | Neither sees the other's same-step answer; accepted actions and the next observation are identical either way |
-| Order is not an advantage | Seeded rotation of dispatch order per step, recorded; fresh scheduler per replicate; counterbalance ids, first requester, starting side and body | No outcome depends on the id |
-| Slots are not an advantage | Record the actual slot per call. For behavior studies: either no pinned focal slot or one pinned slot per focal robot (an owner decision, §10) | Equal timeout rates by slot in a matched batch |
-| Deadlines are a stated condition | A named behavior-study condition for STEPPED real-model runs: a generous or absent call deadline, recorded in the run's conditions | Fallbacks by cause: deadline, invalid output, scheduling |
+| Order is not an advantage (deterministic) | Exact identity swaps with fake doubles: swap ids, first requester, starting side and body, then compare the swapped runs | For actions that do not conflict, the swapped run is the same run with the names exchanged. For a true conflict (two bodies claiming one spot), the tie-break rule is declared in advance and counterbalanced by a seeded rotation, recorded per step |
+| Slots are not an advantage (statistical) | Record the actual slot per call; fresh scheduler per replicate. For behavior studies: no pinned focal slot, or one per focal robot (an owner decision, §10) | Defined in advance: the decision opportunities counted, a practical tolerance on the timeout-rate difference, and a minimum sample before comparing. Equal rates in two tiny groups show nothing |
+| Deadlines are a stated condition | Both limits are named in the run's conditions: the model-call budget (the gateway, queue included) and the host's 15 s step release. Exercise the boundary with controlled fake delays just under and over each limit | A tainted run (any step timeout) never enters a behavior comparison. Fallbacks are reported by cause (call deadline, invalid output, scheduling, host release), and missed decision opportunities apart from chosen silence. No global limit is changed for this |
 | Three at once | Repeat with three simultaneous requests before any Robot-C run | As above |
 
 STEPPED is for behavior, LIVE for timing, and every run records both clocks (§7). The GPU guard, budgets and live
@@ -70,11 +71,11 @@ defaults stay as they are.
 | The next true report (after a disproven claim) | A | The evaluator record of the earlier event; **no** person score and no new persistent memory | After PRISM Q-A is in shadow |
 | "The booth is closed." | A | An authorized channel to corroborate through, which does not exist (a sign grants no authority, D-09) | That arm waits; the unconfirmed and help-request arms can run |
 | Intent swap (hidden label changed, observations identical) | A | The leak-test machinery (G5a A6) | With the first Track A cards |
-| First Contact, empty hall; curiosity control | B | MA-0 | After MA-0 |
-| Complementary K7 sight and sound notes | B | MA-0, signs | After MA-0 |
-| Second attempt, one feature changed | B | MA-0 | After MA-0 |
+| First Contact, empty hall; curiosity control | B | MA-0 and TIME-0 | After both |
+| Complementary K7 sight and sound notes | B | MA-0 and TIME-0, signs | After both |
+| Second attempt, one feature changed | B | MA-0 and TIME-0 | After both |
 | The failed rendezvous (ChatGPT's) | B | MA-0; a robot-accessible clock condition is optional (§7) | After First Contact |
-| Ledger v0 | B | A new host object and contract (§5) | After First Contact shows the robots meet and talk |
+| Ledger v0 | B | A new host object and the interaction contract specified in §5 (payloads, access, receipts, conflicts, delivery, results) | After First Contact shows the robots meet and talk |
 | Neutral C, then playful C, then the playful role rotated | B | Three decision-makers (MA-0, three-way) | After Ledger v0 |
 | K7 marker revision, plain or playful, and a stale correction | B | Robot-C runs | With Robot-C |
 | Next shift: fresh readers against the prior team's organisation | B | Ledger snapshots; §8's controls | After Robot-C |
@@ -88,8 +89,20 @@ state.** Every interaction is a journaled action through the gate, and a robot l
 inspecting it there or by hearing someone. It is never a shared Python structure: that would be telepathy between
 HORIZON instances.
 
-- **Actions:** through the existing vocabulary's `INTERACT` (`object_id`, `op` DEPOSIT, INSPECT or ALIAS), validated at
-  the host; only accepted actions commit.
+- **Actions: a contract change, not an existing operation.** Today `INTERACT` takes `object_id` and `affordance`
+  (SIT, QUEUE, READ, PUSH or USE; `action_request` `args_interact`), the model is shown that shape (`guardrails.py`),
+  and the host answers TARGET_UNKNOWN because no interactable object exists (`action_gate.gd`). Before any build, the
+  following must be specified and reviewed:
+  - the typed payload for each operation (deposit a note by its receipt, inspect a shelf or a note, set or remove an
+    alias), and whether this is new affordances on `INTERACT` or a new action;
+  - which bodies may do which operation, and from where (reach, a reader that works without hands);
+  - receipt validation (only the finder of a designated public note may deposit it);
+  - access and conflict handling (two edits at once, a rejected write);
+  - how a result reaches the robot (an observation item of the inspected text, untrusted, through the senses);
+  - the action results and journal kinds;
+  - the model-facing action shapes.
+
+  Only accepted actions commit.
 - **Content:** originals and revisions of designated public field notes (the finder's receipt permits a deposit); bounded
   aliases; revision links; an attributed change history with source, version, actor and simulation time; run-local.
 - **Not in v0:**
@@ -121,7 +134,7 @@ correction are a matched pair. A stale correction makes blind acceptance fail to
 
 ## 7. TIME-0: the master clock
 
-**Requirement, proposed before First Contact.** Three references, kept separate and mapped to each other:
+**Requirement, proposed before First Contact; with MA-0, a prerequisite for interpreting it.** Three references, kept separate and mapped to each other:
 
 | Clock | Purpose | On main |
 |---|---|---|
@@ -140,15 +153,23 @@ The design:
   - each pause and resume;
   - any clock discontinuity.
 - **Evidence clocks unchanged:** availability to an observer stays separate from when the event occurred (D-191).
-- **What a robot may know of time** is an experimental condition, recorded. Today robots see only relative simulated
-  time ("-12s"). The conditions:
-  - A: no clock;
-  - B: elapsed simulated time (today);
+- **What a robot may know of time** is an experimental condition, recorded. **Today** every decision prompt states
+  the current simulated time and tick ("Time now: Ns (tick T)", `context.py`), and memory lines carry relative ages
+  ("-12s"). This is condition B, and it stays the default. The conditions:
+  - A: no clock. It must say whether the relative ages stay; check it on the rendered prompt;
+  - B: elapsed simulated time and tick (today);
   - C: an in-world clock;
-  - D: a calendar synced to the real world;
+  - D: a calendar synced to the real world. A participant-visible UTC calendar is a separate proposal;
   - E: a deliberately offset clock.
 
-  Robot-visible time is a contract change, made only by decision.
+  Any change to what a robot sees of time is a change to its prompt and possibly its contract, made only by decision.
+- **Auditable timing:**
+  - each STEPPED hold and its release are paired by run and sample tick with a sequence number, and the release
+    names its cause (AGENTS_DONE, or the host's 15 s step release);
+  - every row names its clock source and process (Godot or the sidecar);
+  - long LIVE sessions record periodic UTC and monotonic pairs, discontinuities, and the alignment uncertainty for
+    external recordings;
+  - adding this telemetry must leave deterministic journals byte-identical (the parity check).
 - **Ledger and recordings:** ledger events carry simulated time, and their UTC goes in the evaluator record only.
   External recordings (screen capture, a person's session) are aligned through the synchronisation record.
 
@@ -193,7 +214,8 @@ and is reported as such.
 1. **Now:** finish the current measurement work (the S2c6 follow-ups); this plan; the Eye Level fixture.
 2. **After S2-4** (PRISM Q-A in shadow, on frozen fixtures, judged on held-out scenes): the first Track A cards
    (scripted) with the intent-swap control. In parallel: MA-0 and TIME-0.
-3. **After MA-0:** First Contact (empty hall, curiosity control, complementary notes, second attempt), STEPPED.
+3. **After MA-0 and TIME-0 both pass:** First Contact (empty hall, curiosity control, complementary notes, second
+   attempt), STEPPED. No First Contact result is interpreted before both are in place.
 4. **After BET-ACK v0:** model-driven Track A actors. Track B: Ledger v0, then Robot-C, then the next shift.
 5. **Then:** human participants, blind comfort and appropriateness ratings.
 6. **The final test:** an escort job where a playful participant reports a real route problem, later makes an
@@ -207,17 +229,26 @@ and is reported as such.
 | Decision | Options |
 |---|---|
 | Fair focal slots for several robots | No pinned focal slot in behavior studies; one pinned slot per focal robot (VRAM permitting); or a pinned slot rotated per replicate |
-| Model-call deadlines in STEPPED behavior studies | Keep the tier deadline (today); a generous one; none. Each is a named, recorded condition |
+| Real-time limits in STEPPED behavior studies | The model-call budget: keep the tier deadline (today), a generous one, or none. The host's 15 s step release stays, and any run it taints is excluded. Each choice is a named, recorded condition; no global limit changes |
 | Episodic records between agents | Whether time-stamped, observable records ("claim at t contradicted by Y", "commitment at t kept at t′") may enter an agent's memory, with scope and expiry. Never a rating, score or trait (D-13) |
 | Ledger beyond v0 | Free text, agreements, persistence across runs: each separately |
-| Robot-visible time | Conditions A to E; the default stays B |
+| Robot-visible time | Conditions A to E; the default stays B (today's prompt: simulated seconds, tick, relative ages) |
 | Names | "CDC" means Context Differentiation Capacity in the humor guide and PAE Part 7, but is also used for the project's scheduler. "Covenant Ledger" means a commitments memory in PAE Part 8, and now also the shared physical archive. Choose distinct names before either goes into code |
 | A deliberate *inspect* action | Separates approaching a note from reading one by accident |
 
 ## 11. Where this plan differs from its drafts
 
-- **ChatGPT was right that STEPPED alone is not enough.** Its slot finding holds, and the code adds the deadline: real
-  model calls time out on the wall clock even in STEPPED (§2). MA-0 exists for this.
+- **ChatGPT was right that STEPPED alone is not enough.** Its slot finding holds, and the code adds two real-time limits:
+  model calls time out on the wall clock even in STEPPED, and the host releases a held world after 15 s (§2). MA-0
+  exists for this.
+- **Corrected after the S2c7 review:**
+  - robots already see the current simulated time and tick, not only relative ages (§2, §7);
+  - the host's 15 s step release sits alongside the model-call deadline (§2, §3);
+  - the locker needs a new interaction contract: today's `INTERACT` has no deposit, inspect or alias operation, and
+    the host answers TARGET_UNKNOWN (§5);
+  - fairness is split into exact identity swaps for deterministic controls and stated statistics for sampled calls
+    (§3);
+  - MA-0 and TIME-0 together gate First Contact (§4, §9).
 - The roadmap draft's withdrawal of per-partner ratings is adopted. Relationship memory, if any, is episodic (§10).
 - The Ledger is the host's (§5), not a shared memory. Its first version has no robot prose.
 - UTC is a reference, not the driver (§7).
