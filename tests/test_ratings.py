@@ -150,3 +150,14 @@ def test_an_explicit_skip_finishes_a_batch_and_is_counted_apart(tmp_path, monkey
     code, out = _run_batch(rb, runs, rated, seen, [], capsys, monkeypatch, argv=("--skip", str(failed)))
     assert code == 0 and "runs skipped: 1" in out and "; skipped" in out
     assert rb.main([str(runs[0]), "--skip", "1"]) == 2       # --skip needs a started batch
+
+
+def test_no_skip_once_the_key_was_shown(tmp_path, monkeypatch, capsys):
+    """The S2c5 review: a finished, revealed batch accepted --skip 1, exited 0 and changed its saved skips."""
+    rb, runs, rated, seen, codes = _batch(tmp_path, monkeypatch, [0, 0])
+    code, _ = _run_batch(rb, runs, rated, seen, codes, capsys, monkeypatch)
+    assert code == 0
+    path = rb.batch_file(runs, "owner")
+    before = path.read_bytes()
+    code, out = _run_batch(rb, runs, rated, seen, [], capsys, monkeypatch, argv=("--skip", "1"))
+    assert code == 2 and path.read_bytes() == before and "Key (" not in out

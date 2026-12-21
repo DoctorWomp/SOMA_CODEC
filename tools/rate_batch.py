@@ -16,7 +16,8 @@ all of Robot R's lines rated or was skipped explicitly (``--skip N``, run N's la
 names and the comparison command are withheld, the exit code is 1, and each label says how many lines still lack a
 rating (missing ratings are counted apart from skipped runs). The shuffle is kept in ``.rate_batch_<id>.json`` beside
 the runs, so running the same command again reopens only the unfinished runs under the same labels (``--seed`` is
-ignored then). A viewer that exits with an error leaves that attempt incomplete. The file holds the order: do not open
+ignored then). A viewer that exits with an error leaves that attempt incomplete. Once the batch is final, ``--skip``
+is refused (exit 2, the file unchanged): the runs compared cannot change after the key was shown (S2c5). The file holds the order: do not open
 it while rating.
 """
 
@@ -105,6 +106,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Continuing the batch in {state_path.name} (the same order and labels).")
     shuffled = [Path(p) for p in state["order"]]
     n = len(shuffled)
+    if args.skip and state["final"]:
+        # S2c5: once the key has been shown, the set of runs compared cannot change.
+        print("FAIL  this batch is final and its key was shown: its skips cannot change now")
+        return 2
     bad = [k for k in args.skip if not 1 <= k <= n]
     if bad:
         print(f"FAIL  --skip {bad[0]}: the batch has runs 1 to {n}")

@@ -186,7 +186,7 @@ def label_counts(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # hold a valid record for every opportunity (a read, or a verified absence through the deadline); an empty, broken or
 # partial baseline makes the comparison unavailable, never a 100% miss rate to beat.
 
-SCORER_VERSION = "reads_v5"   # S2c4: A0 bound to each evidence window; keys validated first
+SCORER_VERSION = "reads_v6"   # S2c5: A0's miss from its evidence; event keys validated (S2c4: windows, keys)
 CANDIDATES = ("TO_ME", "TO_OTHER", "NOT_A_BID", "UNKNOWN")
 STRENGTHS = ("COMMIT", "LEAN", "HELD_OPEN", "UNKNOWN")
 OPEN = ("HELD_OPEN", "UNKNOWN")
@@ -197,7 +197,7 @@ PROPOSED_GATES = {"coverage_min": 1.0, "false_engagement_max": 0.05, "ambiguous_
 
 def opportunity(row: dict[str, Any]) -> tuple[Any, Any, Any]:
     """One scoring opportunity: (run, observer, event). A row without a run is one run."""
-    return (row.get("run"), row.get("observer"), row["event_id"])
+    return (row.get("run"), row.get("observer"), row.get("event_id"))   # S2c5: a missing event is flagged, not raised
 
 
 def _is_int(v: Any) -> bool:
@@ -208,7 +208,7 @@ def _lookup(reads: dict[Any, Any], row: dict[str, Any]) -> Any:
     key = opportunity(row)
     if key in reads:
         return reads[key]
-    return reads.get(row["event_id"]) if row.get("run") is None else None
+    return reads.get(row.get("event_id")) if row.get("run") is None else None
 
 
 def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS,
@@ -354,7 +354,31 @@ def key_problems(rows: list[dict[str, Any]]) -> list[str]:
         out.append("RUN_KEY_MISSING")
     if any(not isinstance(r.get("observer"), str) or not r.get("observer") for r in scored):
         out.append("OBSERVER_KEY_MISSING")
+    if any(not isinstance(r.get("event_id"), str) or not r.get("event_id") for r in scored):
+        out.append("EVENT_KEY_MISSING")
     return out
+
+
+def evidence_miss(evidence: Any) -> float | None:
+    """A0's effective miss recomputed from its per-opportunity evidence (S2c5): a clear positive counts as found only
+    when A0 READ it as TO_ME with a committed strength. None when the evidence is empty or any entry is malformed (a
+    status outside READ / VERIFIED_ABSENCE, a category outside the vocabulary, a VERIFIED_ABSENCE carrying a read)."""
+    if not isinstance(evidence, list) or not evidence:
+        return None
+    found = 0
+    for e in evidence:
+        if not isinstance(e, dict):
+            return None
+        st, cand, strength = e.get("status"), e.get("candidate"), e.get("strength")
+        if st == "VERIFIED_ABSENCE":
+            if cand is not None or strength is not None:
+                return None
+            continue
+        if st != "READ" or cand not in CANDIDATES or strength not in STRENGTHS or (
+                cand == "UNKNOWN" and strength not in OPEN):
+            return None
+        found += cand == "TO_ME" and strength not in OPEN
+    return (len(evidence) - found) / len(evidence)
 
 
 def matched_baseline(rows: list[dict[str, Any]], reads: dict[Any, Any], due_ms: int = REPLY_DUE_MS,
@@ -396,7 +420,9 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
     absent output), abstention on clear positives, ambiguous held open. ``a0`` must be ``matched_baseline`` on the
     same opportunities, observers, deadline and definition, else the comparison is INCONCLUSIVE (A0_UNMATCHED), and
     on the same evidence window per opportunity, else A0_WINDOWS_DIFFER (S2c4). A missing run or observer key is
-    invalid input: INCONCLUSIVE with RUN_KEY_MISSING / OBSERVER_KEY_MISSING, whatever the gates say (S2c4).
+    invalid input: INCONCLUSIVE with RUN_KEY_MISSING / OBSERVER_KEY_MISSING / EVENT_KEY_MISSING, whatever the gates
+    say (S2c4, S2c5). A0's effective miss must equal the one recomputed from its evidence (``evidence_miss``), else
+    A0_INCONSISTENT (S2c5).
 
     ``verdict``: FAIL when a gate fails; INCONCLUSIVE when a gate cannot be computed, a group has too few unique
     lines or scenes, A0 is unmatched, or false engagement passes on its point estimate but not its upper bound;
@@ -456,9 +482,19 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
               or any(e.get("status") not in BASELINE_VALID for e in ev)):
             a0_ok = False
             reasons.append("A0_INCOMPLETE")
+        else:
+            # S2c5: the summary must agree with the evidence it was joined on; the evidence's value is the one used.
+            derived = evidence_miss(ev)
+            reported = a0.get("effective_miss")
+            if derived is None or not isinstance(reported, (int, float)) or isinstance(reported, bool) \
+                    or reported != derived:
+                a0_ok = False
+                reasons.append("A0_INCONSISTENT")
+            else:
+                a0 = {**a0, "effective_miss": derived}
     else:
         reasons.append("A0_UNMATCHED" if a0 is not None else "A0_MISSING")
-    invalid_keys = key_problems(required)
+    invalid_keys = key_problems(rows)
     reasons += invalid_keys
     if any(not r.get("scene") for r in required):
         reasons.append("SCENE_KEY_MISSING")
