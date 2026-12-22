@@ -3,8 +3,28 @@
 **2026-12-22 · shadow only · D-197 PROPOSED · FN-35.** Pinned commit: `0812571536408a58947ac2e3fe8b00ad95533f74`.
 Built on #75 (v0 and the review fixes). v0 stays the default and the baseline.
 
-**There is no verdict on v1 yet.** Every score below is on scenes its author has seen. The verdict is Codex's: its private
-bank of 120 opportunities, run once, on this commit. The sealed split is unread.
+**Independent verdict (Codex, R1, 2026-12-22): FAIL, on false engagement alone.** Every development score below is on scenes
+its author had seen. R1 is the first evidence that is not. The sealed split is unread.
+
+| R1: 120 private opportunities, 12 layouts, one run | v0 | v1 | Limit |
+|---|---|---|---|
+| Claims lines meant for others | 22/72 (30.6%) | **7/72 (9.7%)** | 5% |
+| One-sided 95% upper bound | 40.7% | **17.5%** | 5% |
+| Clear bids missed | 10/24 | 1/24 | no worse than A0 (14/24) |
+| Clear bids left open | 10/24 | 1/24 | 20% |
+| Ambiguous lines held open | 8/24 | 18/24 (75%) | 70% |
+| Right person named, clear lines to others | 23/60 | **0/60** | reported only |
+
+- **v1 is not ready for anything live.** It improves on v0 on the same cases (36 opportunities better, 2 worse) and still fails.
+- **Six of its seven false claims came from an existing partner.** The groups differ in other ways, so that is a hypothesis.
+  The next candidate tests it with matched pairs.
+- **It named nobody, ever.** It avoids v0's wrong names by never naming, which the frozen scorer does not show.
+- Two defects found by the review, both in how evidence is combined: FN-36 (copies in another order) and FN-37 (two people who
+  spoke at once). They are fixed in the successor, not here: **this candidate stays as it was judged.**
+- The seven automated Windows items passed at `51624cb`, full check included. That says the software reproduces, not that the
+  reader passes. The private bank is spent.
+
+The review and its public probes: [S2d2_review/](S2d2_review/START_HERE.md).
 
 ## 1. My assessment of the S2d review
 
@@ -78,6 +98,10 @@ unchanged. This is everything Robot R received before each reply was due:
 - SB-04's clear bid at 38 s has the same geometry: partner at 1.4 m, the other person 1.9 m from the speaker. **No distance
   rule can take one and leave the other.** v1 leans "to me" for both, on purpose: a partner facing you is most likely
   talking to you.
+
+**Confirmed by counterfactual (Codex, 2026-12-22):** in a disposable copy, the 56.1 s question was scripted to Robot R instead.
+Robot R received **identical** packets and inputs through the deadline (600 and 661 of them), and both readers gave the same
+reads. No reader on these senses can tell the two apart.
 
 **Recommendation (not done):** after a blinded review, add a versioned label set that marks the 56.1 s line AMBIGUOUS for Robot
 R, and report both. Separately, a scene where the turn holds. That fix touches scripted behaviour, so it needs approval.

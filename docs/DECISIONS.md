@@ -2293,5 +2293,6 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Whom apart from whether:** `TO_OTHER` has its own read. `recipient_tracks` (optional field, version unchanged) gives each possible person their own evidence and read. `candidate_track_id` is set only when both are LEAN or COMMIT.
 - **Freeze:** `tools/prism_freeze.py` and `tests/fixtures/prism/candidate_v1.json` pin the readers, configuration, scorer, gates, policy and scenes. Any change after the independent run is asked for is a new rules version.
 - **Development scenes** (`prism_dev_v2`) are for choosing rules only. The frozen corpus, policy, gates, v0's results and the sealed split are unchanged.
+- **Independent verdict (R1, 2026-12-22): FAIL.** It claimed 7 of 72 lines meant for others (upper bound 17.5%, limit 5%); every other gate passed. v0 stays the shadow default. v1 is kept as judged, defects included (FN-36, FN-37).
 - **Not decided here:** v1 as the shadow default, SB-15's labels (FN-35), gesture direction or facing as evidence, PRISM in a prompt.
 - **Tests:** `tests/test_prism_v1.py`.
