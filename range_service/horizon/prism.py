@@ -56,6 +56,33 @@ def _gap(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.sqrt(max(0.0, a[0] ** 2 + b[0] ** 2 - 2 * a[0] * b[0] * math.cos(a[1] - b[1])))
 
 
+def one_per_event(heard: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One observation per speech event, whatever order a packet lists copies in (FN-33). Copies keep what they agree
+    on; a copy that only says less (no track) takes nothing away. Where they contradict each other, that part is
+    unknown: whose voice it was, the words, or the channel. Never the first one, or the last."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for o in heard:
+        groups.setdefault(o["event_id"], []).append(o)
+    out = []
+    for copies in groups.values():
+        if len(copies) == 1:
+            out.append(copies[0])
+            continue
+        said = [o.get("value") or {} for o in copies]
+        placed = {(o.get("track_id"), o.get("range_m"), o.get("bearing_rad")) for o in copies if o.get("track_id")}
+        onsets = [v["onset_ms"] for v in said if v.get("onset_ms") is not None]
+        track, rng, bearing = placed.pop() if len(placed) == 1 else (None, None, None)
+        texts, channels = {v.get("text") for v in said}, {v.get("channel") for v in said}
+        first = min(copies, key=lambda o: str(o["observation_id"]))      # a reference only
+        out.append(dict(first, track_id=track, range_m=rng, bearing_rad=bearing,
+                        position_estimate=next((o.get("position_estimate") for o in copies if track is not None
+                                                and o.get("track_id") == track), None),
+                        value={"text": texts.pop() if len(texts) == 1 else "",
+                               "channel": channels.pop() if len(channels) == 1 else None,
+                               "onset_ms": min(onsets, default=None)}))
+    return out
+
+
 class Prism:
     def __init__(self, agent_id: str, config: dict[str, Any] | None = None) -> None:
         self.agent_id = agent_id
@@ -78,8 +105,8 @@ class Prism:
                   if o.get("kind") == "VISUAL_PRESENCE" and o.get("track_id") and o.get("range_m") is not None
                   and o.get("bearing_rad") is not None}
         self._close(now)
-        heard = [o for o in packet.get("observations") or []
-                 if o.get("kind") == "AUDIO_SPEECH" and o.get("event_id") and o["event_id"] not in self._asked]
+        heard = one_per_event([o for o in packet.get("observations") or []
+                               if o.get("kind") == "AUDIO_SPEECH" and o.get("event_id") and o["event_id"] not in self._asked])
         heard.sort(key=lambda o: ((o.get("value") or {}).get("onset_ms") or now, o.get("range_m") or 99.0,
                                   o.get("bearing_rad") or 0.0, (o.get("value") or {}).get("text") or ""))
         turns_before = [t for t in self._turns if now - t[0] <= self.cfg["turn_memory_ms"]]

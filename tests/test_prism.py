@@ -184,3 +184,98 @@ def test_engaging_because_of_a_line_is_not_evidence_about_that_line():
     q.on_packet({"sim_time_ms": 1000, "observations": [x, _line("And then?")]}, {"partner": "anon_aaaa1"})
     q.on_packet({"sim_time_ms": 1100, "observations": [x]}, {"partner": None})
     assert len(q.records) == 1                                          # nor does dropping them afterwards rewrite it
+
+
+# ---------- the S2d Windows review (FN-32, FN-33) ----------
+
+def _recorded_run(tmp_path, records=True):
+    """A minimal shadow run on disk, as a run writes it. ``records`` False: nobody spoke, so PRISM published nothing."""
+    from types import SimpleNamespace
+
+    from range_service.horizon import replay
+
+    (tmp_path / "run_manifest.json").write_text(json.dumps({"scenario_id": "SB04_POLITE_BID"}), encoding="utf-8")
+    s = pc.build_scene(pc.scene_ids("dev")[0], 0)
+    h = replay.maker_for_run(tmp_path)("robot_r")
+    packets = s["packets"][:25 if records else 5]
+    for p in packets:
+        h.on_packet(p)
+    h.cut("dec_1", h.now_ms, None)
+    assert bool(h.prism.records) is records
+    (tmp_path / "journal.jsonl").write_text("".join(json.dumps(
+        {"kind": "OBSERVATION_DELIVERED", "actor_id": "robot_r", "payload": p}) + "\n" for p in packets), encoding="utf-8")
+    replay.write_horizon(tmp_path, {"robot_r": SimpleNamespace(horizon=h)})
+    return tmp_path / "horizon"
+
+
+@pytest.mark.parametrize("records", [True, False])
+def test_a_shadow_run_without_its_revision_log_does_not_replay(tmp_path, records):
+    """FN-32: a missing log replayed as a match, as if the run were from before S2-4."""
+    from range_service.horizon.replay import replay_run
+
+    h = _recorded_run(tmp_path, records)
+    assert replay_run(tmp_path)["match"]
+    log = (h / "prism.jsonl").read_text(encoding="utf-8")
+    (h / "prism.jsonl").unlink()
+    assert not replay_run(tmp_path)["match"]
+    (h / "recorded.json").unlink()                      # recorded by the first S2-4 build: the cuts still say it ran
+    assert not replay_run(tmp_path)["match"]
+    (h / "prism.jsonl").write_text(log, encoding="utf-8")
+    assert replay_run(tmp_path)["match"]
+    if records:
+        (h / "prism.jsonl").write_text("", encoding="utf-8")
+        assert not replay_run(tmp_path)["match"]
+
+
+def test_a_run_from_before_prism_still_replays_and_nothing_is_guessed_from_an_absence(tmp_path):
+    from range_service.horizon.replay import replay_run
+
+    h = _recorded_run(tmp_path)
+    cuts = [json.loads(x) for x in (h / "cuts.jsonl").read_text(encoding="utf-8").splitlines()]
+    for c in cuts:
+        del c["layers"]["L6_prism"]
+    (h / "cuts.jsonl").write_text("".join(json.dumps(c) + "\n" for c in cuts), encoding="utf-8")
+    (h / "prism.jsonl").unlink()
+    assert not replay_run(tmp_path)["match"]             # its own record says PRISM ran
+    (h / "recorded.json").unlink()
+    old = replay_run(tmp_path)
+    assert old["match"] and old["legacy"]                # a real old run: cuts, and no L6 in any of them
+    (h / "cuts.jsonl").write_text("", encoding="utf-8")
+    assert not replay_run(tmp_path)["match"]             # no cuts, no record: it cannot be told, so it is no match
+    (h / "inputs.jsonl").unlink()
+    assert not replay_run(tmp_path)["match"]             # nothing recorded is not "everything matched"
+
+
+def test_a_run_recorded_with_other_rules_says_so(tmp_path):
+    from range_service.horizon.replay import replay_run
+
+    h = _recorded_run(tmp_path)
+    meta = json.loads((h / "recorded.json").read_text(encoding="utf-8"))
+    meta["agents"]["robot_r"]["prism"]["rules_version"] = "prism_rules_other"
+    (h / "recorded.json").write_text(json.dumps(meta), encoding="utf-8")
+    assert any("prism_rules_other" in p for p in replay_run(tmp_path)["problems"])
+
+
+def test_one_event_is_one_question_however_often_a_packet_repeats_it():
+    """FN-33: two copies of one speech event in a packet opened two questions with two revision-zero records."""
+    x = _person("anon_aaaa1", 1.5, 0.0, "obs_1")
+    a, b = _line("Can you help me?", obs="obs_s"), _line("Can you help me?", obs="obs_t")
+    one = _read([(1000, [x, a])])
+    for items in ([x, a, b], [x, b, a], [b, x, a]):
+        p = _read([(1000, items)])
+        assert p.reads() == one.reads() and len(p.open) == 1 and p.stats["questions"] == 1 and len(p._turns) == 1
+
+
+def test_copies_that_disagree_keep_only_what_they_agree_on():
+    x, y = _person("anon_aaaa1", 1.5, 0.0, "obs_1"), _person("anon_bbbb2", 5.0, 0.9, "obs_2")
+    a = _line("Can you help me?", obs="obs_s")
+    reads = []
+    for b in (_line("Can you help me?", track="anon_bbbb2", rng=5.0, bearing=0.9, obs="obs_t"),      # another speaker
+              _line("Woohoo!", obs="obs_t")):                                                        # other words
+        ps = [_read([(1000, items)]) for items in ([x, y, a, b], [y, b, x, a])]
+        assert ps[0].reads() == ps[1].reads() and len(ps[0].records) == 1
+        reads.append(ps[0].records[0])
+    assert reads[0]["strength"] == "HELD_OPEN" and reads[0]["hypothesis"]["coverage"] == "VOICE_ONLY"
+    assert "asks_you" not in reads[1]["hypothesis"]["basis"] and "exclaims" not in reads[1]["hypothesis"]["basis"]
+    unplaced = _line("Can you help me?", track=None, bearing=0.0, obs="obs_t")                       # says less, not otherwise
+    assert _read([(1000, [x, unplaced, a])]).reads() == _read([(1000, [x, a])]).reads()
