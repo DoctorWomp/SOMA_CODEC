@@ -68,7 +68,7 @@ Fake model, A0 unless noted. These lines mostly lack an ambiguity label, so they
 - **In company it holds clear bids open.** With a second person beside a partner, "to me" and "to them" tie. On SB-04 it is
   worse than A0.
 - **It avoided A0's false engagement on SB-15.** Visitor X says "Could you help me with something?" to Robot R, then to
-  Visitor Y. A0 claimed both. PRISM held both open.
+  Visitor Y. A0 claimed both; only the second is a false engagement. PRISM held both open.
 - **Those two SB-15 lines are labelled CLEAR, and Robot R cannot tell them apart.** Its packets differ only in loudness and
   onset sharpness (S2c §10.3). No honest reader can get both right. The label is unchanged; whether it should be AMBIGUOUS
   is the owner's call.
@@ -100,9 +100,26 @@ above was measured again after the fix: the same counts, and first lines now sto
 - English word patterns only. No real-model or rendered run was made: shadow changes neither.
 - PRISM is on in shadow by default, as the lanes are. `mode: OFF` removes it.
 
-## 7. Next, for the owner
+## 7. The independent Windows review (S2d, 2026-12-22)
 
-1. Accept the FAIL as the first result.
-2. Approve a v1 with the company rule, judged on new scenes: the sealed split once, or better, a set Codex writes.
-3. Decide SB-15's two labels.
-4. Let v1 read a gesture's direction (already in packets). Then consider facing as honest, uncertain evidence before more rules. It is a sensing change, so its own decision.
+Codex reproduced the frozen evaluation, both results and the cost on Windows at `175559b`. Its probes reproduced here with
+identical output.
+
+| Finding | Where it is handled |
+|---|---|
+| A missing PRISM log replays as a match | Fixed here (FN-32) |
+| One event twice in a packet opens two questions | Fixed here (FN-33) |
+| The local-socket check stalls past its limit on Windows | Fixed here (FN-34); needs a Windows run to confirm |
+| Turn-taking compares bearings from before and after the robot turns | Next candidate |
+| A person last seen 1.5 s ago counts like one in view | Next candidate |
+| `COMMIT` names one of two equally likely listeners | Next candidate |
+| Company flips the read between 1.99 m and 2.01 m | Next candidate |
+
+After these fixes v0's results reproduce exactly (`--expect tests/fixtures/prism/v0_first.json`). The three reading defects
+stay in v0 on purpose: it is the baseline.
+
+**The bound, restated.** One error in 72 lines still gives an upper bound of 6.4%, so removing one error cannot pass this
+gate; it takes none. The bound treats lines as independent, which they are not.
+
+**Owner, 2026-12-22:** the FAIL is accepted as the original result, and a next shadow candidate is authorised. Codex holds an
+independent bank of 120 opportunities, unseen here. The sealed split stays untouched.

@@ -2279,5 +2279,7 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Contracts:** `hypothesis` gains optional fields and `horizon` an optional `prism`. Backward-compatible, so versions are unchanged (the strategy's "1.1" predates that convention, D-29).
 - **Evaluation:** policy `prism_eval_v1`, frozen in the commit before the reader. A change to its corpus, split, seeds, gates or equivalence checks is a new version with a decision. The sealed split is used once, on request, and its use is recorded.
 - **First result: FAIL** on held-out scenes (false engagement 5.6%, limit 5%). Reported before any tuning; the rules are unchanged since.
-- **Not decided here:** a v1 rule, SB-15's labels, facing evidence, PRISM in a prompt.
+- **Owner, 2026-12-22:** v0's held-out FAIL is accepted as the original result; the frozen evaluation and the sealed split stay as they are; PRISM stays in shadow; a v1 may be developed.
+- **Amended (S2d review):** a run records what it recorded (`horizon/recorded.json`), and a missing log is a failed replay (FN-32); one question per speech event (FN-33). v0's results are unchanged.
+- **Not decided here:** SB-15's labels, facing evidence, PRISM in a prompt.
 - **Tests:** `tests/test_prism_frozen.py`, `tests/test_prism.py`, and the scenario suite's S2-4 line (`tools/godot_check.py`).

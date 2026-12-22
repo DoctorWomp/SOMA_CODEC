@@ -2,7 +2,7 @@
 #
 #   uv run python tools/review_run.py docs/gates/G5_S2_4_RECHECK.yaml
 #
-# Without local sockets the first four items still run; `check` is BLOCKED by a 20 s probe instead of hanging. That
+# Without local sockets the first four items still run; `check` is BLOCKED by a 10 s probe instead of hanging (FN-34). That
 # says nothing about why, and no setting should be changed for it. `check` also covers the outstanding full Windows
 # recheck of #74 (G5_S2C7_RECHECK.yaml).
 #
@@ -11,7 +11,7 @@
 #   history  PASS: the frozen evaluation (c22d2c3) is an ancestor of the reader's commit (ac5ad92)
 #   results  PASS means REPRODUCED. The result itself is a FAIL: held-out false engagement 5.6% (4 of 72, one scene)
 #   cost     PASS: one update's CPU time; p95 far under 1000 us
-#   check    PASS: 1,430 Python tests (4 skipped on Linux; more on Windows), 111 Godot tests, 58 scenario runs, with a
+#   check    PASS: 1,440 Python tests (4 skipped on Linux; more on Windows), 111 Godot tests, 58 scenario runs, with a
 #            line "S2-4: PRISM Q-A in shadow in N runs ..."
 #
 # Default journals, unchanged from main 2903260 (stepped, sha256 first 12): SB04 demo 50048b7e3d42, SB04 fake
@@ -36,7 +36,7 @@ preconditions:
   local_sockets:
     kind: command_ok
     what: "a local socket pair for asyncio"
-    command: ["uv", "run", "python", "-c", "import asyncio; asyncio.run(asyncio.sleep(0))"]
+    command: ["uv", "run", "python", "tools/loopback_check.py", "--limit", "10"]      # it ends itself (exit 124)
     timeout_s: 20
 
 items:
@@ -45,7 +45,7 @@ items:
     title: "The frozen evaluation, the reader and the scorer"
     requires: [at_sha]
     command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_prism_frozen.py", "tests/test_prism.py",
-              "tests/test_utterance_labels.py"]
+              "tests/test_utterance_labels.py", "tests/test_review_run.py"]
     timeout_s: 600
     accept: [{exit: 0}]
 

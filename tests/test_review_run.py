@@ -7,12 +7,16 @@ timing result marked PROVISIONAL when run under GPU load."""
 from __future__ import annotations
 
 import json
+import os
+import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
 from tools import review_run as rr
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _writer(summary: dict, prompts: list[str] | None = None, code: int = 0) -> list[str]:
@@ -295,3 +299,56 @@ def test_an_opt_in_item_runs_only_when_named(tmp_path, clean, monkeypatch):
 
 
 ROOT_REPO = Path(__file__).resolve().parents[1]
+
+
+def test_a_timeout_ends_the_whole_command_and_never_waits_on_what_it_started(tmp_path):
+    """The S2d Windows review (FN-34): ``uv run python ...`` stalled past its 20 s limit. ``subprocess.run`` ends only
+    the direct child, then on Windows reads the pipe until the grandchild that still holds it exits."""
+    import time
+
+    pid = tmp_path / "pid"
+    grandchild = f"import os, time, pathlib; pathlib.Path({str(pid)!r}).write_text(str(os.getpid()), encoding="utf-8"); print('up', flush=True); time.sleep(60)"
+    child = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {grandchild!r}])"
+    t0 = time.monotonic()
+    code, out = rr.run_bounded([sys.executable, "-c", child], 3)
+    assert code is None and "timed out after 3 s" in out and time.monotonic() - t0 < 20
+    gone = False
+    for _ in range(50):
+        gone = not _alive(int(pid.read_text(encoding="utf-8")))
+        if gone:
+            break
+        time.sleep(0.1)
+    assert gone, "the grandchild is still running"
+    assert rr.run_bounded([sys.executable, "-c", "print('ok'); raise SystemExit(3)"], 30) == (3, "ok\n")
+    assert rr.run_bounded(["no_such_program_here"], 5)[0] is None
+
+
+def _alive(pid):
+    if sys.platform == "win32":
+        import subprocess
+        return str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20).stdout
+    stat = Path(f"/proc/{pid}/stat")
+    if stat.parent.parent.is_dir() and Path("/proc/self").exists():
+        return stat.is_file() and stat.read_text(encoding="utf-8").rsplit(")", 1)[1].split()[0] != "Z"
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def test_a_stalled_precondition_is_blocked_within_its_limit():
+    import time
+
+    t0 = time.monotonic()
+    res = rr.check_precondition("x", {"kind": "command_ok", "what": "a socket", "timeout_s": 2,
+                                      "command": [sys.executable, "-c", "import time; time.sleep(60)"]}, False, {})
+    assert not res["ok"] and "a socket failed" in res["why"] and "timed out" in res["why"] and time.monotonic() - t0 < 15
+
+
+def test_the_loopback_probe_ends_itself():
+    import subprocess
+
+    tool = str(ROOT / "tools" / "loopback_check.py")
+    assert subprocess.run([sys.executable, tool], timeout=30).returncode == 0
+    assert subprocess.run([sys.executable, tool, "--limit", "1", "--stall"], timeout=30).returncode == 124
