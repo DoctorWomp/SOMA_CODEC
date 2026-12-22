@@ -163,8 +163,7 @@
     "revision_cause": {
       "enum": [
         "OPENED",
-        "NEW_EVIDENCE",
-        "CONTEXT"
+        "NEW_EVIDENCE"
       ]
     },
     "basis": {

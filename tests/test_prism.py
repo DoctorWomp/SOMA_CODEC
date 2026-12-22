@@ -166,3 +166,21 @@ def test_the_observer_records_it_in_the_cut_and_replay_rebuilds_it():
     for p in s["packets"][:25]:
         off.on_packet(p)
     assert "L6_prism" not in off.cut("dec_1", off.now_ms, None)["layers"]
+
+
+def test_engaging_because_of_a_line_is_not_evidence_about_that_line():
+    """Found on SB-15, SB-04 and the guided escort (FN-31): a line read LEAN, its agent engaged and made the speaker its
+    partner, and 100 ms later that partnership raised the same line to COMMIT. Only the state before the line counts."""
+    x = _person("anon_aaaa1", 1.5, 0.0, "obs_1")
+    p = _make()
+    p.on_packet({"sim_time_ms": 1000, "observations": [x, _line("Can you help me?")]}, {"partner": None})
+    for t in (1100, 1200, 1300):
+        p.on_packet({"sim_time_ms": t, "observations": [x]}, {"partner": "anon_aaaa1"})      # it engaged
+    assert [(r["candidate"], r["strength"]) for r in p.records] == [("TO_ME", "LEAN")]
+    p.on_packet({"sim_time_ms": 7000, "observations": [x, _line("And then?", event="evt_2", obs="obs_t")]},
+                {"partner": "anon_aaaa1"})
+    assert p.records[-1]["strength"] == "COMMIT"                       # the next line: the partnership came before it
+    q = _make()
+    q.on_packet({"sim_time_ms": 1000, "observations": [x, _line("And then?")]}, {"partner": "anon_aaaa1"})
+    q.on_packet({"sim_time_ms": 1100, "observations": [x]}, {"partner": None})
+    assert len(q.records) == 1                                          # nor does dropping them afterwards rewrite it

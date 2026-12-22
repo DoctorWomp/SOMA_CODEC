@@ -13,7 +13,8 @@ What counts as evidence, and how often:
   already counted for that candidate is skipped: several layers' copies of one observation are one vote;
 - a family with nothing to go on is **unavailable**: it lowers coverage and is listed, and never counts against a
   candidate;
-- FOCUS's proposals and PRISM's own earlier reads are never inputs; voice level is not a feature (S2c §10.3); ids are
+- FOCUS's proposals and PRISM's own earlier reads are never inputs, nor is a partnership its agent formed after the
+  line (perhaps because of it: FN-31); the partner is the one from before the line arrived; voice level is not a feature (S2c §10.3); ids are
   used only to tell whether two things are the same, and are kept as references.
 
 An unplaced voice (outside the view cone) cannot say who spoke, so its read stays open at most, and the record says
@@ -85,7 +86,7 @@ class Prism:
         for o in heard:
             self._ask(o, now, situation, turns_before)
         for q in self.open:
-            self._update(q, people, situation, now)
+            self._update(q, people, now)
         self._turns = turns_before + [
             (now, o["track_id"], (float(o["range_m"]), float(o["bearing_rad"])), o["observation_id"]) for o in heard
             if o.get("track_id") and o.get("range_m") is not None and o.get("bearing_rad") is not None]
@@ -102,7 +103,7 @@ class Prism:
                           "speaker": o.get("track_id"), "text": str(value.get("text") or ""),
                           "channel": value.get("channel"), "placed": placed, "asked_ms": now,
                           "at": (float(o["range_m"]), float(o["bearing_rad"])) if placed else None,
-                          "turns": turns, "body": None, "revision": -1, "last": None, "last_id": None})
+                          "turns": turns, "partner": situation.get("partner"), "body": None, "revision": -1, "last": None, "last_id": None})
 
     def _close(self, now: int) -> None:
         keep = [q for q in self.open if now - q["asked_ms"] <= self.cfg["question_ttl_ms"]]
@@ -111,13 +112,14 @@ class Prism:
 
     # ---------- evidence ----------
 
-    def _dialogue(self, q: dict[str, Any], situation: dict[str, Any]) -> list[dict[str, Any]]:
+    def _dialogue(self, q: dict[str, Any]) -> list[dict[str, Any]]:
         w, text = self.cfg["weights"], q["text"].strip()
         out = []
 
         def item(rule: str, cand: str) -> None:
             out.append({"rule": rule, "family": "DIALOGUE", "cand": (cand, None), "w": w[rule], "obs": (q["obs"],)})
-        if q["speaker"] is not None and q["speaker"] == situation.get("partner"):
+        # The partner from before the line: engaging because of a line is no evidence about that line (FN-31).
+        if q["speaker"] is not None and q["speaker"] == q["partner"]:
             item("partner", "TO_ME")
         if not text:
             return out
@@ -227,19 +229,17 @@ class Prism:
             cand = ("UNKNOWN", None)
         return {"cand": cand, "strength": strength, "rank": rank}
 
-    def _update(self, q: dict[str, Any], people: dict[str, Any], situation: dict[str, Any], now: int) -> None:
-        found = {"DIALOGUE": self._dialogue(q, situation), "BODY_SPACE": self._body(q, people),
+    def _update(self, q: dict[str, Any], people: dict[str, Any], now: int) -> None:
+        found = {"DIALOGUE": self._dialogue(q), "BODY_SPACE": self._body(q, people),
                  "VOICE_TIMING": self._timing(q), "TASK_CONTEXT": self._context(q)}
         counted = self.tally(found)
         read = self._publish(q, counted)
         state = (read["cand"], read["strength"])
         if q["last"] == state:
             return
-        rules = sorted({it["rule"] for items in counted.values() for it in items})
-        cause = "OPENED" if q["last"] is None else ("CONTEXT" if ("partner" in rules) != ("partner" in q["rules"])
-                                                    else "NEW_EVIDENCE")
+        cause = "OPENED" if q["last"] is None else "NEW_EVIDENCE"
         q["revision"] += 1
-        q["last"], q["rules"] = state, rules
+        q["last"] = state
         self.stats["revisions"] += 1
         self._record(q, found, counted, read, cause, now)
 
