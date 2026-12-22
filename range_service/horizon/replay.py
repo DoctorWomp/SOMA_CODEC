@@ -133,8 +133,9 @@ def perturb(stream: dict[str, Any], from_ms: int, to_ms: int) -> dict[str, Any]:
     return out
 
 
-def maker_for_run(run_dir: Path) -> Callable[[str], HorizonObserver]:
-    """Observers set up as the run set them up: each avatar's body, the map's zones, configs/horizon.yaml."""
+def maker_for_run(run_dir: Path, rules: str | None = None) -> Callable[[str], HorizonObserver]:
+    """Observers set up as the run set them up: each avatar's body, the map's zones, configs/horizon.yaml.
+    ``rules``: read the same recorded evidence with another PRISM (offline comparison; the run is not touched)."""
     from range_service.agents.factory import horizon_config   # noqa: PLC0415
     from range_service.configs import load_and_check   # noqa: PLC0415
 
@@ -145,6 +146,8 @@ def maker_for_run(run_dir: Path) -> Callable[[str], HorizonObserver]:
     bodies = {a: cs.items["bodies"][body_of.get(a, e["body"])] for a, e in scenario["cast"].items()}
     zones = cs.items["maps"][scenario["map"]].get("zones", [])
     cfg = horizon_config(cs)
+    if rules is not None and rules != cfg["prism"]["rules_version"]:
+        cfg = {**cfg, "prism": {"rules_version": rules, "mode": "SHADOW"}}
 
     def make(agent_id: str) -> HorizonObserver:
         return HorizonObserver(agent_id, bodies[agent_id], zones, cfg)

@@ -232,264 +232,287 @@
     },
     "prism": {
       "description": "S2-4 (D-196): L6 PRISM v0, the question 'who is this line for?', in shadow (prism.py). Weights are bounded and internal; only a categorical read is published (D-10).",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "rules_version",
-        "mode",
-        "limits",
-        "question_ttl_ms",
-        "turn_memory_ms",
-        "near_m",
-        "company_m",
-        "publish",
-        "weights",
-        "words"
-      ],
-      "properties": {
-        "rules_version": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]{0,47}$"
-        },
-        "mode": {
-          "description": "SHADOW: recorded, never acted on. There is no live mode: adding one needs an owner decision and a contract change.",
-          "enum": [
-            "OFF",
-            "SHADOW"
-          ]
-        },
-        "limits": {
+      "oneOf": [
+        {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "open_questions",
-            "other_candidates",
-            "tracks"
+            "rules_version",
+            "mode",
+            "limits",
+            "question_ttl_ms",
+            "turn_memory_ms",
+            "near_m",
+            "company_m",
+            "publish",
+            "weights",
+            "words"
           ],
           "properties": {
-            "open_questions": {
+            "rules_version": {
+              "const": "prism_rules_v0"
+            },
+            "mode": {
+              "description": "SHADOW: recorded, never acted on. There is no live mode: adding one needs an owner decision and a contract change.",
+              "enum": [
+                "OFF",
+                "SHADOW"
+              ]
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "open_questions",
+                "other_candidates",
+                "tracks"
+              ],
+              "properties": {
+                "open_questions": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "other_candidates": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2
+                },
+                "tracks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8
+                }
+              }
+            },
+            "question_ttl_ms": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 4
+              "minimum": 500,
+              "maximum": 20000
             },
-            "other_candidates": {
+            "turn_memory_ms": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 2
+              "minimum": 500,
+              "maximum": 60000
             },
-            "tracks": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 8
-            }
-          }
-        },
-        "question_ttl_ms": {
-          "type": "integer",
-          "minimum": 500,
-          "maximum": 20000
-        },
-        "turn_memory_ms": {
-          "type": "integer",
-          "minimum": 500,
-          "maximum": 60000
-        },
-        "near_m": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "maximum": 20
-        },
-        "company_m": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "maximum": 10
-        },
-        "publish": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "commit_support",
-            "commit_margin",
-            "lean_support",
-            "lean_margin",
-            "credible"
-          ],
-          "properties": {
-            "commit_support": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 12
+            "near_m": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 20
             },
-            "commit_margin": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 12
+            "company_m": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10
             },
-            "lean_support": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 12
+            "publish": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "commit_support",
+                "commit_margin",
+                "lean_support",
+                "lean_margin",
+                "credible"
+              ],
+              "properties": {
+                "commit_support": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "commit_margin": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "lean_support": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "lean_margin": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "credible": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                }
+              }
             },
-            "lean_margin": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 12
+            "weights": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "partner",
+                "named_robot",
+                "to_everyone",
+                "calls_a_name",
+                "summons",
+                "asks_you",
+                "exclaims",
+                "to_self",
+                "alone_near",
+                "alone_in_view",
+                "company",
+                "turns_with",
+                "announcement_channel"
+              ],
+              "properties": {
+                "partner": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "named_robot": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "to_everyone": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "calls_a_name": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "summons": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "asks_you": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "exclaims": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "to_self": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "alone_near": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "alone_in_view": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "company": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "turns_with": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "announcement_channel": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                }
+              }
             },
-            "credible": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 12
-            }
-          }
-        },
-        "weights": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "partner",
-            "named_robot",
-            "to_everyone",
-            "calls_a_name",
-            "summons",
-            "asks_you",
-            "exclaims",
-            "to_self",
-            "alone_near",
-            "alone_in_view",
-            "company",
-            "turns_with",
-            "announcement_channel"
-          ],
-          "properties": {
-            "partner": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "named_robot": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "to_everyone": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "calls_a_name": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "summons": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "asks_you": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "exclaims": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "to_self": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "alone_near": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "alone_in_view": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "company": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "turns_with": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            },
-            "announcement_channel": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 3
-            }
-          }
-        },
-        "words": {
-          "description": "Closed word lists as patterns: evidence in the line itself, never an instruction (D-09).",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "named_robot",
-            "to_everyone",
-            "summons",
-            "asks_you",
-            "to_self",
-            "exclaims",
-            "calls_a_name",
-            "not_a_name"
-          ],
-          "properties": {
-            "named_robot": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "to_everyone": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "summons": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "asks_you": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "to_self": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "exclaims": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "calls_a_name": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "not_a_name": {
-              "type": "array",
-              "maxItems": 64,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "pattern": "^[A-Z][a-z]{0,19}$"
+            "words": {
+              "description": "Closed word lists as patterns: evidence in the line itself, never an instruction (D-09).",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "named_robot",
+                "to_everyone",
+                "summons",
+                "asks_you",
+                "to_self",
+                "exclaims",
+                "calls_a_name",
+                "not_a_name"
+              ],
+              "properties": {
+                "named_robot": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "to_everyone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "summons": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "asks_you": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "to_self": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "exclaims": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "calls_a_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "not_a_name": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Z][a-z]{0,19}$"
+                  }
+                }
               }
             }
           }
+        },
+        {
+          "description": "S2-4 v1 (D-197): the frozen candidate. Its numbers and words are fixed in prism_v1.py and named by this version; nothing here can change them. Not the default.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rules_version",
+            "mode"
+          ],
+          "properties": {
+            "rules_version": {
+              "const": "prism_rules_v1"
+            },
+            "mode": {
+              "enum": [
+                "OFF",
+                "SHADOW"
+              ]
+            }
+          }
         }
-      }
+      ]
     }
   }
 }

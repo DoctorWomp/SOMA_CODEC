@@ -21,7 +21,7 @@ from range_service.horizon.anchor import Anchor, zone_at
 from range_service.horizon.lanes import DEFAULTS as LANE_DEFAULTS
 from range_service.horizon.lanes import Lanes
 from range_service.horizon.prism import DEFAULTS as PRISM_DEFAULTS
-from range_service.horizon.prism import Prism
+from range_service.horizon.prism_v1 import make_prism
 from range_service.horizon.trail import Trail
 
 DEFAULTS = {"trail": {"window_ms": 5000, "keep_revisions": 8}, "lanes": LANE_DEFAULTS, "prism": PRISM_DEFAULTS}
@@ -44,7 +44,7 @@ class HorizonObserver:
         self.sent: dict[str, dict[str, Any]] = {}
         self.lanes = Lanes(body, cfg.get("lanes") or LANE_DEFAULTS)   # G5c (D-160 to D-163): L1-L5, in shadow
         prism_cfg = cfg.get("prism") or PRISM_DEFAULTS
-        self.prism = Prism(agent_id, prism_cfg) if prism_cfg["mode"] == "SHADOW" else None   # S2-4 (D-196): L6 Q-A, in shadow
+        self.prism = make_prism(agent_id, prism_cfg) if prism_cfg["mode"] == "SHADOW" else None   # S2-4 (D-196): L6 Q-A, in shadow
         self.now_ms = 0
 
     # ---------- inputs ----------
