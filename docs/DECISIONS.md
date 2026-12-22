@@ -206,6 +206,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-196 | PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first | PROPOSED (2026-12-22); S2-4 APPROVED (owner, 2026-12-22, shadow only) |
 | D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
 | D-198 | PRISM Q-A after R1 (`prism_rules_v2`): copies reconciled, ties kept, "alone" means nobody in reach, a partner is context for a line | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
+| D-199 | Conversational repair, offline first: the reading and the response scored apart, proposals only | PROPOSED (2026-12-22); the offline evaluation authorised (owner, 2026-12-22) |
 
 ---
 
@@ -2308,3 +2309,15 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Labels must be identifiable:** a line whose whole evidence also appears under another label is not a clear bid for scoring development arms. The frozen sets, `reads_v6` and the gates are unchanged.
 - **Not decided here:** any new shadow default, SB-15's labels, facing, PRISM in a prompt.
 - **Tests:** `tests/test_prism_v2.py`, `tests/test_prism_pairs.py`.
+
+## D-199 — Conversational repair, offline first: the reading and the response are scored apart
+**Status:** PROPOSED (2026-12-22). The owner authorised the offline evaluation. [S2d2_REPAIR.md](gates/S2d2_REPAIR.md).
+
+- **Offline only:** `range_service/eval/repair.py` takes packets an observer received (scripted, or from a recorded run) and proposes moves. No agent, prompt, body or world reads it.
+- **Apart:** a read is PRISM's and is scored by PRISM's rules. A proposal is scored by its own counts, each with its own denominator. There is no total, and no count offsets another. No eligible case is N/A, never zero.
+- **Workload never reaches the reader.** What X owes and what its host allows change its available moves only.
+- **Before any choosing:** an explicit stop is honoured, and body and host limits remove moves, with the reason recorded (HS-18, HS-35).
+- **Four different things:** a read held open, a chosen wait with a review time, a timeout, a missing record. A missing record makes an episode invalid.
+- **Claims:** proposed, would overlap, revised. Never that a move was seen, understood, or welcome.
+- **Not decided here:** any live or opt-in behaviour, the timings as etiquette, whether to break into a long turn, BET-ACK (oracle arm only).
+- **Tests:** `tests/test_repair.py`; `tools/repair_report.py --controls`.
