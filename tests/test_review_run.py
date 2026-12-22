@@ -307,7 +307,8 @@ def test_a_timeout_ends_the_whole_command_and_never_waits_on_what_it_started(tmp
     import time
 
     pid = tmp_path / "pid"
-    grandchild = f"import os, time, pathlib; pathlib.Path({str(pid)!r}).write_text(str(os.getpid()), encoding="utf-8"); print('up', flush=True); time.sleep(60)"
+    grandchild = ("import os, time; f = open(%r, 'w', encoding='utf-8'); f.write(str(os.getpid())); f.close(); "
+                  "print('up', flush=True); time.sleep(60)" % str(pid))
     child = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {grandchild!r}])"
     t0 = time.monotonic()
     code, out = rr.run_bounded([sys.executable, "-c", child], 3)
