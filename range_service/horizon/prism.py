@@ -14,8 +14,8 @@ What counts as evidence, and how often:
 - a family with nothing to go on is **unavailable**: it lowers coverage and is listed, and never counts against a
   candidate;
 - FOCUS's proposals and PRISM's own earlier reads are never inputs, nor is a partnership its agent formed after the
-  line (perhaps because of it: FN-31); the partner is the one from before the line arrived; voice level is not a feature (S2c §10.3); ids are
-  used only to tell whether two things are the same, and are kept as references.
+  line (perhaps because of it: FN-31), so the partner is the one from before the line arrived;
+- voice level is not a feature (S2c §10.3), and ids only tell whether two things are the same.
 
 An unplaced voice (outside the view cone) cannot say who spoke, so its read stays open at most, and the record says
 what would settle it. Nothing here reaches a prompt, a decision, an action or the world. No model is called.
