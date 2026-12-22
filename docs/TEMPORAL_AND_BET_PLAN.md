@@ -96,6 +96,8 @@ Turning TRAIL off does **not** give a "current only" arm. Read from the code on 
 | **CONTOUR** | Who took turns with whom; who spoke last | 20 s, **longer than TRAIL's 5 s** | T0: absent. T1: speakers only, no turns |
 | **FOCUS** | Everyone ever seen; cooldowns; earlier proposals | Whole run | Remove. Never evidence |
 | Partner continuity | The partner's kept words | 20 s | T0: remove |
+| PRISM itself | Who spoke near whom, and whether an exchange is recent | 10 s | Rebuild from the view, or the reader brings its own past |
+| Gesture phase and name | That a gesture began, and which | The gesture | T0: only what is visible now. A name is not a movement |
 | Working set, memory, prompt | Turns, first-seen times, "-12s" ages, promises, cards | Seconds to minutes | Outside TEMP-0. Matters once a model is the reader |
 | Pulse and activity | What it was waiting for, and since when | The activity | T4 only |
 | Adaptive baselines (ΔP) | None today: `delta.py` is tested but **no observer uses it** | – | When wired in, version the baseline and freeze it per arm |
@@ -261,3 +263,23 @@ because their own idle glance turns the whole body. A facing sensor tested there
 | The §6 "Now" column as a rule for new records | Approve |
 | A short-lived record of an explicit request (D's case) | Decide with "Same world"; it touches memory rules |
 | Energy model (HS-37) | Defer |
+
+## 10. How this fits the other work (2026-12-22)
+
+| Work | What it changes here |
+|---|---|
+| **PRISM after R1** | On matched pairs the partner flag caused v1's false claims; a recent turn without the flag changed nothing. So TEMP-0 must test **recent turns and the partner flag as separate factors**, or it will credit time with what a flag did |
+| **Labels that evidence cannot support** | SB-15, and seven lines of one development set, gave identical evidence different labels. **TEMP-0 rule: before scoring, reject any CLEAR line whose evidence also appears under another label** |
+| **Voices heard together** | Stay tied in every arm. T2a must not order what arrived together |
+| **Conversational repair** | Now has an offline test. §4's *Hold* and *Repair* are its first two moves, scored apart from the reading. *Match*, *Contrast* and humor stay later |
+| **Synthesis Tension** | The repair episodes already hold its raw material: what is owed, to whom, since when. Log the named pulls there first. No tension score, and never one to minimise |
+| **POSE-0** | Hand and body detail is a **separate factor** from history. A richer snapshot is not a better use of time. Its P0 level (head and torso) is the facing evidence of §8.1 |
+| **VIS-0** | Unchanged. It draws what an observer had |
+| **BET-ACK** | Oracle arm only. An offline proposal is not an acknowledgement |
+
+**MA-0 and TIME-0, before any two-robot behaviour is interpreted:** evidence per agent; a barrier on every tick; fair model slots and dispatch;
+declared deadlines; simulation ticks mapped to elapsed and real time, STEPPED holds included; the model deadline and the host's step
+release tested separately; tainted runs left out. No timing or slot changes are made here.
+
+**Order from here:** the frozen reader's independent run → TEMP-0's instrument check on known paths, beside MA-0 and TIME-0 preparation → POSE-0's
+P0 → repair as an opt-in condition, only if a reader passes.
