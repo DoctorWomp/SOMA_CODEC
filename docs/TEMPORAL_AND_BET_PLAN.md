@@ -1,7 +1,11 @@
 # Time, tension and tone: the plan for TEMP-0 and the BET protocols
 
-**2026-12-22 · PROPOSED · documentation only.** It approves nothing, changes no default or code, and assigns no decision
-or scenario numbers. Checked against main `2903260`. It is independent of the PRISM pull request (S2-4).
+**2026-12-22 · documentation only.** It changes no default or code and assigns no decision or scenario numbers. Checked
+against main `2903260`. It is independent of the PRISM pull requests.
+
+**Approved by the owner (2026-12-22):** TEMP-0's design direction with the independent review's amendments (built in here);
+MA-0 and TIME-0 *preparation* beside TEMP-0; *design* work for uncertain facing evidence, gesture direction first;
+conversational repair before the rest of Vibe Check; BET-ACK on the oracle arm only. Everything else here is PROPOSED.
 
 It builds on protocols already in `docs/sources/horizon/` (Temporal Modulation, Synthesis Tension, Vibe Check, Sensing &
 Privacy) and on [HORIZON_BUILD_STRATEGY](HORIZON_BUILD_STRATEGY.md) §6.5 to §6.7. It adds experiments, an audit and an order.
@@ -13,13 +17,24 @@ One offline experiment, by replay. Same reader, same rules, same final moment. O
 | Arm | The reader sees | It isolates |
 |---|---|---|
 | **T0** | The current packet only, with every history-derived field removed (§2) | Baseline |
-| **T1** | T0, plus the window's events as an unordered set: no times, revisions or sequence | More evidence: T1 − T0 |
-| **T2** | T0, plus the same events in their true order and spacing | Order: T2 − T1 |
+| **T1** | T0, plus the window's events as an unordered **multiset**: repeats kept, no times, ages, revisions or sequence | More evidence: T1 − T0 |
+| **T2a** | The same events in their true order, **evenly spaced** | Order alone: T2a − T1 |
+| **T2** | The same events in their true order and true spacing | Spacing: T2 − T2a. Order and timing together: T2 − T1 |
 | **T3** | T2 with a declared fault: a gap, late delivery, a swapped source, or a true but misleading past | Harm: T3 − T2, and T3 − T0 |
-| **T4** | T2, plus the robot's own earlier actions and outputs, in order | Self-awareness: T4 − T2 |
+| **T4** | T2, plus the robot's own earlier actions and outputs, in order | Access to its own action history: T4 − T2 |
 
 **Recommended change to the draft.** T3 is a fault, not a rung on the ladder. Apply it to T2 **and** T4, or T4's result
 hides whether knowing its own actions protects the robot from a misleading past.
+
+**Rules for the views** (from the independent review):
+- **Repeats count.** "They waved" and "they waved three times" are different evidence. A set would lose that.
+- **T1 and T2 share the same source links.** Both get the same anonymous ids, fixed within the window: "these four
+  events are one person". Renaming ids packet by packet in T1 alone would remove *who* as well as *when*, and T2 − T1 would
+  measure both.
+- **T4 adds only the robot's own accepted actions.** Those also leak into every other arm: through its pose, its last
+  command, and people's motion relative to it. Audit these first. Give all arms people's places in one world frame, so a
+  person does not seem to move because the robot did (PRISM v0 made that mistake).
+- **What T4 can show** is the value of that information. It cannot show that a robot is self-aware.
 
 ### 1.1 Pairs that make each claim testable
 
@@ -28,8 +43,8 @@ final packet.
 
 | Pair | What differs | Who can tell the two apart |
 |---|---|---|
-| **Evidence pair** | Which events happened | T1, T2, T4. Not T0 |
-| **Order pair** | The same events in another order (approached then stopped; stopped then approached) | T2, T4. **T0 and T1 must give identical output** |
+| **Evidence pair** | Which events happened | T1, T2a, T2, T4. Not T0 |
+| **Order pair** | The same events in another order (approached then stopped; stopped then approached) | T2a, T2, T4. **T0 and T1 must give identical output** |
 | **Self pair** | The same outside events; the robot stepped toward the person, or did not | T4 only |
 | **Irrelevant pair** | Something that should not matter | Nobody: the reading must **not** change |
 
@@ -47,7 +62,8 @@ The "must be identical" cells test the instrument. If T1 separates an order pair
 ### 1.3 Two questions, in this order
 
 1. **A positive control with a physical answer:** "is this person coming to me, passing, or leaving?" The world's later
-   positions are the truth, so nobody authors a label. Order must help here. If it does not, the instrument is broken.
+   positions are the truth, so nobody authors a label. Run it first on **known, scripted paths** where order alone gives
+   the answer. If T2a does not beat T1 there, the instrument is broken. A null result on other scenes proves no such thing.
 2. **Who is this line for?** Here the benefit is a real unknown.
 
 ### 1.4 Scoring, separate from PRISM's gates
@@ -65,7 +81,7 @@ Turning TRAIL off does **not** give a "current only" arm. Read from the code on 
 
 | Source | What it remembers | How long | For T0 and T1 |
 |---|---|---|---|
-| `track_id` in packets | That this is the same person as before | While tracked | Rename per packet |
+| `track_id` in packets | That this is the same person as before | While tracked | T0: rename per packet. T1 and T2: the same ids, fixed within the window |
 | `possibly_same_as` | A dropped track may be back | Re-association only | Remove |
 | Last-seen people in packets | Where someone was before they were hidden or left view (`MISSING`, `OCCLUDED`) | 3 s | T0: remove |
 | Speech `onset_ms`, the end event | When a line began and ended | The line | T0: "speaking now" only |
@@ -205,25 +221,43 @@ and the response.
 | Draft step | Recommendation |
 |---|---|
 | 1 Close S2c7, 2 S2-4 | As drafted; one combined Windows cycle |
-| **New** | Decide on **facing** as honest, uncertain evidence. Without it, TEMP-0 and PRISM may both measure its absence |
+| **New** | Design **facing** as honest, uncertain evidence (approved: design only). Without it, TEMP-0 and PRISM may both measure its absence. See §8.1 |
 | 3 TEMP-0 | Keep. Offline, so it can run beside the next row |
 | **9 MA-0 and TIME-0** | **Move up to here.** Headless, independent of PRISM, and everything with two robots waits on them |
-| 5 BET-ACK | On the oracle arm now, if approved. On honest senses only after PRISM passes |
+| 5 BET-ACK | Oracle arm only (owner, 2026-12-22). On honest senses only after PRISM passes, by a new decision |
 | 4 VIS-0, 6 embodiment | Together. VIS-0 only when rendered appearance is the question |
-| 8 Vibe Check | Split: **Repair** right after BET-ACK, the rest after PRISM passes |
+| 8 Vibe Check | Split (approved): **conversational repair** first, as its own small project, the rest after PRISM passes |
 | 7 Synthesis Tension | Shadow log of pulls first. The scored form waits for real conflicts and an energy model |
 | 10 First Contact, 11 archive, 12 Robot-C | As drafted, after MA-0 and TIME-0 ([COLLABORATION_ROADMAP](COLLABORATION_ROADMAP.md) §9) |
 | 13 Participants and privacy | Participants stay late. **The provisions in §6 start now** |
 | 14 Offline learning, physical transfer | Last, as drafted |
 
-## 9. Owner decisions (none implied)
+### 8.1 Facing: what gesture direction already tells us
+
+Measured on 2026-12-22 in a throwaway Godot scene (one visitor, 1.4 m away, gesturing while speaking):
+
+- **It is a real cue.** It follows where the gesturer's head points, not the script's intent.
+- **It is coarse.** "Toward the observer" means within 60 degrees. A person facing someone who stood 40 degrees to the side of
+  Robot R still read as *toward Robot R*.
+- **It is rare.** It exists only while someone gestures. No scripted visitor gestures while speaking in any scenario on main,
+  so no current run can show its value.
+
+So "away" is the more informative half, and "toward" is weak evidence at best. A facing cue worth designing would:
+- give an **angle with an uncertainty that grows** with distance, occlusion and motion, and be absent beyond some range;
+- keep head and body apart, each `UNKNOWN` when not seen;
+- stay an observation. "Faces me" is never "is talking to me".
+
+**First, fix what the scenes stage.** In SB-15 a visitor told to face another visitor turns back to Robot R a second later,
+because their own idle glance turns the whole body. A facing sensor tested there would faithfully report the wrong thing.
+
+## 9. Owner decisions
 
 | Decision | Recommendation |
 |---|---|
-| TEMP-0's arms and pairs, with T3 applied to T2 and T4 | Approve the design; build it after S2-4's review |
+| TEMP-0's arms and pairs | **Design direction approved** with the amendments above. Building it waits for the frozen PRISM candidate's independent run |
 | Who writes the held-out pairs | The reviewer, not the rules' author |
-| Facing as uncertain evidence | Decide before TEMP-0's second question |
-| MA-0 and TIME-0 moved up | Approve |
+| Facing as uncertain evidence | **Design approved.** Building a sensor is a separate decision, before TEMP-0's second question |
+| MA-0 and TIME-0 moved up | **Preparation approved** beside TEMP-0 |
 | The §6 "Now" column as a rule for new records | Approve |
 | A short-lived record of an explicit request (D's case) | Decide with "Same world"; it touches memory rules |
 | Energy model (HS-37) | Defer |
