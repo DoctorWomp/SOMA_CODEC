@@ -73,7 +73,7 @@ Fake model, A0 unless noted. These lines mostly lack an ambiguity label, so they
   onset sharpness (S2c §10.3). No honest reader can get both right. The label is unchanged; whether it should be AMBIGUOUS
   is the owner's call.
 - **What is missing is facing.** Packets do not say which way a standing person faces (D-162). That, more than better rules,
-  limits Q-A.
+  limits Q-A. One honest cue exists and v0 does not use it: a visible gesture says whether it was made toward the observer.
 
 **FN-31, found here.** A line read `LEAN`; its agent engaged and made the speaker its partner; 100 ms later that partnership
 raised the same line to `COMMIT`. The reader now uses the partner from before the line. No corpus read changed. The table
@@ -105,4 +105,4 @@ above was measured again after the fix: the same counts, and first lines now sto
 1. Accept the FAIL as the first result.
 2. Approve a v1 with the company rule, judged on new scenes: the sealed split once, or better, a set Codex writes.
 3. Decide SB-15's two labels.
-4. Consider facing as honest, uncertain evidence before more rules. It is a sensing change, so its own decision.
+4. Let v1 read a gesture's direction (already in packets). Then consider facing as honest, uncertain evidence before more rules. It is a sensing change, so its own decision.
