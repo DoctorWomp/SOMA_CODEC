@@ -1,0 +1,25 @@
+{
+  "cue": {
+    "six_offsets": [
+      "PASS",
+      "PASS",
+      "PASS",
+      "PASS",
+      "PASS",
+      "PASS"
+    ],
+    "contradictory_next_pose_5m": "FAIL",
+    "only_old_packets": "INCONCLUSIVE",
+    "missing_all_packets": "INCONCLUSIVE"
+  },
+  "diagnostic": {
+    "valid_output_has_canary": false,
+    "malformed_output_has_canary": false
+  },
+  "scorer": {
+    "event_id_NoneType": "INCONCLUSIVE",
+    "event_id_list": "TypeError",
+    "run_dict": "TypeError",
+    "observer_list": "TypeError"
+  }
+}

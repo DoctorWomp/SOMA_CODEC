@@ -1,0 +1,53 @@
+{
+  "cue_distance_ticks": {
+    "robot_r_before": {
+      "9": "PASS",
+      "10": "INCONCLUSIVE"
+    },
+    "robot_r_after": {
+      "9": "PASS",
+      "10": "INCONCLUSIVE"
+    },
+    "visitor_x_before": {
+      "9": "PASS",
+      "10": "INCONCLUSIVE"
+    },
+    "visitor_x_after": {
+      "9": "PASS",
+      "10": "INCONCLUSIVE"
+    }
+  },
+  "diagnostic": {
+    "invalid_list": [],
+    "valid_unknown": [
+      "WAIT"
+    ],
+    "valid_list": [
+      "WAIT"
+    ],
+    "valid_dict": [
+      "WAIT"
+    ]
+  },
+  "scorer": {
+    "control": "PASS",
+    "event_only": {
+      "score_reads": "INCONCLUSIVE",
+      "baseline_complete": false
+    },
+    "run_only": {
+      "score_reads": "INCONCLUSIVE",
+      "baseline_complete": false
+    },
+    "both": {
+      "score_reads": "INCONCLUSIVE",
+      "baseline_complete": false
+    },
+    "both_dict": {
+      "score_reads": "INCONCLUSIVE",
+      "baseline_complete": false
+    },
+    "one_scene": "INCONCLUSIVE",
+    "list_scenes": "INCONCLUSIVE"
+  }
+}

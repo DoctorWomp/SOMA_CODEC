@@ -1,0 +1,56 @@
+{
+ "allow_load": false,
+ "checklist_id": "G5_S2C7",
+ "counts": {
+  "BLOCKED": 0,
+  "FAIL": 0,
+  "INCONCLUSIVE": 0,
+  "NOT RUN": 2,
+  "PASS": 1
+ },
+ "head_sha": "344ecea0abde3d2855ceae8ca3d4233d4c7aefc3",
+ "items": [
+  {
+   "id": "check",
+   "kind": "AUTO",
+   "reason": "left out by --only",
+   "status": "NOT RUN",
+   "title": "Every check"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "edges",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 0.5,
+   "status": "PASS",
+   "title": "The review's S2c6 edges on this head"
+  },
+  {
+   "id": "approve",
+   "kind": "OWNER",
+   "look_for": "D-183 to D-195; S2-4; the budget comparison (G5_S2C_BUDGET.yaml, opt-in); the escort conditions; S2-6; the VIS-0 plan.",
+   "reason": "for the owner",
+   "status": "NOT RUN",
+   "title": "The open decisions"
+  }
+ ],
+ "preconditions": {
+  "at_sha": {
+   "ok": true,
+   "why": ""
+  }
+ },
+ "reviewed_sha": "1d6ba58",
+ "stamp": "20261221_164307",
+ "title": "G5 sprint 2c recheck 7: the cue bracketed at its firing tick, validated diagnostic proposals, scalar ids"
+}

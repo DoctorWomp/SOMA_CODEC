@@ -367,3 +367,44 @@ def test_a0s_summary_must_agree_with_its_evidence_and_an_event_key_is_required()
     for base in (matched_baseline(no_event, reads), a0):
         out = score_reads(no_event, reads, base)
         assert out["verdict"] == "INCONCLUSIVE" and "EVENT_KEY_MISSING" in out["reasons"]
+
+
+def test_ids_that_are_not_scalars_are_invalid_input_not_a_crash():
+    """The S2c6 review: a list as event id or observer, or a mapping as run id, raised TypeError while grouping."""
+    from range_service.eval.utterance_labels import matched_baseline, score_reads
+    rows, reads = _bench()
+    a0 = matched_baseline(rows, reads)
+    for key, value, reason in (("event_id", [], "EVENT_KEY_MISSING"), ("run", {}, "RUN_KEY_MISSING"),
+                               ("observer", ["robot_r"], "OBSERVER_KEY_MISSING"), ("event_id", True, "EVENT_KEY_MISSING")):
+        bad = [dict(rows[0], **{key: value})] + rows[1:]
+        for base in (a0, matched_baseline(bad, reads)):
+            out = score_reads(bad, reads, base)
+            assert out["verdict"] == "INCONCLUSIVE" and reason in out["reasons"], (key, value)
+
+
+def test_a_missing_run_with_an_unhashable_event_is_invalid_input():
+    """The S2c7 review: a missing run together with a list or mapping event id crashed both score_reads and
+    matched_baseline, because the single-run fallback hashed the raw event id."""
+    from range_service.eval.utterance_labels import matched_baseline, score_reads
+    rows, reads = _bench()
+    i = next(i for i, r in enumerate(rows) if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR")
+    for value in ([], {}):
+        bad = rows.copy()
+        bad[i] = dict(rows[i], run=None, event_id=value)
+        base = matched_baseline(bad, reads)
+        out = score_reads(bad, reads, base)
+        assert base["complete"] is False and out["verdict"] == "INCONCLUSIVE"
+        assert {"RUN_KEY_MISSING", "EVENT_KEY_MISSING"} <= set(out["reasons"])
+
+
+def test_a_scene_must_be_a_non_blank_string_to_count():
+    """The S2c7 review: scene names wrapped in lists satisfied the scene threshold and passed."""
+    from range_service.eval.utterance_labels import matched_baseline, score_reads
+    for scene_of in (lambda i: [f"scene{i % 3}"], lambda i: {"tag": i % 3}, lambda i: " " * (1 + i % 3), lambda i: 3):
+        rows, reads = _bench(scene_of=scene_of)
+        base = matched_baseline(rows, reads)
+        out = score_reads(rows, reads, base)
+        assert base["complete"] is False and out["verdict"] == "INCONCLUSIVE"
+        assert "SCENE_KEY_MISSING" in out["reasons"] and out["scenes"]["clear_positive"] == 0
+    rows, reads = _bench()
+    assert score_reads(rows, reads, matched_baseline(rows, reads))["verdict"] == "PASS"     # valid input unchanged

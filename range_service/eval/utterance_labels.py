@@ -197,7 +197,10 @@ PROPOSED_GATES = {"coverage_min": 1.0, "false_engagement_max": 0.05, "ambiguous_
 
 def opportunity(row: dict[str, Any]) -> tuple[Any, Any, Any]:
     """One scoring opportunity: (run, observer, event). A row without a run is one run."""
-    return (row.get("run"), row.get("observer"), row.get("event_id"))   # S2c5: a missing event is flagged, not raised
+    # S2c5: a missing event is flagged, not raised. S2c6: an id that is not a scalar (a list, a mapping) cannot be a
+    # key; it becomes None here, and key_problems makes the result INCONCLUSIVE.
+    return tuple(v if v is None or isinstance(v, (str, int)) and not isinstance(v, bool) else None
+                 for v in (row.get("run"), row.get("observer"), row.get("event_id")))
 
 
 def _is_int(v: Any) -> bool:
@@ -208,7 +211,9 @@ def _lookup(reads: dict[Any, Any], row: dict[str, Any]) -> Any:
     key = opportunity(row)
     if key in reads:
         return reads[key]
-    return reads.get(row.get("event_id")) if row.get("run") is None else None
+    # S2c7: the single-run fallback uses the same checked event id as the tuple (never the raw, perhaps unhashable,
+    # value).
+    return reads.get(key[2]) if row.get("run") is None and key[2] is not None else None
 
 
 def freeze_read(row: dict[str, Any], read: Any, due_ms: int = REPLY_DUE_MS,
@@ -323,6 +328,13 @@ def _groups(rows: list[dict[str, Any]]) -> tuple[dict[str, list], list, int]:
 BASELINE_VALID = ("READ", "VERIFIED_ABSENCE")
 
 
+def _has_scene(row: dict[str, Any]) -> bool:
+    """S2c7: a scene id is a non-blank string, like ``utterance_labels(..., scene=)``; a list, a mapping or blanks never
+    count toward scene coverage."""
+    scene = row.get("scene")
+    return isinstance(scene, str) and bool(scene.strip())
+
+
 def _sortable(v: Any) -> tuple:
     """A total order over identifiers of mixed or missing type (S2c4: one missing run among present ones raised
     TypeError while sorting)."""
@@ -406,7 +418,8 @@ def matched_baseline(rows: list[dict[str, Any]], reads: dict[Any, Any], due_ms: 
             "observers": sorted({str(r.get("observer")) for r in pos}), "due_ms": due_ms,
             "definition": SCORER_VERSION, "record_status": status, "evidence": evidence,
             "key_problems": key_problems(pos),
-            "complete": bool(pos) and not key_problems(pos) and set(status) <= set(BASELINE_VALID)}
+            "complete": bool(pos) and not key_problems(pos) and all(map(_has_scene, pos))
+            and set(status) <= set(BASELINE_VALID)}
 
 
 def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str, Any] | None = None,
@@ -496,7 +509,7 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
         reasons.append("A0_UNMATCHED" if a0 is not None else "A0_MISSING")
     invalid_keys = key_problems(rows)
     reasons += invalid_keys
-    if any(not r.get("scene") for r in required):
+    if not all(map(_has_scene, required)):
         reasons.append("SCENE_KEY_MISSING")
 
     def gate(value, ok):
@@ -509,7 +522,7 @@ def score_reads(rows: list[dict[str, Any]], reads: dict[Any, Any], a0: dict[str,
              else m["effective_miss"] <= a0["effective_miss"]}
     if gates["false_engagement"] and (m["false_engagement_upper95"] or 0) > g["false_engagement_max"]:
         reasons.append("FALSE_ENGAGEMENT_UNDERPOWERED")
-    scenes = {k: len({str(r["scene"]) for r in v if r.get("scene")}) for k, v in group.items()}
+    scenes = {k: len({r["scene"] for r in v if _has_scene(r)}) for k, v in group.items()}
     short = [k for k in ("clear_positive", "clear_negative", "ambiguous") if len(group[k]) < need]
     few_scenes = [k for k in ("clear_positive", "clear_negative", "ambiguous") if scenes[k] < need_scenes]
     reasons += [f"FEW_LINES:{k}" for k in short] + [f"FEW_SCENES:{k}" for k in few_scenes]

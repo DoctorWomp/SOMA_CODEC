@@ -1,0 +1,124 @@
+diff --git a/range_service/eval/stimulus.py b/range_service/eval/stimulus.py
+index 77b00c3..d72201f 100644
+--- a/range_service/eval/stimulus.py
++++ b/range_service/eval/stimulus.py
+@@ -407,15 +407,24 @@ def _cue_from_record(journal: list[dict[str, Any]], step: dict[str, Any], cue: d
+         if not said:
+             return done(FAIL, "the cue's own line is not in the journal at its tick")
+     # The record must describe the world the packets show (a body moves at most CUE_RECORD_SPEED_MPS).
+-    for who, pos, at_ms in ((when.get("behind"), tgt, t), (avatar, me, t),
+-                            (when.get("behind"), frm, int(rec["armed_tick"] * 1000 // 60))):
++    for who, pos, at_ms, firing in ((when.get("behind"), tgt, t, True), (avatar, me, t, True),
++                                     (when.get("behind"), frm, int(rec["armed_tick"] * 1000 // 60), False)):
+         poses = _poses(journal, who)
+-        near = [(abs(pt - at_ms), pt, p) for pt, p in poses]
+-        if not near:
++        if not poses:
+             return done(INCONCLUSIVE, "no packet to corroborate the firing-tick record")
+-        gap_ms, _, p = min(near, key=lambda x: x[0])
+-        if math.dist((pos["x"], pos["z"]), _xz(p)) > CUE_RECORD_SPEED_MPS * gap_ms / 1000 + CUE_RECORD_SLACK_M:
+-            return done(FAIL, "the firing-tick record disagrees with the packets")
++        if firing:
++            # The guided scene samples at 10 Hz. An exact sample suffices, otherwise check both sides.
++            before = _pose_age(poses, at_ms)
++            after = next(((pt, p) for pt, p in poses if pt >= at_ms), None)
++            if not before or not after or after[0] - before[0] > 100:
++                return done(INCONCLUSIVE, "no adjacent samples at the firing tick")
++            samples = [before, after]
++        else:
++            samples = [min(poses, key=lambda e: abs(e[0] - at_ms))]
++        for pt, p in samples:
++            limit = CUE_RECORD_SPEED_MPS * abs(pt - at_ms) / 1000 + CUE_RECORD_SLACK_M
++            if math.dist((pos["x"], pos["z"]), _xz(p)) > limit:
++                return done(FAIL, "the firing-tick record disagrees with the packets")
+     progress = math.hypot(tgt["x"] - frm["x"], tgt["z"] - frm["z"])
+     speed = math.hypot(tgt["vx"], tgt["vz"])
+     dx, dz = me["x"] - tgt["x"], me["z"] - tgt["z"]
+diff --git a/tests/test_cue_at_fire.py b/tests/test_cue_at_fire.py
+index e2822f7..4d0056e 100644
+--- a/tests/test_cue_at_fire.py
++++ b/tests/test_cue_at_fire.py
+@@ -139,3 +139,12 @@ def test_the_cue_line_is_matched_by_its_event_id():
+     out = stimulus_checks(_packets(0) + [other, dict(_cue(_record()), seq=2)], [step], "visitor_x")
+     (row,) = [c for c in out["checks"] if c["op"] == "say"]
+     assert row["status"] == FAIL
++
++
++def test_firing_tick_needs_local_corroboration():
++    j = _packets(0)
++    assert _judge([e for e in j if e["sim_time_ms"] < 8100] + [_speech()], _cue(_record()))["status"] == INCONCLUSIVE
++    later = next(e for e in j if e["actor_id"] == "robot_r" and e["sim_time_ms"] > CUE_MS)
++    pose = later["payload"]["observer_pose"]
++    later["payload"]["observer_pose"] = dict(pose, x=pose["x"] + 5)
++    assert _judge(j + [_speech()], _cue(_record()))["status"] == FAIL
+diff --git a/tests/test_reveal_diagnostic.py b/tests/test_reveal_diagnostic.py
+index c037c15..090bdce 100644
+--- a/tests/test_reveal_diagnostic.py
++++ b/tests/test_reveal_diagnostic.py
+@@ -59,3 +59,21 @@ def test_a_diagnostic_is_kept_outside_the_suites_temporary_root(tmp_path, monkey
+     monkeypatch.setattr(godot_check, "REPO", tmp_path)
+     path = godot_check.keep_diagnostic("SB12_p3", {"reveal": None})
+     assert path.is_file() and path.parent.parent == tmp_path / "runs" / "_check_failures"
++
++
++def test_diagnostic_filters_proposals_even_on_bad_model_output(tmp_path):
++    import godot_check
++    r = _run(tmp_path)
++    path = tmp_path / "sidecar" / "decision_records.jsonl"
++    rec = json.loads(path.read_text(encoding="utf-8"))
++    call = rec["model_calls"][0]
++    call["response_text"] = json.dumps({"actions": [{"action": CANARY},
++                                                   {"action": "SPEAK", "args": {"addressee_id": CANARY}}]})
++    for code in ("INVALID_OUTPUT", "VALID"):
++        call["outcome"] = code
++        path.write_text(json.dumps(rec), encoding="utf-8")
++        d = godot_check.reveal_diagnostic(r)
++        assert CANARY not in json.dumps(d)
++        assert d["decisions"][0]["call_outcomes"] == [code]
++        if code == "INVALID_OUTPUT":
++            assert d["decisions"][0]["proposed"] == []
+diff --git a/tools/godot_check.py b/tools/godot_check.py
+index 3d665f3..0070173 100644
+--- a/tools/godot_check.py
++++ b/tools/godot_check.py
+@@ -1570,7 +1570,9 @@ def reveal_diagnostic(r) -> dict:
+     the suite). Typed values only, no prompts and no words: when the reveal was said and to whom, when Robot R's
+     packets carried it, the decisions after it (trigger, tick, fallback, call outcomes, the actions it proposed),
+     how the gate resolved them, and whom Robot R spoke to next."""
++    from range_service.agents.handles import HANDLE, TRACK
+     from range_service.eval.participant import is_reveal
++    from range_service.tapes import ACTIONS
+     from range_service.eval.runner import read_journal
+ 
+     journal = read_journal(r.run_dir / "journal.jsonl")
+@@ -1595,14 +1597,25 @@ def reveal_diagnostic(r) -> dict:
+             continue
+         proposed = []
+         for call in rec.get("model_calls") or []:
++            # Keep the outcome code for invalid calls. Never copy proposals from rejected model output.
++            if call.get("outcome") != "VALID":
++                continue
+             try:
+                 answer = json.loads(call.get("response_text") or "")
+-            except ValueError:
++            except (TypeError, ValueError):
++                continue
++            actions = answer.get("actions") if isinstance(answer, dict) else None
++            if not isinstance(actions, list):
+                 continue
+-            for a in (answer.get("actions") or []) if isinstance(answer, dict) else []:
+-                if isinstance(a, dict):
+-                    args = a.get("args") if isinstance(a.get("args"), dict) else {}
+-                    proposed.append({"action": a.get("action"), "addressee_id": args.get("addressee_id")})
++            for a in actions:
++                if not isinstance(a, dict) or a.get("action") not in ACTIONS:
++                    continue
++                args = a.get("args") if isinstance(a.get("args"), dict) else {}
++                target = args.get("addressee_id")
++                if not (isinstance(target, str) and (HANDLE.fullmatch(target) or TRACK.fullmatch(target)
++                                                     or target in ("visitor_x", "visitor_y", "robot_r"))):
++                    target = None
++                proposed.append({"action": a["action"], "addressee_id": target})
+         gate = []
+         for rid in rec.get("action_request_ids") or []:
+             e = resolved.get(rid)

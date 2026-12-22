@@ -56,6 +56,7 @@ CUE_PROGRESS_TOL_M = 0.15       # ... and the target may have moved up to a pack
 CUE_MIN_SPEED = 0.2             # S2c5: the controller's "still going" (participant_controller.gd), judged exactly on its record
 CUE_RECORD_SPEED_MPS = 2.0      # S2c5: a firing-tick record must lie within this speed x the packet's age of its packet ...
 CUE_RECORD_SLACK_M = 0.05       # ... plus this, or it disagrees with the world it claims to describe
+CUE_BRACKET_MS = 150            # S2c6: the firing tick needs a packet at or before it and at or after it, each this close
 LEGACY_HEAD_RATE_RAD_S = 6.0    # S2c5: a head can turn ~5 rad/s (the review's trace); packets this old cannot judge the angle
 STOP_SETTLE_MS = 500            # sprint 2a R2: a stopped body has come to rest this long after the stop ...
 STOP_STILL_M = 0.2              # ... and moves less than this over the next second
@@ -406,16 +407,28 @@ def _cue_from_record(journal: list[dict[str, Any]], step: dict[str, Any], cue: d
                 and e["tick_id"] == rec["tick"]]
         if not said:
             return done(FAIL, "the cue's own line is not in the journal at its tick")
-    # The record must describe the world the packets show (a body moves at most CUE_RECORD_SPEED_MPS).
-    for who, pos, at_ms in ((when.get("behind"), tgt, t), (avatar, me, t),
-                            (when.get("behind"), frm, int(rec["armed_tick"] * 1000 // 60))):
+    # The record must describe the world the packets show (a body moves at most CUE_RECORD_SPEED_MPS). S2c6: the
+    # firing positions are bracketed, a packet at or before the tick and one at or after it, each within
+    # CUE_BRACKET_MS, and both must agree (an exact sample brackets itself). Only arming-era packets, or a gap at the
+    # tick, is INCONCLUSIVE. The arming position keeps the nearest packet, which may be further away.
+    def agrees(pos: dict[str, Any], pt: int, p: dict[str, Any], at_ms: int) -> bool:
+        return math.dist((pos["x"], pos["z"]), _xz(p)) <= CUE_RECORD_SPEED_MPS * abs(pt - at_ms) / 1000 \
+            + CUE_RECORD_SLACK_M
+    for who, pos in ((when.get("behind"), tgt), (avatar, me)):
         poses = _poses(journal, who)
-        near = [(abs(pt - at_ms), pt, p) for pt, p in poses]
-        if not near:
-            return done(INCONCLUSIVE, "no packet to corroborate the firing-tick record")
-        gap_ms, _, p = min(near, key=lambda x: x[0])
-        if math.dist((pos["x"], pos["z"]), _xz(p)) > CUE_RECORD_SPEED_MPS * gap_ms / 1000 + CUE_RECORD_SLACK_M:
+        before = _pose_age(poses, t)
+        after = next(((pt, p) for pt, p in poses if pt >= t), None)
+        if before is None or after is None or t - before[0] > CUE_BRACKET_MS or after[0] - t > CUE_BRACKET_MS:
+            return done(INCONCLUSIVE, "no packets either side of the firing tick to corroborate the record")
+        if not (agrees(pos, *before, t) and agrees(pos, *after, t)):
             return done(FAIL, "the firing-tick record disagrees with the packets")
+    armed_ms = int(rec["armed_tick"] * 1000 // 60)
+    poses = _poses(journal, when.get("behind"))
+    if not poses:
+        return done(INCONCLUSIVE, "no packet to corroborate the arming position")
+    pt, p = min(poses, key=lambda e: abs(e[0] - armed_ms))
+    if not agrees(frm, pt, p, armed_ms):
+        return done(FAIL, "the firing-tick record disagrees with the packets")
     progress = math.hypot(tgt["x"] - frm["x"], tgt["z"] - frm["z"])
     speed = math.hypot(tgt["vx"], tgt["vz"])
     dx, dz = me["x"] - tgt["x"], me["z"] - tgt["z"]

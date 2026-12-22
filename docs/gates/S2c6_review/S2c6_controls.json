@@ -1,0 +1,67 @@
+{
+  "perfect": [
+    "PASS",
+    []
+  ],
+  "worse": [
+    "FAIL",
+    []
+  ],
+  "shift_1ms_available_ms": [
+    "INCONCLUSIVE",
+    [
+      "A0_WINDOWS_DIFFER"
+    ]
+  ],
+  "shift_1ms_at_ms": [
+    "INCONCLUSIVE",
+    [
+      "A0_WINDOWS_DIFFER"
+    ]
+  ],
+  "missing_run": [
+    "INCONCLUSIVE",
+    [
+      "A0_UNMATCHED",
+      "RUN_KEY_MISSING"
+    ]
+  ],
+  "missing_observer": [
+    "INCONCLUSIVE",
+    [
+      "A0_UNMATCHED",
+      "OBSERVER_KEY_MISSING"
+    ]
+  ],
+  "missing_event_id": [
+    "INCONCLUSIVE",
+    [
+      "A0_UNMATCHED",
+      "EVENT_KEY_MISSING"
+    ]
+  ],
+  "stale_summary": [
+    "INCONCLUSIVE",
+    [
+      "A0_INCONSISTENT"
+    ]
+  ],
+  "missing_summary": [
+    "INCONCLUSIVE",
+    [
+      "A0_INCONSISTENT"
+    ]
+  ],
+  "locked": {
+    "exit": 0,
+    "final": true,
+    "skipped": [],
+    "key": true
+  },
+  "skip_after_locked": {
+    "exit": 2,
+    "final": true,
+    "skipped": [],
+    "key": false
+  }
+}
