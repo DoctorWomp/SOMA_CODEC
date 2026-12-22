@@ -21,7 +21,7 @@ main gap is facing, and facing can be seen from much farther away than a finger.
 | The visible `HAND` is one fixed point for the whole gesture | No rise, stroke, hold or withdrawal reaches an observer |
 | `direction` is the head's, within 60 degrees, only during a gesture | Coarse, rare, and about the head rather than the hand |
 | Arm gestures use the right arm only. Fingers are two groups; the wrist has two axes | E2's 19-DOF hand is new work, not a setting |
-| **ANCHOR assumes 1.5 s for every gesture.** The world makes it 1 to 3 s by tempo: at half tempo ANCHOR says it is over halfway through | Its account of its own body is wrong exactly when prosody is used |
+| **ANCHOR assumes 1.5 s for every gesture.** The world makes it 1 to 3 s by tempo: at half tempo ANCHOR says the gesture has ended when it is only half done | Its account of its own body is wrong exactly when prosody is used |
 | ANCHOR does not see gestures made through `EXPRESS` (a nod in "acknowledge") | A robot that nods does not know it nodded |
 | Packets come at 10 Hz. A small wave at full tempo is 3 Hz; hand shapes would blend in 100 to 200 ms | Waves are just resolvable. A hand-shape change can fall between two packets |
 
