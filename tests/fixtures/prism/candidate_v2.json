@@ -108,6 +108,7 @@
   },
   "partner": "context",
   "reach": true,
+  "called": true,
   "together_ms": 300,
   "exchange_ms": 10000
  },
@@ -125,9 +126,9 @@
   "split_dev": "9767730f510aa425f15ea7814b360c719bc5c622141654290db67d6f7d82b399",
   "split_heldout": "446bee28478f0318a553cb9a1dc3023f241750d5f09208914a78e08e6ad40b8a",
   "split_sealed": "0852adf461f90547be0b24ff81fddddb732996a1ea03369023331aa2d0908e42",
-  "reader_v2": "7d2ee1180f597363dbc2c7074964cda9ecf422aeea6b63ec2983ef7ac1399fb0",
+  "reader_v2": "d06fcc3232250dff5cb7742519a571cbd524e688cb2ed756ad698d87c807c5d3",
   "pairs": "96dfe4051762b8d19ef03fd4cdad654d2eba75172911702ec6cba7baf1de0c15",
   "development_pairs": "de7afa5b367dd5a73438d128bfb2b903708f35fcec332f737536818bf2a151ab",
-  "config_v2": "1c7327fe83524c40287f46441045acecb96dfa9cd3636280b13953b418f2736a"
+  "config_v2": "dee0f8f2c12131497973820f545f34bee91d6f6ad89a7a5a67cca93cbbabd35a"
  }
 }

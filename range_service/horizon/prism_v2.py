@@ -1,14 +1,15 @@
 """L6 PRISM, the candidate after v1 for "who is this line for?": ``prism_rules_v2`` (D-198, PROPOSED).
 
 v1 was judged on private cases and failed: it claimed 7 of 72 lines meant for others, six of them spoken by its existing
-partner. This reader keeps v1's rules for places, degrees and naming (``prism_v1.PrismV1``) and changes four things:
+partner. This reader keeps v1's rules for places, degrees and naming (``prism_v1.PrismV1``) and changes five things:
 
 - **Copies of one observation are reconciled before anything uses them** (FN-36). Each part (who, the place as sensed, the
   place in the world, words, channel, onset) is taken from the copies that have it. Missing is not contradiction. Where copies
   contradict each other that part is unknown, and is rebuilt only from another part they agree on, in the frame of that packet.
   No order, no id decides. All copies are cited, and count once.
 - **Voices heard together stay together** (FN-37). If the last people to speak near the speaker began within ``together_ms``
-  of each other, each of them may be who they were talking to: that supports "somebody else", and names nobody.
+  of each other, each of them may be who they were talking to: that supports "somebody else", and names nobody. A recent speaker says nothing against
+  a line that calls this observer by its kind.
 - **"Alone" means nobody in reach.** v1 called a speaker alone when nobody counted as company, with somebody in plain view
   2.7 m from them. Whoever is seen within conversational distance (``social_m``) ends "alone", company or not.
 - **A partner is context for a line, not the answer to it.** With nobody else in reach, what a partner says is taken as said
@@ -16,8 +17,11 @@ partner. This reader keeps v1's rules for places, degrees and naming (``prism_v1
   this observer or carry their exchange on (and nobody has spoken in between). It always counts in full **against** reading
   the line as somebody else's, short of a name: a reason to stay open is not a reason to answer.
 
-``partner`` and ``reach`` in the configuration select these for the development comparison only: ``context`` (this candidate),
-``flag`` (as v1) or ``none``; ``reach`` false is v1's "alone". A run's configuration cannot choose them.
+- **Called by its own kind, it was called.** "Robot, when you're free?" is for it whoever happened to speak just before.
+
+``partner``, ``reach`` and ``called`` in the configuration select these for the development comparison only: ``context`` (this candidate),
+``flag`` (as v1) or ``none``; ``reach`` and ``called`` false are v1's "alone" and v1's called robot. A run's configuration
+cannot choose them.
 
 The observer's own replies are not evidence here, before or after the line: a reply says what it believed, not whom the
 line was for. Shadow only; every "never" of v0 and v1 holds.
@@ -35,7 +39,7 @@ from range_service.horizon.prism_v1 import make_prism as make_v1
 
 RULES_VERSION = "prism_rules_v2"
 DEFAULTS: dict[str, Any] = {
-    **V1, "rules_version": RULES_VERSION, "partner": "context", "reach": True,
+    **V1, "rules_version": RULES_VERSION, "partner": "context", "reach": True, "called": True,
     "together_ms": 300,                        # voices that began this close together were heard together
     "exchange_ms": 10000,                      # an exchange is recent this long (as D-164's recent_ms)
     "weights": {**V1["weights"], "partner_flag": 1, "partner_context": 2, "partner_exchange": 3},
@@ -172,6 +176,13 @@ class PrismV2(PrismV1):
             q["alone"] = False
         if q.get("unplaced"):
             q["alone"], q["d_me"] = False, math.inf                                    # nor can it say that it is the nearest
+
+    def _listeners(self, q: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+        """Called by its own kind ("Robot, when you're free?"), who happened to speak just before says nothing about whom."""
+        out = super()._listeners(q)
+        if self.cfg["called"] and q["explicit"] == "TO_ME":
+            out = {t: kept for t, items in out.items() if (kept := [it for it in items if it["family"] != "VOICE_TIMING"])}
+        return out
 
     def _timing_items(self, q: dict[str, Any]) -> list[dict[str, Any]]:
         """Who near the speaker spoke last before this line. Voices heard together are all kept, in no order."""

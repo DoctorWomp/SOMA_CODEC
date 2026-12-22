@@ -21,12 +21,13 @@ from typing import Any
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+OLD = {"reach": False, "called": False}
 ARMS: dict[str, dict[str, Any] | None] = {
-    "F": None, "C": {"partner": "flag", "reach": False}, "C+reach": {"partner": "flag"}, "P-": {"partner": "none", "reach": False},
-    "P-+reach": {"partner": "none"}, "Pctx-reach": {"reach": False}, "Pctx": {}}
-WHAT = {"F": "v1 as judged by R1", "C": "v1 with copies and ties corrected", "C+reach": "C, 'alone' meaning nobody in reach",
-        "P-": "C without the partner", "P-+reach": "P-, 'alone' meaning nobody in reach",
-        "Pctx-reach": "C, the partner as context", "Pctx": "both: prism_rules_v2"}
+    "F": None, "C": {"partner": "flag", **OLD}, "P-": {"partner": "none", **OLD}, "Pctx": dict(OLD),
+    "C+reach": {"partner": "flag", "called": False}, "Pctx+reach": {"called": False}, "v2": {}}
+WHAT = {"F": "v1 as judged by R1", "C": "v1 with copies and ties corrected, nothing else", "P-": "C without the partner",
+        "Pctx": "C, the partner as context", "C+reach": "C, 'alone' meaning nobody in reach", "Pctx+reach": "both of these",
+        "v2": "both, and a called robot is called: prism_rules_v2"}
 RATES = ("false_engagement", "false_engagement_upper95", "abstain_clear_positive", "effective_miss", "ambiguous_held_open", "a0_effective_miss")
 
 

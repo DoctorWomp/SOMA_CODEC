@@ -214,6 +214,14 @@ def test_a_partnership_keeps_a_line_open_against_somebody_else_short_of_a_name()
     assert named["candidate"] == "TO_OTHER" and named["strength"] in FIRM
 
 
+@pytest.mark.parametrize("partner", [None, A, B])
+@pytest.mark.parametrize("friend", [0.8, 1.8, 2.7])
+def test_a_call_to_the_robot_is_heard_whoever_was_just_speaking(partner, friend):
+    """Found by the repair episodes (D-199): Y is talking to X, Z calls "Robot, when you're free?", and v1 holds it open."""
+    r = _with("Robot, when you're free?", partner, (7500, B, "My badge worked this morning."), friend=friend)
+    assert r["candidate"] == "TO_ME" and r["strength"] in FIRM
+
+
 def test_its_own_reply_never_becomes_evidence_about_the_line():
     a = _at(1.5, 0.0)
     p = _run(_packet(1000, {A: a}, [(A, "evt_1", "Can you help me?")]), make=_make)
@@ -230,7 +238,7 @@ def test_v0_is_still_the_default_and_v2_is_named_whole():
     assert type(HorizonObserver("robot_r", {"sensors": {"fov_deg": 120}}).prism) is Prism
     v2 = {**cfg, "prism": {"rules_version": RULES_VERSION, "mode": "SHADOW"}}
     assert not contracts.problems("horizon", v2)
-    for bad in ({"mode": "LIVE"}, {"partner": "flag"}, {"reach": False}):
+    for bad in ({"mode": "LIVE"}, {"partner": "flag"}, {"reach": False}, {"called": False}):
         assert contracts.problems("horizon", {**v2, "prism": {**v2["prism"], **bad}}), bad
     assert make_prism("robot_r", {**v2["prism"], "partner": "flag"}).cfg == DEFAULTS       # a configuration cannot pick an arm
     assert type(make_prism("robot_r", {"rules_version": "prism_rules_v1", "mode": "SHADOW"})) is PrismV1
