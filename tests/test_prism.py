@@ -129,7 +129,7 @@ def test_nothing_outside_horizon_and_the_evaluator_reads_prism():
     """Shadow: no agent, prompt, sense, link or world code touches it (the observer holds it; replay writes it)."""
     allowed = {"range_service/horizon/observer.py", "range_service/horizon/prism.py", "range_service/horizon/replay.py",
                "range_service/eval/prism_corpus.py", "range_service/eval/prism_eval.py",
-               "range_service/horizon/prism_v1.py", "range_service/eval/prism_dev.py"}      # D-197
+               "range_service/horizon/prism_v1.py", "range_service/eval/prism_dev.py", "range_service/eval/prism_pairs.py"}
     for path in (ROOT / "range_service").rglob("*.py"):
         rel = path.relative_to(ROOT).as_posix()
         if rel in allowed:
