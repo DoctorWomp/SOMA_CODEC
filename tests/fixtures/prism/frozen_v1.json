@@ -1,0 +1,34 @@
+{
+ "note": "S2-4: frozen before the reader's rules (D-196). A change is a new policy version with a decision.",
+ "policy": {
+  "version": "prism_eval_v1",
+  "per_template": 6,
+  "seeds": {
+   "dev": [
+    0,
+    1
+   ],
+   "heldout": [
+    100,
+    101
+   ],
+   "sealed": [
+    900,
+    901
+   ]
+  }
+ },
+ "gates": {
+  "coverage_min": 1.0,
+  "false_engagement_max": 0.05,
+  "ambiguous_held_open_min": 0.7,
+  "abstain_clear_positive_max": 0.2,
+  "min_lines_per_group": 10,
+  "min_scenes_per_group": 3
+ },
+ "fingerprints": {
+  "dev": "9767730f510aa425f15ea7814b360c719bc5c622141654290db67d6f7d82b399",
+  "heldout": "446bee28478f0318a553cb9a1dc3023f241750d5f09208914a78e08e6ad40b8a",
+  "sealed": "0852adf461f90547be0b24ff81fddddb732996a1ea03369023331aa2d0908e42"
+ }
+}
