@@ -5,7 +5,8 @@
 - ``horizon/cuts.jsonl``: one line per decision of every agent: ANCHOR's self-state, and TRAIL's
   evidence, coverage, ages and revision order at the cut (and from G5c the lanes and FOCUS's shadow wake);
 - ``horizon/inputs.jsonl``: every input each observer took, in the order it took them, by reference: a
-  packet by its time, a result by its request id; situation changes, dialogue lines and cuts by value.
+  packet by its time, a result by its request id; situation changes, dialogue lines and cuts by value;
+- ``horizon/prism.jsonl`` (S2-4): every revision PRISM published, with its hypothesis (no words; replay rebuilds it).
 
 **Replay** (``replay_run``) rebuilds each observer from its inputs and the run's journal (its packets in
 ``OBSERVATION_DELIVERED``, its requests and results in ``ACTION_RESOLVED``) and recomputes every cut. A run
@@ -27,18 +28,19 @@ from range_service.horizon.observer import HorizonObserver
 
 
 def write_horizon(run_dir: Path, runtimes: dict[str, Any]) -> None:
-    cuts, inputs = [], []
+    cuts, inputs, prism = [], [], []
     for aid in sorted(runtimes):
         h = getattr(runtimes[aid], "horizon", None)
         if h is None:
             continue
         cuts += h.cuts
+        prism += h.prism.records if getattr(h, "prism", None) is not None else []
         inputs += [dict(e, agent_id=aid, seq=n) for n, e in enumerate(h.inputs)]
     if not cuts and not inputs:
         return
     out = run_dir / "horizon"
     out.mkdir(parents=True, exist_ok=True)
-    for name, rows in (("cuts.jsonl", cuts), ("inputs.jsonl", inputs)):
+    for name, rows in (("cuts.jsonl", cuts), ("inputs.jsonl", inputs), ("prism.jsonl", prism)):
         with (out / name).open("w", encoding="utf-8") as fh:
             for row in rows:
                 fh.write(json.dumps(row, sort_keys=True) + "\n")
@@ -129,6 +131,10 @@ def maker_for_run(run_dir: Path) -> Callable[[str], HorizonObserver]:
 def compare(recorded: list[dict[str, Any]], rebuilt: list[dict[str, Any]]) -> list[str]:
     """Differences between recorded and recomputed cuts (empty: identical)."""
     problems = []
+    if recorded and not any("L6_prism" in (c.get("layers") or {}) for c in recorded):
+        # A run from before S2-4 has no L6: everything it did record must still match exactly.
+        rebuilt = [dict(c, layers={k: v for k, v in c["layers"].items() if k != "L6_prism"}) if "layers" in c else c
+                   for c in rebuilt]
     if len(recorded) != len(rebuilt):
         problems.append(f"{len(recorded)} cuts recorded, {len(rebuilt)} rebuilt")
     for a, b in zip(recorded, rebuilt):
@@ -153,4 +159,10 @@ def replay_run(run_dir: Path, mode: str = "solo") -> dict[str, Any]:
     problems = []
     for aid, h in obs.items():
         problems += [f"{aid}: {p}" for p in compare(by_agent.get(aid, []), json.loads(json.dumps(h.cuts)))]
+    path = run_dir / "horizon" / "prism.jsonl"
+    if path.is_file():                                        # S2-4: every published revision, record for record
+        reads = _jsonl(path)
+        rebuilt = [json.loads(json.dumps(r)) for aid in sorted(obs) if obs[aid].prism for r in obs[aid].prism.records]
+        if reads != rebuilt:
+            problems.append(f"PRISM: {len(reads)} revisions recorded, {len(rebuilt)} rebuilt, not identical")
     return {"observers": len(obs), "cuts": len(recorded), "problems": problems, "match": not problems}

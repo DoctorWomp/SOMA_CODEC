@@ -1,0 +1,168 @@
+"""L6 PRISM v0, the question "who is this line for?", in shadow (S2-4, D-196). Its evaluation is frozen apart
+(tests/test_prism_frozen.py)."""
+
+import ast
+import copy
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from range_service import contracts
+from range_service.eval import prism_corpus as pc
+from range_service.eval import prism_eval as pe
+from range_service.horizon.observer import DEFAULTS, HorizonObserver
+from range_service.horizon.prism import DEFAULTS as RULES
+from range_service.horizon.prism import Prism
+
+ROOT = Path(__file__).resolve().parents[1]
+BODY = {"sensors": {"fov_deg": 120}}
+
+
+def _make():
+    return Prism("robot_r")
+
+
+def _person(track, rng, bearing, obs):
+    return {"observation_id": obs, "kind": "VISUAL_PRESENCE", "track_id": track, "range_m": rng, "bearing_rad": bearing}
+
+
+def _line(text, track="anon_aaaa1", rng=1.5, bearing=0.0, event="evt_1", obs="obs_s", channel="LOCAL", **value):
+    placed = track is not None
+    return {"observation_id": obs, "kind": "AUDIO_SPEECH", "track_id": track, "event_id": event,
+            "range_m": rng if placed else None, "bearing_rad": bearing, "value": {"channel": channel, "text": text, **value}}
+
+
+def _read(packets, partner=None):
+    p = _make()
+    for t, items in packets:
+        p.on_packet({"sim_time_ms": t, "observations": items}, {"partner": partner})
+    return p
+
+
+@pytest.mark.parametrize("split", ["dev", "heldout"])
+def test_equivalent_evidence_gives_equivalent_reads(split):
+    assert pe.equivalence_problems(_make, pc.scene_ids(split)) == []
+
+
+def test_every_record_meets_the_hypothesis_contract_and_holds_no_words():
+    n = 0
+    for sid in pc.scene_ids("dev"):
+        s = pc.build_scene(sid, 0)
+        p = _make()
+        pe.feed(p, s["packets"], s["situation"])
+        for r in p.records:
+            n += 1
+            assert not contracts.problems("hypothesis", r["hypothesis"]), sid
+            assert not any(ln["text"] in json.dumps(r) for ln in s["labels"]["lines"])
+            assert r["hypothesis"]["probability"] is None and r["hypothesis"]["calibrated"] is False
+    assert n > 50
+
+
+def test_copies_of_one_observation_are_one_vote():
+    """Within a family the strongest item counts; across families, items on the same observations count once."""
+    a = {"rule": "a", "family": "DIALOGUE", "cand": ("TO_ME", None), "w": 3, "obs": ("obs_1",)}
+    weaker = dict(a, rule="b", w=1)
+    copy_elsewhere = dict(a, rule="c", family="TASK_CONTEXT", w=2)
+    other = dict(a, rule="d", family="BODY_SPACE", w=2, obs=("obs_2",))
+    tally = Prism.tally({"DIALOGUE": [weaker, a, a], "TASK_CONTEXT": [copy_elsewhere], "BODY_SPACE": [other]})
+    assert [it["rule"] for it in tally[("TO_ME", None)]] == ["a", "d"]
+
+
+def test_the_same_words_read_differently_with_company_and_loudness_is_no_feature():
+    x, y = _person("anon_aaaa1", 1.5, 0.0, "obs_1"), _person("anon_bbbb2", 1.9, 0.4, "obs_2")
+    alone = _read([(1000, [x, _line("Can you help me?")])]).records[-1]
+    together = _read([(1000, [x, y, _line("Can you help me?")])]).records[-1]
+    assert (alone["candidate"], alone["strength"]) == ("TO_ME", "LEAN")
+    assert together["candidate"] == "TO_OTHER" and together["other"] == "anon_bbbb2"
+    loud = _read([(1000, [x, _line("Can you help me?", voice={"level_db": 90.0})])]).records[-1]
+    assert (loud["candidate"], loud["strength"]) == (alone["candidate"], alone["strength"])
+
+
+def test_a_voice_it_cannot_place_stays_open_and_missing_evidence_is_no_evidence_against():
+    p = _read([(1000, [_line("Sorry, wait, I'm over here.", track=None, bearing=3.0)])], partner="anon_aaaa1")
+    (r,) = p.records
+    h = r["hypothesis"]
+    assert r["strength"] == "HELD_OPEN" and h["coverage"] == "VOICE_ONLY" and h["would_resolve"] == ["SEE_THE_SPEAKER"]
+    assert "BODY_SPACE" in h["unavailable_evidence"] and h["contradicting_evidence"] == [] and h["competing_candidates"] == []
+    silent = _read([(1000, [_line("", track=None, bearing=3.0)])]).records[-1]
+    assert (silent["candidate"], silent["strength"]) == ("UNKNOWN", "UNKNOWN")
+
+
+def test_a_later_observation_revises_and_never_rewrites():
+    x, y = _person("anon_aaaa1", 1.5, 0.0, "obs_1"), _person("anon_bbbb2", 1.9, 0.4, "obs_2")
+    p = _read([(1000, [x, _line("Can you help me?")]), (1100, [x]), (1200, [x, y]), (1300, [x, y])])
+    first, second = p.records
+    assert (first["at_ms"], first["candidate"]) == (1000, "TO_ME") and (second["at_ms"], second["candidate"]) == (1200, "TO_OTHER")
+    assert second["hypothesis"]["revises_hypothesis_id"] == first["hypothesis"]["hypothesis_id"]
+    assert first["hypothesis"]["revision_cause"] == "OPENED" and second["hypothesis"]["revision_cause"] == "NEW_EVIDENCE"
+    done = _read([(1000, [x, _line("Can you help me?")]), (6000, [x, y])])
+    assert len(done.records) == 1 and done.open == [] and done.stats["closed_ttl"] == 1      # expired: no late revision
+
+
+def test_limits_hold():
+    items = [_line("Hi?", event=f"evt_{k}", obs=f"obs_{k}") for k in range(9)]
+    p = _read([(1000, items)])
+    assert len(p.open) == RULES["limits"]["open_questions"] and p.stats["closed_capacity"] == 5
+    crowd = [_person(f"anon_cr{k:03d}", 2.0, 0.05 * k, f"obs_c{k}") for k in range(20)]
+    q = _read([(1000, crowd + [_line("Can you help me?", rng=2.0)])])
+    assert len(q.open[0]["body"]) <= RULES["limits"]["other_candidates"]
+
+
+def test_the_oracle_field_and_evaluator_truth_are_never_read():
+    """On AO a packet says whom a line was for: PRISM's reads must not move with it, nor name it."""
+    x = _person("anon_aaaa1", 1.5, 0.0, "obs_1")
+    reads = [_read([(1000, [x, _line("Can you help me?", **extra)])]).reads()
+             for extra in ({}, {"addressed_to_observer": True}, {"addressed_to_observer": False})]
+    assert reads[0] == reads[1] == reads[2]
+    tree = ast.parse((ROOT / "range_service" / "horizon" / "prism.py").read_text(encoding="utf-8"))
+    names = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+             and len(n.value) < 60}
+    assert not names & {"addressed_to_observer", "addressee_id", "level_db", "voice", "quality", "pending", "L4_focus"}
+    imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {
+        n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    assert imported == {"__future__", "math", "re", "typing"}                 # no labels, no model, no lanes
+
+
+def test_nothing_outside_horizon_and_the_evaluator_reads_prism():
+    """Shadow: no agent, prompt, sense, link or world code touches it (the observer holds it; replay writes it)."""
+    allowed = {"range_service/horizon/observer.py", "range_service/horizon/prism.py", "range_service/horizon/replay.py",
+               "range_service/eval/prism_corpus.py", "range_service/eval/prism_eval.py"}
+    for path in (ROOT / "range_service").rglob("*.py"):
+        rel = path.relative_to(ROOT).as_posix()
+        if rel in allowed:
+            continue
+        for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            touched = (isinstance(n, ast.ImportFrom) and n.module == "range_service.horizon.prism"
+                       or isinstance(n, ast.Attribute) and n.attr == "prism"
+                       or isinstance(n, ast.Constant) and n.value in ("L6_prism", "prism.jsonl", "prism"))
+            assert not touched, (rel, getattr(n, "lineno", None))
+    for path in (ROOT / "godot_app" / "scripts").rglob("*.gd"):
+        assert "L6_prism" not in path.read_text(encoding="utf-8"), path
+
+
+def test_config_matches_the_defaults_and_has_no_live_mode():
+    cfg = yaml.safe_load((ROOT / "configs" / "horizon.yaml").read_text(encoding="utf-8"))
+    assert cfg["prism"] == RULES and not contracts.problems("horizon", cfg)
+    live = copy.deepcopy(cfg)
+    live["prism"]["mode"] = "LIVE"
+    assert contracts.problems("horizon", live)
+
+
+def test_the_observer_records_it_in_the_cut_and_replay_rebuilds_it():
+    s = pc.build_scene(pc.scene_ids("dev")[8], 0)
+    h = HorizonObserver("robot_r", BODY)
+    for p in s["packets"][:25]:
+        h.on_packet(p)
+    cut = h.cut("dec_1", h.now_ms, None)
+    assert cut["layers"]["L6_prism"]["mode"] == "SHADOW" and cut["layers"]["L6_prism"]["open"]
+    again = HorizonObserver("robot_r", BODY)
+    packets = {p["sim_time_ms"]: p for p in s["packets"]}
+    for e in h.inputs:
+        again.replay_input(e, packets.get(e["t"]), None, None)
+    assert again.cuts == h.cuts and again.prism.records == h.prism.records
+    off = HorizonObserver("robot_r", BODY, config={**DEFAULTS, "prism": {**RULES, "mode": "OFF"}})
+    for p in s["packets"][:25]:
+        off.on_packet(p)
+    assert "L6_prism" not in off.cut("dec_1", off.now_ms, None)["layers"]
