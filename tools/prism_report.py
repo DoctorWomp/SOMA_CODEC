@@ -89,7 +89,7 @@ def cost(split: str = "dev", rules: str = "prism_rules_v0") -> dict:
     """CPU time per update over a split's packets, those that open or revise a question apart from the rest."""
     from range_service.eval import prism_corpus as pc
     from range_service.horizon.prism import DEFAULTS
-    from range_service.horizon.prism_v1 import make_prism
+    from range_service.horizon.prism_v2 import make_prism
 
     busy, idle = [], []
     for sid in pc.scene_ids(split):
@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     safe_console()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--run", nargs="+")
-    ap.add_argument("--rules", choices=["prism_rules_v0", "prism_rules_v1"], help="with --run or --cost")
+    ap.add_argument("--rules", choices=["prism_rules_v0", "prism_rules_v1", "prism_rules_v2"], help="with --run or --cost")
     ap.add_argument("--candidate", action="store_true")
     ap.add_argument("--cost", action="store_true")
     ap.add_argument("--allow-sealed", action="store_true")

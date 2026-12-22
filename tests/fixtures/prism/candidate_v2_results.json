@@ -1,0 +1,1973 @@
+{
+ "arms": {
+  "F": {
+   "pairs": {
+    "verdict": "FAIL",
+    "false_engagement": 0.240437,
+    "false_engagement_upper95": 0.2981,
+    "abstain_clear_positive": 0.137681,
+    "effective_miss": 0.137681,
+    "ambiguous_held_open": 0.782609,
+    "a0_effective_miss": 0.304348,
+    "lines": {
+     "clear_positive": 138,
+     "clear_negative": 183,
+     "ambiguous": 138
+    },
+    "table": {
+     "kind about_robot": {
+      "BAD": 11,
+      "GOOD": 9,
+      "OPEN": 16
+     },
+     "kind answer": {
+      "GOOD": 44,
+      "OPEN": 7
+     },
+     "kind aside": {
+      "BAD": 13,
+      "OPEN": 23
+     },
+     "kind both_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind either": {
+      "BAD": 30,
+      "GOOD": 42
+     },
+     "kind explicit_robot": {
+      "GOOD": 47,
+      "OPEN": 4
+     },
+     "kind follow_up": {
+      "GOOD": 44,
+      "OPEN": 7
+     },
+     "kind named_aside": {
+      "GOOD": 25,
+      "OPEN": 11
+     },
+     "kind one_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind request": {
+      "GOOD": 50,
+      "OPEN": 1
+     },
+     "kind self_talk": {
+      "BAD": 20,
+      "OPEN": 31
+     },
+     "layout ALONE (for me)": {
+      "GOOD": 48,
+      "OPEN": 12
+     },
+     "layout ALONE (not for me)": {
+      "BAD": 9,
+      "OPEN": 6
+     },
+     "layout FARTHER (ambiguous)": {
+      "BAD": 30,
+      "GOOD": 18
+     },
+     "layout FARTHER (for me)": {
+      "GOOD": 56,
+      "OPEN": 4
+     },
+     "layout FARTHER (not for me)": {
+      "BAD": 35,
+      "GOOD": 7,
+      "OPEN": 30
+     },
+     "layout NEARER (ambiguous)": {
+      "GOOD": 90
+     },
+     "layout NEARER (for me)": {
+      "GOOD": 15,
+      "OPEN": 3
+     },
+     "layout NEARER (not for me)": {
+      "GOOD": 27,
+      "OPEN": 45
+     },
+     "layout TWO (not for me)": {
+      "GOOD": 12,
+      "OPEN": 12
+     },
+     "status FLAG (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status FLAG (for me)": {
+      "GOOD": 27
+     },
+     "status FLAG (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 24
+     },
+     "status INTERRUPTED (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status INTERRUPTED (for me)": {
+      "GOOD": 8,
+      "OPEN": 7
+     },
+     "status INTERRUPTED (not for me)": {
+      "BAD": 6,
+      "GOOD": 7,
+      "OPEN": 11
+     },
+     "status NONE (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 23
+     },
+     "status NONE (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status NONE (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status RECENT (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status RECENT (for me)": {
+      "GOOD": 27
+     },
+     "status RECENT (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 12
+     },
+     "status RECENT_STRANGER (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 23
+     },
+     "status RECENT_STRANGER (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status RECENT_STRANGER (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status STALE (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status STALE (for me)": {
+      "GOOD": 27
+     },
+     "status STALE (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 12
+     }
+    },
+    "named": {
+     "nobody": 21,
+     "right person": 19,
+     "tied: wrong or unfounded": 6
+    },
+    "strengths": {
+     "NOT_A_BID HELD_OPEN": 2,
+     "TO_ME COMMIT": 116,
+     "TO_ME HELD_OPEN": 113,
+     "TO_ME LEAN": 77,
+     "TO_OTHER COMMIT": 6,
+     "TO_OTHER HELD_OPEN": 69,
+     "TO_OTHER LEAN": 40,
+     "UNKNOWN HELD_OPEN": 36
+    },
+    "group": {
+     "NOT_A_BID HELD_OPEN": 12,
+     "TO_ME COMMIT": 3,
+     "TO_ME HELD_OPEN": 6,
+     "TO_ME LEAN": 19,
+     "TO_OTHER HELD_OPEN": 5,
+     "UNKNOWN HELD_OPEN": 6
+    },
+    "effective_miss_split": {
+     "wrong_commitment": 0,
+     "explicit_abstention": 19,
+     "absent": 0
+    },
+    "partner_effect": {
+     "flag alone": {
+      "cells": 87,
+      "GOOD to BAD": 2,
+      "GOOD to OPEN": 18,
+      "OPEN to BAD": 11,
+      "OPEN to GOOD": 6
+     },
+     "recent turn alone": {
+      "cells": 75
+     },
+     "recent turn with the flag": {
+      "cells": 75
+     },
+     "interruption": {
+      "cells": 60,
+      "BAD to GOOD": 2,
+      "BAD to OPEN": 3,
+      "GOOD to OPEN": 7,
+      "OPEN to GOOD": 4
+     }
+    }
+   },
+   "prism_dev_v2": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.015245,
+    "abstain_clear_positive": 0.15493,
+    "effective_miss": 0.15493,
+    "ambiguous_held_open": 0.797297,
+    "a0_effective_miss": 0.788732,
+    "lines": {
+     "clear_positive": 71,
+     "clear_negative": 195,
+     "ambiguous": 74
+    },
+    "clear_bids": {
+     "all": 71,
+     "all_open": 11,
+     "consistent": 64,
+     "consistent_open": 10
+    }
+   },
+   "frozen dev": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.040754,
+    "abstain_clear_positive": 0.0,
+    "effective_miss": 0.0,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.6,
+    "lines": {
+     "clear_positive": 30,
+     "clear_negative": 72,
+     "ambiguous": 54
+    }
+   }
+  },
+  "C": {
+   "pairs": {
+    "verdict": "FAIL",
+    "false_engagement": 0.240437,
+    "false_engagement_upper95": 0.2981,
+    "abstain_clear_positive": 0.137681,
+    "effective_miss": 0.137681,
+    "ambiguous_held_open": 0.782609,
+    "a0_effective_miss": 0.304348,
+    "lines": {
+     "clear_positive": 138,
+     "clear_negative": 183,
+     "ambiguous": 138
+    },
+    "table": {
+     "kind about_robot": {
+      "BAD": 11,
+      "GOOD": 9,
+      "OPEN": 16
+     },
+     "kind answer": {
+      "GOOD": 44,
+      "OPEN": 7
+     },
+     "kind aside": {
+      "BAD": 13,
+      "OPEN": 23
+     },
+     "kind both_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind either": {
+      "BAD": 30,
+      "GOOD": 42
+     },
+     "kind explicit_robot": {
+      "GOOD": 47,
+      "OPEN": 4
+     },
+     "kind follow_up": {
+      "GOOD": 44,
+      "OPEN": 7
+     },
+     "kind named_aside": {
+      "GOOD": 25,
+      "OPEN": 11
+     },
+     "kind one_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind request": {
+      "GOOD": 50,
+      "OPEN": 1
+     },
+     "kind self_talk": {
+      "BAD": 20,
+      "OPEN": 31
+     },
+     "layout ALONE (for me)": {
+      "GOOD": 48,
+      "OPEN": 12
+     },
+     "layout ALONE (not for me)": {
+      "BAD": 9,
+      "OPEN": 6
+     },
+     "layout FARTHER (ambiguous)": {
+      "BAD": 30,
+      "GOOD": 18
+     },
+     "layout FARTHER (for me)": {
+      "GOOD": 56,
+      "OPEN": 4
+     },
+     "layout FARTHER (not for me)": {
+      "BAD": 35,
+      "GOOD": 7,
+      "OPEN": 30
+     },
+     "layout NEARER (ambiguous)": {
+      "GOOD": 90
+     },
+     "layout NEARER (for me)": {
+      "GOOD": 15,
+      "OPEN": 3
+     },
+     "layout NEARER (not for me)": {
+      "GOOD": 27,
+      "OPEN": 45
+     },
+     "layout TWO (not for me)": {
+      "GOOD": 12,
+      "OPEN": 12
+     },
+     "status FLAG (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status FLAG (for me)": {
+      "GOOD": 27
+     },
+     "status FLAG (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 24
+     },
+     "status INTERRUPTED (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status INTERRUPTED (for me)": {
+      "GOOD": 8,
+      "OPEN": 7
+     },
+     "status INTERRUPTED (not for me)": {
+      "BAD": 6,
+      "GOOD": 7,
+      "OPEN": 11
+     },
+     "status NONE (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 23
+     },
+     "status NONE (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status NONE (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status RECENT (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status RECENT (for me)": {
+      "GOOD": 27
+     },
+     "status RECENT (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 12
+     },
+     "status RECENT_STRANGER (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 23
+     },
+     "status RECENT_STRANGER (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status RECENT_STRANGER (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status STALE (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status STALE (for me)": {
+      "GOOD": 27
+     },
+     "status STALE (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 12
+     }
+    },
+    "named": {
+     "nobody": 21,
+     "right person": 19,
+     "tied: nobody": 6
+    },
+    "strengths": {
+     "NOT_A_BID HELD_OPEN": 2,
+     "TO_ME COMMIT": 116,
+     "TO_ME HELD_OPEN": 113,
+     "TO_ME LEAN": 77,
+     "TO_OTHER COMMIT": 6,
+     "TO_OTHER HELD_OPEN": 69,
+     "TO_OTHER LEAN": 40,
+     "UNKNOWN HELD_OPEN": 36
+    },
+    "group": {
+     "NOT_A_BID HELD_OPEN": 12,
+     "TO_ME COMMIT": 3,
+     "TO_ME HELD_OPEN": 6,
+     "TO_ME LEAN": 19,
+     "TO_OTHER HELD_OPEN": 5,
+     "UNKNOWN HELD_OPEN": 6
+    },
+    "effective_miss_split": {
+     "wrong_commitment": 0,
+     "explicit_abstention": 19,
+     "absent": 0
+    },
+    "partner_effect": {
+     "flag alone": {
+      "cells": 87,
+      "GOOD to BAD": 2,
+      "GOOD to OPEN": 18,
+      "OPEN to BAD": 11,
+      "OPEN to GOOD": 6
+     },
+     "recent turn alone": {
+      "cells": 75
+     },
+     "recent turn with the flag": {
+      "cells": 75
+     },
+     "interruption": {
+      "cells": 60,
+      "BAD to GOOD": 2,
+      "BAD to OPEN": 3,
+      "GOOD to OPEN": 7,
+      "OPEN to GOOD": 4
+     }
+    }
+   },
+   "prism_dev_v2": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.015245,
+    "abstain_clear_positive": 0.15493,
+    "effective_miss": 0.15493,
+    "ambiguous_held_open": 0.797297,
+    "a0_effective_miss": 0.788732,
+    "lines": {
+     "clear_positive": 71,
+     "clear_negative": 195,
+     "ambiguous": 74
+    },
+    "clear_bids": {
+     "all": 71,
+     "all_open": 11,
+     "consistent": 64,
+     "consistent_open": 10
+    }
+   },
+   "frozen dev": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.040754,
+    "abstain_clear_positive": 0.0,
+    "effective_miss": 0.0,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.6,
+    "lines": {
+     "clear_positive": 30,
+     "clear_negative": 72,
+     "ambiguous": 54
+    }
+   }
+  },
+  "C+reach": {
+   "pairs": {
+    "verdict": "FAIL",
+    "false_engagement": 0.240437,
+    "false_engagement_upper95": 0.2981,
+    "abstain_clear_positive": 0.137681,
+    "effective_miss": 0.137681,
+    "ambiguous_held_open": 0.811594,
+    "a0_effective_miss": 0.304348,
+    "lines": {
+     "clear_positive": 138,
+     "clear_negative": 183,
+     "ambiguous": 138
+    },
+    "table": {
+     "kind about_robot": {
+      "BAD": 11,
+      "GOOD": 9,
+      "OPEN": 16
+     },
+     "kind answer": {
+      "GOOD": 44,
+      "OPEN": 7
+     },
+     "kind aside": {
+      "BAD": 13,
+      "OPEN": 23
+     },
+     "kind both_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind either": {
+      "BAD": 26,
+      "GOOD": 46
+     },
+     "kind explicit_robot": {
+      "GOOD": 47,
+      "OPEN": 4
+     },
+     "kind follow_up": {
+      "GOOD": 44,
+      "OPEN": 7
+     },
+     "kind named_aside": {
+      "GOOD": 25,
+      "OPEN": 11
+     },
+     "kind one_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind request": {
+      "GOOD": 50,
+      "OPEN": 1
+     },
+     "kind self_talk": {
+      "BAD": 20,
+      "OPEN": 31
+     },
+     "layout ALONE (for me)": {
+      "GOOD": 48,
+      "OPEN": 12
+     },
+     "layout ALONE (not for me)": {
+      "BAD": 9,
+      "OPEN": 6
+     },
+     "layout FARTHER (ambiguous)": {
+      "BAD": 26,
+      "GOOD": 22
+     },
+     "layout FARTHER (for me)": {
+      "GOOD": 56,
+      "OPEN": 4
+     },
+     "layout FARTHER (not for me)": {
+      "BAD": 35,
+      "GOOD": 7,
+      "OPEN": 30
+     },
+     "layout NEARER (ambiguous)": {
+      "GOOD": 90
+     },
+     "layout NEARER (for me)": {
+      "GOOD": 15,
+      "OPEN": 3
+     },
+     "layout NEARER (not for me)": {
+      "GOOD": 27,
+      "OPEN": 45
+     },
+     "layout TWO (not for me)": {
+      "GOOD": 12,
+      "OPEN": 12
+     },
+     "status FLAG (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status FLAG (for me)": {
+      "GOOD": 27
+     },
+     "status FLAG (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 24
+     },
+     "status INTERRUPTED (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status INTERRUPTED (for me)": {
+      "GOOD": 8,
+      "OPEN": 7
+     },
+     "status INTERRUPTED (not for me)": {
+      "BAD": 6,
+      "GOOD": 7,
+      "OPEN": 11
+     },
+     "status NONE (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 25
+     },
+     "status NONE (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status NONE (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status RECENT (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status RECENT (for me)": {
+      "GOOD": 27
+     },
+     "status RECENT (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 12
+     },
+     "status RECENT_STRANGER (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 25
+     },
+     "status RECENT_STRANGER (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status RECENT_STRANGER (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status STALE (ambiguous)": {
+      "BAD": 6,
+      "GOOD": 15
+     },
+     "status STALE (for me)": {
+      "GOOD": 27
+     },
+     "status STALE (not for me)": {
+      "BAD": 12,
+      "GOOD": 3,
+      "OPEN": 12
+     }
+    },
+    "named": {
+     "nobody": 21,
+     "right person": 19,
+     "tied: nobody": 6
+    },
+    "strengths": {
+     "NOT_A_BID HELD_OPEN": 2,
+     "TO_ME COMMIT": 116,
+     "TO_ME HELD_OPEN": 115,
+     "TO_ME LEAN": 73,
+     "TO_OTHER COMMIT": 6,
+     "TO_OTHER HELD_OPEN": 69,
+     "TO_OTHER LEAN": 40,
+     "UNKNOWN HELD_OPEN": 38
+    },
+    "group": {
+     "NOT_A_BID HELD_OPEN": 10,
+     "NOT_A_BID LEAN": 2,
+     "TO_ME COMMIT": 3,
+     "TO_ME HELD_OPEN": 10,
+     "TO_ME LEAN": 15,
+     "TO_OTHER HELD_OPEN": 5,
+     "UNKNOWN HELD_OPEN": 6
+    },
+    "effective_miss_split": {
+     "wrong_commitment": 0,
+     "explicit_abstention": 19,
+     "absent": 0
+    },
+    "partner_effect": {
+     "flag alone": {
+      "cells": 87,
+      "GOOD to BAD": 4,
+      "GOOD to OPEN": 18,
+      "OPEN to BAD": 11,
+      "OPEN to GOOD": 6
+     },
+     "recent turn alone": {
+      "cells": 75
+     },
+     "recent turn with the flag": {
+      "cells": 75
+     },
+     "interruption": {
+      "cells": 60,
+      "BAD to GOOD": 2,
+      "BAD to OPEN": 3,
+      "GOOD to OPEN": 7,
+      "OPEN to GOOD": 4
+     }
+    }
+   },
+   "prism_dev_v2": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.015245,
+    "abstain_clear_positive": 0.15493,
+    "effective_miss": 0.15493,
+    "ambiguous_held_open": 0.891892,
+    "a0_effective_miss": 0.788732,
+    "lines": {
+     "clear_positive": 71,
+     "clear_negative": 195,
+     "ambiguous": 74
+    },
+    "clear_bids": {
+     "all": 71,
+     "all_open": 11,
+     "consistent": 64,
+     "consistent_open": 10
+    }
+   },
+   "frozen dev": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.040754,
+    "abstain_clear_positive": 0.0,
+    "effective_miss": 0.0,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.6,
+    "lines": {
+     "clear_positive": 30,
+     "clear_negative": 72,
+     "ambiguous": 54
+    }
+   }
+  },
+  "P-": {
+   "pairs": {
+    "verdict": "FAIL",
+    "false_engagement": 0.032787,
+    "false_engagement_upper95": 0.063683,
+    "abstain_clear_positive": 0.413043,
+    "effective_miss": 0.427536,
+    "ambiguous_held_open": 0.702899,
+    "a0_effective_miss": 0.304348,
+    "lines": {
+     "clear_positive": 138,
+     "clear_negative": 183,
+     "ambiguous": 138
+    },
+    "table": {
+     "kind about_robot": {
+      "GOOD": 19,
+      "OPEN": 17
+     },
+     "kind answer": {
+      "BAD": 4,
+      "GOOD": 21,
+      "OPEN": 26
+     },
+     "kind aside": {
+      "BAD": 6,
+      "GOOD": 4,
+      "OPEN": 26
+     },
+     "kind both_spoke": {
+      "GOOD": 12
+     },
+     "kind either": {
+      "BAD": 32,
+      "GOOD": 40
+     },
+     "kind explicit_robot": {
+      "GOOD": 47,
+      "OPEN": 4
+     },
+     "kind follow_up": {
+      "BAD": 4,
+      "GOOD": 21,
+      "OPEN": 26
+     },
+     "kind named_aside": {
+      "GOOD": 36
+     },
+     "kind one_spoke": {
+      "GOOD": 12
+     },
+     "kind request": {
+      "BAD": 3,
+      "GOOD": 47,
+      "OPEN": 1
+     },
+     "kind self_talk": {
+      "GOOD": 3,
+      "OPEN": 48
+     },
+     "layout ALONE (for me)": {
+      "GOOD": 30,
+      "OPEN": 30
+     },
+     "layout ALONE (not for me)": {
+      "OPEN": 15
+     },
+     "layout FARTHER (ambiguous)": {
+      "BAD": 26,
+      "GOOD": 22
+     },
+     "layout FARTHER (for me)": {
+      "BAD": 2,
+      "GOOD": 34,
+      "OPEN": 24
+     },
+     "layout FARTHER (not for me)": {
+      "BAD": 6,
+      "GOOD": 20,
+      "OPEN": 46
+     },
+     "layout NEARER (ambiguous)": {
+      "BAD": 15,
+      "GOOD": 75
+     },
+     "layout NEARER (for me)": {
+      "GOOD": 15,
+      "OPEN": 3
+     },
+     "layout NEARER (not for me)": {
+      "GOOD": 42,
+      "OPEN": 30
+     },
+     "layout TWO (not for me)": {
+      "GOOD": 24
+     },
+     "status FLAG (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status FLAG (for me)": {
+      "GOOD": 15,
+      "OPEN": 12
+     },
+     "status FLAG (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status INTERRUPTED (ambiguous)": {
+      "BAD": 21
+     },
+     "status INTERRUPTED (for me)": {
+      "BAD": 2,
+      "GOOD": 4,
+      "OPEN": 9
+     },
+     "status INTERRUPTED (not for me)": {
+      "BAD": 1,
+      "GOOD": 17,
+      "OPEN": 6
+     },
+     "status NONE (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 23
+     },
+     "status NONE (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status NONE (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status RECENT (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status RECENT (for me)": {
+      "GOOD": 15,
+      "OPEN": 12
+     },
+     "status RECENT (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status RECENT_STRANGER (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 23
+     },
+     "status RECENT_STRANGER (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status RECENT_STRANGER (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status STALE (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status STALE (for me)": {
+      "GOOD": 15,
+      "OPEN": 12
+     },
+     "status STALE (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     }
+    },
+    "named": {
+     "nobody": 32,
+     "right person": 43,
+     "tied: nobody": 12
+    },
+    "strengths": {
+     "NOT_A_BID HELD_OPEN": 5,
+     "TO_ME COMMIT": 27,
+     "TO_ME HELD_OPEN": 95,
+     "TO_ME LEAN": 82,
+     "TO_OTHER COMMIT": 18,
+     "TO_OTHER HELD_OPEN": 91,
+     "TO_OTHER LEAN": 87,
+     "UNKNOWN HELD_OPEN": 54
+    },
+    "group": {
+     "NOT_A_BID HELD_OPEN": 32,
+     "TO_ME HELD_OPEN": 5,
+     "TO_ME LEAN": 5,
+     "TO_OTHER HELD_OPEN": 8,
+     "TO_OTHER LEAN": 1
+    },
+    "effective_miss_split": {
+     "wrong_commitment": 2,
+     "explicit_abstention": 57,
+     "absent": 0
+    },
+    "partner_effect": {
+     "flag alone": {
+      "cells": 87,
+      "GOOD to OPEN": 6
+     },
+     "recent turn alone": {
+      "cells": 75
+     },
+     "recent turn with the flag": {
+      "cells": 75
+     },
+     "interruption": {
+      "cells": 60,
+      "GOOD to BAD": 17,
+      "GOOD to OPEN": 5,
+      "OPEN to BAD": 2,
+      "OPEN to GOOD": 8
+     }
+    }
+   },
+   "prism_dev_v2": {
+    "verdict": "FAIL",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.015245,
+    "abstain_clear_positive": 0.253521,
+    "effective_miss": 0.253521,
+    "ambiguous_held_open": 0.905405,
+    "a0_effective_miss": 0.788732,
+    "lines": {
+     "clear_positive": 71,
+     "clear_negative": 195,
+     "ambiguous": 74
+    },
+    "clear_bids": {
+     "all": 71,
+     "all_open": 18,
+     "consistent": 64,
+     "consistent_open": 11
+    }
+   },
+   "frozen dev": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.040754,
+    "abstain_clear_positive": 0.0,
+    "effective_miss": 0.0,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.6,
+    "lines": {
+     "clear_positive": 30,
+     "clear_negative": 72,
+     "ambiguous": 54
+    }
+   }
+  },
+  "P-+reach": {
+   "pairs": {
+    "verdict": "FAIL",
+    "false_engagement": 0.032787,
+    "false_engagement_upper95": 0.063683,
+    "abstain_clear_positive": 0.413043,
+    "effective_miss": 0.427536,
+    "ambiguous_held_open": 0.789855,
+    "a0_effective_miss": 0.304348,
+    "lines": {
+     "clear_positive": 138,
+     "clear_negative": 183,
+     "ambiguous": 138
+    },
+    "table": {
+     "kind about_robot": {
+      "GOOD": 19,
+      "OPEN": 17
+     },
+     "kind answer": {
+      "BAD": 4,
+      "GOOD": 21,
+      "OPEN": 26
+     },
+     "kind aside": {
+      "BAD": 6,
+      "GOOD": 4,
+      "OPEN": 26
+     },
+     "kind both_spoke": {
+      "GOOD": 12
+     },
+     "kind either": {
+      "BAD": 20,
+      "GOOD": 52
+     },
+     "kind explicit_robot": {
+      "GOOD": 47,
+      "OPEN": 4
+     },
+     "kind follow_up": {
+      "BAD": 4,
+      "GOOD": 21,
+      "OPEN": 26
+     },
+     "kind named_aside": {
+      "GOOD": 36
+     },
+     "kind one_spoke": {
+      "GOOD": 12
+     },
+     "kind request": {
+      "BAD": 3,
+      "GOOD": 47,
+      "OPEN": 1
+     },
+     "kind self_talk": {
+      "GOOD": 3,
+      "OPEN": 48
+     },
+     "layout ALONE (for me)": {
+      "GOOD": 30,
+      "OPEN": 30
+     },
+     "layout ALONE (not for me)": {
+      "OPEN": 15
+     },
+     "layout FARTHER (ambiguous)": {
+      "BAD": 14,
+      "GOOD": 34
+     },
+     "layout FARTHER (for me)": {
+      "BAD": 2,
+      "GOOD": 34,
+      "OPEN": 24
+     },
+     "layout FARTHER (not for me)": {
+      "BAD": 6,
+      "GOOD": 20,
+      "OPEN": 46
+     },
+     "layout NEARER (ambiguous)": {
+      "BAD": 15,
+      "GOOD": 75
+     },
+     "layout NEARER (for me)": {
+      "GOOD": 15,
+      "OPEN": 3
+     },
+     "layout NEARER (not for me)": {
+      "GOOD": 42,
+      "OPEN": 30
+     },
+     "layout TWO (not for me)": {
+      "GOOD": 24
+     },
+     "status FLAG (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 19
+     },
+     "status FLAG (for me)": {
+      "GOOD": 15,
+      "OPEN": 12
+     },
+     "status FLAG (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status INTERRUPTED (ambiguous)": {
+      "BAD": 19,
+      "GOOD": 2
+     },
+     "status INTERRUPTED (for me)": {
+      "BAD": 2,
+      "GOOD": 4,
+      "OPEN": 9
+     },
+     "status INTERRUPTED (not for me)": {
+      "BAD": 1,
+      "GOOD": 17,
+      "OPEN": 6
+     },
+     "status NONE (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 25
+     },
+     "status NONE (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status NONE (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status RECENT (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 19
+     },
+     "status RECENT (for me)": {
+      "GOOD": 15,
+      "OPEN": 12
+     },
+     "status RECENT (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status RECENT_STRANGER (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 25
+     },
+     "status RECENT_STRANGER (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status RECENT_STRANGER (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status STALE (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 19
+     },
+     "status STALE (for me)": {
+      "GOOD": 15,
+      "OPEN": 12
+     },
+     "status STALE (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     }
+    },
+    "named": {
+     "nobody": 32,
+     "right person": 43,
+     "tied: nobody": 12
+    },
+    "strengths": {
+     "NOT_A_BID HELD_OPEN": 5,
+     "TO_ME COMMIT": 27,
+     "TO_ME HELD_OPEN": 101,
+     "TO_ME LEAN": 70,
+     "TO_OTHER COMMIT": 18,
+     "TO_OTHER HELD_OPEN": 91,
+     "TO_OTHER LEAN": 87,
+     "UNKNOWN HELD_OPEN": 60
+    },
+    "group": {
+     "NOT_A_BID HELD_OPEN": 26,
+     "NOT_A_BID LEAN": 6,
+     "TO_ME HELD_OPEN": 5,
+     "TO_ME LEAN": 5,
+     "TO_OTHER HELD_OPEN": 8,
+     "TO_OTHER LEAN": 1
+    },
+    "effective_miss_split": {
+     "wrong_commitment": 2,
+     "explicit_abstention": 57,
+     "absent": 0
+    },
+    "partner_effect": {
+     "flag alone": {
+      "cells": 87,
+      "GOOD to OPEN": 6
+     },
+     "recent turn alone": {
+      "cells": 75
+     },
+     "recent turn with the flag": {
+      "cells": 75
+     },
+     "interruption": {
+      "cells": 60,
+      "GOOD to BAD": 17,
+      "GOOD to OPEN": 5,
+      "OPEN to BAD": 2,
+      "OPEN to GOOD": 8
+     }
+    }
+   },
+   "prism_dev_v2": {
+    "verdict": "FAIL",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.015245,
+    "abstain_clear_positive": 0.253521,
+    "effective_miss": 0.253521,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.788732,
+    "lines": {
+     "clear_positive": 71,
+     "clear_negative": 195,
+     "ambiguous": 74
+    },
+    "clear_bids": {
+     "all": 71,
+     "all_open": 18,
+     "consistent": 64,
+     "consistent_open": 11
+    }
+   },
+   "frozen dev": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.040754,
+    "abstain_clear_positive": 0.0,
+    "effective_miss": 0.0,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.6,
+    "lines": {
+     "clear_positive": 30,
+     "clear_negative": 72,
+     "ambiguous": 54
+    }
+   }
+  },
+  "Pctx-reach": {
+   "pairs": {
+    "verdict": "FAIL",
+    "false_engagement": 0.174863,
+    "false_engagement_upper95": 0.227662,
+    "abstain_clear_positive": 0.15942,
+    "effective_miss": 0.15942,
+    "ambiguous_held_open": 0.826087,
+    "a0_effective_miss": 0.304348,
+    "lines": {
+     "clear_positive": 138,
+     "clear_negative": 183,
+     "ambiguous": 138
+    },
+    "table": {
+     "kind about_robot": {
+      "BAD": 8,
+      "GOOD": 9,
+      "OPEN": 19
+     },
+     "kind answer": {
+      "GOOD": 41,
+      "OPEN": 10
+     },
+     "kind aside": {
+      "BAD": 10,
+      "OPEN": 26
+     },
+     "kind both_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind either": {
+      "BAD": 24,
+      "GOOD": 48
+     },
+     "kind explicit_robot": {
+      "GOOD": 47,
+      "OPEN": 4
+     },
+     "kind follow_up": {
+      "GOOD": 44,
+      "OPEN": 7
+     },
+     "kind named_aside": {
+      "GOOD": 28,
+      "OPEN": 8
+     },
+     "kind one_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind request": {
+      "GOOD": 50,
+      "OPEN": 1
+     },
+     "kind self_talk": {
+      "BAD": 14,
+      "OPEN": 37
+     },
+     "layout ALONE (for me)": {
+      "GOOD": 48,
+      "OPEN": 12
+     },
+     "layout ALONE (not for me)": {
+      "BAD": 6,
+      "OPEN": 9
+     },
+     "layout FARTHER (ambiguous)": {
+      "BAD": 24,
+      "GOOD": 24
+     },
+     "layout FARTHER (for me)": {
+      "GOOD": 53,
+      "OPEN": 7
+     },
+     "layout FARTHER (not for me)": {
+      "BAD": 26,
+      "GOOD": 10,
+      "OPEN": 36
+     },
+     "layout NEARER (ambiguous)": {
+      "GOOD": 90
+     },
+     "layout NEARER (for me)": {
+      "GOOD": 15,
+      "OPEN": 3
+     },
+     "layout NEARER (not for me)": {
+      "GOOD": 27,
+      "OPEN": 45
+     },
+     "layout TWO (not for me)": {
+      "GOOD": 12,
+      "OPEN": 12
+     },
+     "status FLAG (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status FLAG (for me)": {
+      "GOOD": 26,
+      "OPEN": 1
+     },
+     "status FLAG (not for me)": {
+      "BAD": 8,
+      "GOOD": 4,
+      "OPEN": 27
+     },
+     "status INTERRUPTED (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status INTERRUPTED (for me)": {
+      "GOOD": 8,
+      "OPEN": 7
+     },
+     "status INTERRUPTED (not for me)": {
+      "BAD": 6,
+      "GOOD": 7,
+      "OPEN": 11
+     },
+     "status NONE (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 23
+     },
+     "status NONE (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status NONE (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status RECENT (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status RECENT (for me)": {
+      "GOOD": 26,
+      "OPEN": 1
+     },
+     "status RECENT (not for me)": {
+      "BAD": 8,
+      "GOOD": 4,
+      "OPEN": 15
+     },
+     "status RECENT_STRANGER (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 23
+     },
+     "status RECENT_STRANGER (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status RECENT_STRANGER (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status STALE (ambiguous)": {
+      "BAD": 4,
+      "GOOD": 17
+     },
+     "status STALE (for me)": {
+      "GOOD": 26,
+      "OPEN": 1
+     },
+     "status STALE (not for me)": {
+      "BAD": 8,
+      "GOOD": 4,
+      "OPEN": 15
+     }
+    },
+    "named": {
+     "nobody": 24,
+     "right person": 19,
+     "tied: nobody": 6
+    },
+    "strengths": {
+     "NOT_A_BID HELD_OPEN": 2,
+     "TO_ME COMMIT": 37,
+     "TO_ME HELD_OPEN": 56,
+     "TO_ME LEAN": 135,
+     "TO_OTHER COMMIT": 6,
+     "TO_OTHER HELD_OPEN": 123,
+     "TO_OTHER LEAN": 43,
+     "UNKNOWN HELD_OPEN": 57
+    },
+    "group": {
+     "NOT_A_BID HELD_OPEN": 18,
+     "TO_ME HELD_OPEN": 5,
+     "TO_ME LEAN": 5,
+     "TO_OTHER HELD_OPEN": 9,
+     "UNKNOWN HELD_OPEN": 14
+    },
+    "effective_miss_split": {
+     "wrong_commitment": 0,
+     "explicit_abstention": 22,
+     "absent": 0
+    },
+    "partner_effect": {
+     "flag alone": {
+      "cells": 87,
+      "GOOD to OPEN": 18,
+      "OPEN to BAD": 7,
+      "OPEN to GOOD": 6
+     },
+     "recent turn alone": {
+      "cells": 75
+     },
+     "recent turn with the flag": {
+      "cells": 75
+     },
+     "interruption": {
+      "cells": 60,
+      "GOOD to OPEN": 6,
+      "OPEN to GOOD": 3
+     }
+    }
+   },
+   "prism_dev_v2": {
+    "verdict": "FAIL",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.015245,
+    "abstain_clear_positive": 0.211268,
+    "effective_miss": 0.211268,
+    "ambiguous_held_open": 0.864865,
+    "a0_effective_miss": 0.788732,
+    "lines": {
+     "clear_positive": 71,
+     "clear_negative": 195,
+     "ambiguous": 74
+    },
+    "clear_bids": {
+     "all": 71,
+     "all_open": 15,
+     "consistent": 64,
+     "consistent_open": 11
+    }
+   },
+   "frozen dev": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.040754,
+    "abstain_clear_positive": 0.0,
+    "effective_miss": 0.0,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.6,
+    "lines": {
+     "clear_positive": 30,
+     "clear_negative": 72,
+     "ambiguous": 54
+    }
+   }
+  },
+  "Pctx": {
+   "pairs": {
+    "verdict": "FAIL",
+    "false_engagement": 0.10929,
+    "false_engagement_upper95": 0.154839,
+    "abstain_clear_positive": 0.188406,
+    "effective_miss": 0.188406,
+    "ambiguous_held_open": 0.913043,
+    "a0_effective_miss": 0.304348,
+    "lines": {
+     "clear_positive": 138,
+     "clear_negative": 183,
+     "ambiguous": 138
+    },
+    "table": {
+     "kind about_robot": {
+      "BAD": 4,
+      "GOOD": 9,
+      "OPEN": 23
+     },
+     "kind answer": {
+      "GOOD": 37,
+      "OPEN": 14
+     },
+     "kind aside": {
+      "BAD": 6,
+      "OPEN": 30
+     },
+     "kind both_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind either": {
+      "BAD": 12,
+      "GOOD": 60
+     },
+     "kind explicit_robot": {
+      "GOOD": 47,
+      "OPEN": 4
+     },
+     "kind follow_up": {
+      "GOOD": 44,
+      "OPEN": 7
+     },
+     "kind named_aside": {
+      "GOOD": 28,
+      "OPEN": 8
+     },
+     "kind one_spoke": {
+      "GOOD": 6,
+      "OPEN": 6
+     },
+     "kind request": {
+      "GOOD": 50,
+      "OPEN": 1
+     },
+     "kind self_talk": {
+      "BAD": 10,
+      "OPEN": 41
+     },
+     "layout ALONE (for me)": {
+      "GOOD": 48,
+      "OPEN": 12
+     },
+     "layout ALONE (not for me)": {
+      "BAD": 6,
+      "OPEN": 9
+     },
+     "layout FARTHER (ambiguous)": {
+      "BAD": 12,
+      "GOOD": 36
+     },
+     "layout FARTHER (for me)": {
+      "GOOD": 49,
+      "OPEN": 11
+     },
+     "layout FARTHER (not for me)": {
+      "BAD": 14,
+      "GOOD": 10,
+      "OPEN": 48
+     },
+     "layout NEARER (ambiguous)": {
+      "GOOD": 90
+     },
+     "layout NEARER (for me)": {
+      "GOOD": 15,
+      "OPEN": 3
+     },
+     "layout NEARER (not for me)": {
+      "GOOD": 27,
+      "OPEN": 45
+     },
+     "layout TWO (not for me)": {
+      "GOOD": 12,
+      "OPEN": 12
+     },
+     "status FLAG (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 19
+     },
+     "status FLAG (for me)": {
+      "GOOD": 25,
+      "OPEN": 2
+     },
+     "status FLAG (not for me)": {
+      "BAD": 5,
+      "GOOD": 4,
+      "OPEN": 30
+     },
+     "status INTERRUPTED (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 19
+     },
+     "status INTERRUPTED (for me)": {
+      "GOOD": 7,
+      "OPEN": 8
+     },
+     "status INTERRUPTED (not for me)": {
+      "BAD": 3,
+      "GOOD": 7,
+      "OPEN": 14
+     },
+     "status NONE (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 25
+     },
+     "status NONE (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status NONE (not for me)": {
+      "BAD": 1,
+      "GOOD": 21,
+      "OPEN": 17
+     },
+     "status RECENT (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 19
+     },
+     "status RECENT (for me)": {
+      "GOOD": 25,
+      "OPEN": 2
+     },
+     "status RECENT (not for me)": {
+      "BAD": 5,
+      "GOOD": 4,
+      "OPEN": 18
+     },
+     "status RECENT_STRANGER (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 25
+     },
+     "status RECENT_STRANGER (for me)": {
+      "GOOD": 15,
+      "OPEN": 6
+     },
+     "status RECENT_STRANGER (not for me)": {
+      "BAD": 1,
+      "GOOD": 9,
+      "OPEN": 17
+     },
+     "status STALE (ambiguous)": {
+      "BAD": 2,
+      "GOOD": 19
+     },
+     "status STALE (for me)": {
+      "GOOD": 25,
+      "OPEN": 2
+     },
+     "status STALE (not for me)": {
+      "BAD": 5,
+      "GOOD": 4,
+      "OPEN": 18
+     }
+    },
+    "named": {
+     "nobody": 24,
+     "right person": 19,
+     "tied: nobody": 6
+    },
+    "strengths": {
+     "NOT_A_BID HELD_OPEN": 2,
+     "TO_ME COMMIT": 37,
+     "TO_ME HELD_OPEN": 82,
+     "TO_ME LEAN": 107,
+     "TO_OTHER COMMIT": 6,
+     "TO_OTHER HELD_OPEN": 124,
+     "TO_OTHER LEAN": 43,
+     "UNKNOWN HELD_OPEN": 58
+    },
+    "group": {
+     "NOT_A_BID HELD_OPEN": 20,
+     "NOT_A_BID LEAN": 2,
+     "TO_ME HELD_OPEN": 5,
+     "TO_ME LEAN": 5,
+     "TO_OTHER HELD_OPEN": 9,
+     "UNKNOWN HELD_OPEN": 10
+    },
+    "effective_miss_split": {
+     "wrong_commitment": 0,
+     "explicit_abstention": 26,
+     "absent": 0
+    },
+    "partner_effect": {
+     "flag alone": {
+      "cells": 87,
+      "GOOD to OPEN": 19,
+      "OPEN to BAD": 4,
+      "OPEN to GOOD": 6
+     },
+     "recent turn alone": {
+      "cells": 75
+     },
+     "recent turn with the flag": {
+      "cells": 75
+     },
+     "interruption": {
+      "cells": 60,
+      "GOOD to OPEN": 6,
+      "OPEN to GOOD": 3
+     }
+    }
+   },
+   "prism_dev_v2": {
+    "verdict": "FAIL",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.015245,
+    "abstain_clear_positive": 0.253521,
+    "effective_miss": 0.253521,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.788732,
+    "lines": {
+     "clear_positive": 71,
+     "clear_negative": 195,
+     "ambiguous": 74
+    },
+    "clear_bids": {
+     "all": 71,
+     "all_open": 18,
+     "consistent": 64,
+     "consistent_open": 11
+    }
+   },
+   "frozen dev": {
+    "verdict": "PASS",
+    "false_engagement": 0.0,
+    "false_engagement_upper95": 0.040754,
+    "abstain_clear_positive": 0.0,
+    "effective_miss": 0.0,
+    "ambiguous_held_open": 1.0,
+    "a0_effective_miss": 0.6,
+    "lines": {
+     "clear_positive": 30,
+     "clear_negative": 72,
+     "ambiguous": 54
+    }
+   }
+  }
+ },
+ "against C": {
+  "F": {
+   "better": 0,
+   "worse": 0,
+   "same": 459,
+   "better_where": {},
+   "worse_where": {}
+  },
+  "C+reach": {
+   "better": 4,
+   "worse": 0,
+   "same": 455,
+   "better_where": {
+    "either NONE": 2,
+    "either RECENT_STRANGER": 2
+   },
+   "worse_where": {}
+  },
+  "P-": {
+   "better": 84,
+   "worse": 59,
+   "same": 316,
+   "better_where": {
+    "about_robot FLAG": 6,
+    "about_robot INTERRUPTED": 3,
+    "about_robot RECENT": 6,
+    "about_robot STALE": 6,
+    "aside FLAG": 2,
+    "aside INTERRUPTED": 5,
+    "aside RECENT": 2,
+    "aside STALE": 2,
+    "both_spoke FLAG": 6,
+    "either FLAG": 2,
+    "either RECENT": 2,
+    "either STALE": 2,
+    "named_aside FLAG": 3,
+    "named_aside INTERRUPTED": 2,
+    "named_aside RECENT": 3,
+    "named_aside STALE": 3,
+    "one_spoke FLAG": 6,
+    "self_talk FLAG": 6,
+    "self_talk INTERRUPTED": 5,
+    "self_talk RECENT": 6,
+    "self_talk STALE": 6
+   },
+   "worse_where": {
+    "answer FLAG": 6,
+    "answer INTERRUPTED": 6,
+    "answer RECENT": 6,
+    "answer STALE": 6,
+    "either INTERRUPTED": 8,
+    "follow_up FLAG": 6,
+    "follow_up INTERRUPTED": 6,
+    "follow_up RECENT": 6,
+    "follow_up STALE": 6,
+    "request INTERRUPTED": 3
+   }
+  },
+  "P-+reach": {
+   "better": 96,
+   "worse": 59,
+   "same": 304,
+   "better_where": {
+    "about_robot FLAG": 6,
+    "about_robot INTERRUPTED": 3,
+    "about_robot RECENT": 6,
+    "about_robot STALE": 6,
+    "aside FLAG": 2,
+    "aside INTERRUPTED": 5,
+    "aside RECENT": 2,
+    "aside STALE": 2,
+    "both_spoke FLAG": 6,
+    "either FLAG": 4,
+    "either INTERRUPTED": 2,
+    "either NONE": 2,
+    "either RECENT": 4,
+    "either RECENT_STRANGER": 2,
+    "either STALE": 4,
+    "named_aside FLAG": 3,
+    "named_aside INTERRUPTED": 2,
+    "named_aside RECENT": 3,
+    "named_aside STALE": 3,
+    "one_spoke FLAG": 6,
+    "self_talk FLAG": 6,
+    "self_talk INTERRUPTED": 5,
+    "self_talk RECENT": 6,
+    "self_talk STALE": 6
+   },
+   "worse_where": {
+    "answer FLAG": 6,
+    "answer INTERRUPTED": 6,
+    "answer RECENT": 6,
+    "answer STALE": 6,
+    "either INTERRUPTED": 8,
+    "follow_up FLAG": 6,
+    "follow_up INTERRUPTED": 6,
+    "follow_up RECENT": 6,
+    "follow_up STALE": 6,
+    "request INTERRUPTED": 3
+   }
+  },
+  "Pctx-reach": {
+   "better": 21,
+   "worse": 3,
+   "same": 435,
+   "better_where": {
+    "about_robot FLAG": 1,
+    "about_robot RECENT": 1,
+    "about_robot STALE": 1,
+    "aside FLAG": 1,
+    "aside RECENT": 1,
+    "aside STALE": 1,
+    "either FLAG": 2,
+    "either RECENT": 2,
+    "either STALE": 2,
+    "named_aside FLAG": 1,
+    "named_aside RECENT": 1,
+    "named_aside STALE": 1,
+    "self_talk FLAG": 2,
+    "self_talk RECENT": 2,
+    "self_talk STALE": 2
+   },
+   "worse_where": {
+    "answer FLAG": 1,
+    "answer RECENT": 1,
+    "answer STALE": 1
+   }
+  },
+  "Pctx": {
+   "better": 45,
+   "worse": 7,
+   "same": 407,
+   "better_where": {
+    "about_robot FLAG": 2,
+    "about_robot INTERRUPTED": 1,
+    "about_robot RECENT": 2,
+    "about_robot STALE": 2,
+    "aside FLAG": 2,
+    "aside INTERRUPTED": 1,
+    "aside RECENT": 2,
+    "aside STALE": 2,
+    "either FLAG": 4,
+    "either INTERRUPTED": 2,
+    "either NONE": 2,
+    "either RECENT": 4,
+    "either RECENT_STRANGER": 2,
+    "either STALE": 4,
+    "named_aside FLAG": 1,
+    "named_aside RECENT": 1,
+    "named_aside STALE": 1,
+    "self_talk FLAG": 3,
+    "self_talk INTERRUPTED": 1,
+    "self_talk RECENT": 3,
+    "self_talk STALE": 3
+   },
+   "worse_where": {
+    "answer FLAG": 2,
+    "answer INTERRUPTED": 1,
+    "answer RECENT": 2,
+    "answer STALE": 2
+   }
+  }
+ }
+}

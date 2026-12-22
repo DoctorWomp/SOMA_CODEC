@@ -1,7 +1,7 @@
 """L6 PRISM, the candidate after v1 for "who is this line for?": ``prism_rules_v2`` (D-198, PROPOSED).
 
 v1 was judged on private cases and failed: it claimed 7 of 72 lines meant for others, six of them spoken by its existing
-partner. This reader keeps v1's rules for places, degrees and naming (``prism_v1.PrismV1``) and changes three things:
+partner. This reader keeps v1's rules for places, degrees and naming (``prism_v1.PrismV1``) and changes four things:
 
 - **Copies of one observation are reconciled before anything uses them** (FN-36). Each part (who, the place as sensed, the
   place in the world, words, channel, onset) is taken from the copies that have it. Missing is not contradiction. Where copies
@@ -9,12 +9,15 @@ partner. This reader keeps v1's rules for places, degrees and naming (``prism_v1
   No order, no id decides. All copies are cited, and count once.
 - **Voices heard together stay together** (FN-37). If the last people to speak near the speaker began within ``together_ms``
   of each other, each of them may be who they were talking to: that supports "somebody else", and names nobody.
-- **A partner is context for a line, not the answer to it.** "We have been talking" is one point. The words suiting this
-  observer add one, and so does having heard this speaker moments ago with nobody else speaking since. Only all three
-  settle it. Thinking aloud drops it to the bare point.
+- **"Alone" means nobody in reach.** v1 called a speaker alone when nobody counted as company, with somebody in plain view
+  2.7 m from them. Whoever is seen within conversational distance (``social_m``) ends "alone", company or not.
+- **A partner is context for a line, not the answer to it.** With nobody else in reach, what a partner says is taken as said
+  to this observer, unless they are thinking aloud. With others there, the partnership claims a line only when its words suit
+  this observer or carry their exchange on (and nobody has spoken in between). It always counts in full **against** reading
+  the line as somebody else's, short of a name: a reason to stay open is not a reason to answer.
 
-``partner`` in the configuration selects how the partnership counts, for the development comparison only: ``context`` (this
-candidate), ``flag`` (as v1: arm C, the corrected control) or ``none`` (arm P-). A run's configuration cannot choose it.
+``partner`` and ``reach`` in the configuration select these for the development comparison only: ``context`` (this candidate),
+``flag`` (as v1) or ``none``; ``reach`` false is v1's "alone". A run's configuration cannot choose them.
 
 The observer's own replies are not evidence here, before or after the line: a reply says what it believed, not whom the
 line was for. Shadow only; every "never" of v0 and v1 holds.
@@ -32,10 +35,14 @@ from range_service.horizon.prism_v1 import make_prism as make_v1
 
 RULES_VERSION = "prism_rules_v2"
 DEFAULTS: dict[str, Any] = {
-    **V1, "rules_version": RULES_VERSION, "partner": "context",
+    **V1, "rules_version": RULES_VERSION, "partner": "context", "reach": True,
     "together_ms": 300,                        # voices that began this close together were heard together
     "exchange_ms": 10000,                      # an exchange is recent this long (as D-164's recent_ms)
     "weights": {**V1["weights"], "partner_flag": 1, "partner_context": 2, "partner_exchange": 3},
+    "words": {**V1["words"],
+              # Carrying an exchange on or closing it: "And ...?", "Okay, so ...?", "Great, thanks."
+              "continues": r"^(?:(?:ok|okay|right|alright|great|perfect|got it|thanks|thank you)[ ,.!]+)*"
+                           r"(?:(?:and|so|then|but)\b.*\?|(?:thanks|thank you|bye|goodbye)\b)"},
 }
 MISSING = object()
 
@@ -140,9 +147,15 @@ class PrismV2(PrismV1):
         rest = [it for it in items if it["rule"] != "partner"]
         if mode == "none":
             return rest
-        suits = any(it["rule"] in ("asks_for_help", "opener", "calls_robot") for it in rest)
+        onward = bool(self._re["continues"].search(q["text"].strip()))
+        if onward:                                                                     # "Great, thanks. Bye!" is no cheer
+            rest = [it for it in rest if it["rule"] != "exclaims"]
+        fits = any(it["rule"] in ("asks_for_help", "opener", "calls_robot") for it in rest)
         aloud = any(it["cand"][0] == "NOT_A_BID" for it in rest)
-        points = 1 if aloud else 1 + suits + bool(q["exchange"])
+        carries = onward and not self._timing_items(q)
+        points = 1 if aloud or not (q["alone"] or fits or carries) else 1 + (fits or carries) + bool(q["exchange"])
+        # What it does not claim it still holds open: against "for somebody else" a partnership counts in full, short of a name.
+        q["holds"] = 0 if q["explicit"] == "TO_OTHER" else self.cfg["weights"]["partner"] - points
         rule = {1: "partner_flag", 2: "partner_context", 3: "partner_exchange"}[points]
         was = next(it for it in items if it["rule"] == "partner")
         return [dict(was, rule=rule, w=self.cfg["weights"][rule]), *rest]
@@ -151,6 +164,12 @@ class PrismV2(PrismV1):
         super()._scene(q, now)
         if self._unplaced and q["placed"] and now - q["asked_ms"] <= self.cfg["scene_ms"]:
             q["unplaced"] = True
+        if self.cfg["reach"] and q["placed"] and not q.get("beside") and now - q["asked_ms"] <= self.cfg["scene_ms"]:
+            at = self._people.get(q["speaker"]) or q["place"]
+            q["beside"] = any(d is not None and d <= self.cfg["social_m"]
+                              for t, p in self._people.items() if t != q["speaker"] for d in (gap(at, p),))
+        if q.get("beside"):
+            q["alone"] = False
         if q.get("unplaced"):
             q["alone"], q["d_me"] = False, math.inf                                    # nor can it say that it is the nearest
 
@@ -180,6 +199,17 @@ class PrismV2(PrismV1):
                 for track, (g, obs) in best.items()]
 
     # ---------- the read ----------
+
+    def _publish(self, q: dict[str, Any], counted: dict[tuple[str, Any], list[dict[str, Any]]]) -> dict[str, Any]:
+        read = super()._publish(q, counted)
+        if q.get("holds") and read["strength"] in ("LEAN", "COMMIT") and read["cand"][0] != "TO_ME":
+            mine = sum(it["w"] for it in counted.get(("TO_ME", None), [])) + q["holds"]
+            lead = read["rank"][0][0]
+            if lead - mine < self.cfg["publish"]["lean_margin"]:
+                read["strength"] = "HELD_OPEN"
+                if mine >= lead:
+                    read["cand"] = ("UNKNOWN", None)
+        return read
 
     def _name(self, q: dict[str, Any], listeners: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
         rows = super()._name(q, listeners)

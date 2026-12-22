@@ -267,7 +267,7 @@ def test_v0_is_still_the_default_and_v1_is_named_whole():
     assert type(HorizonObserver("robot_r", {"sensors": {"fov_deg": 120}}).prism) is Prism
     v1 = {**cfg, "prism": {"rules_version": RULES_VERSION, "mode": "SHADOW"}}
     assert not contracts.problems("horizon", v1)
-    for bad in ({"mode": "LIVE"}, {"near_m": 9.0}, {"rules_version": "prism_rules_v2"}):
+    for bad in ({"mode": "LIVE"}, {"near_m": 9.0}, {"rules_version": "prism_rules_v9"}):
         broken = copy.deepcopy(v1)
         broken["prism"].update(bad)
         assert contracts.problems("horizon", broken), bad

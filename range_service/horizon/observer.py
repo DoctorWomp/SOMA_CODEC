@@ -21,7 +21,7 @@ from range_service.horizon.anchor import Anchor, zone_at
 from range_service.horizon.lanes import DEFAULTS as LANE_DEFAULTS
 from range_service.horizon.lanes import Lanes
 from range_service.horizon.prism import DEFAULTS as PRISM_DEFAULTS
-from range_service.horizon.prism_v1 import make_prism
+from range_service.horizon.prism_v2 import make_prism
 from range_service.horizon.trail import Trail
 
 DEFAULTS = {"trail": {"window_ms": 5000, "keep_revisions": 8}, "lanes": LANE_DEFAULTS, "prism": PRISM_DEFAULTS}

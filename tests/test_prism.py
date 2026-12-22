@@ -129,13 +129,15 @@ def test_nothing_outside_horizon_and_the_evaluator_reads_prism():
     """Shadow: no agent, prompt, sense, link or world code touches it (the observer holds it; replay writes it)."""
     allowed = {"range_service/horizon/observer.py", "range_service/horizon/prism.py", "range_service/horizon/replay.py",
                "range_service/eval/prism_corpus.py", "range_service/eval/prism_eval.py",
-               "range_service/horizon/prism_v1.py", "range_service/eval/prism_dev.py", "range_service/eval/prism_pairs.py"}
+               "range_service/horizon/prism_v1.py", "range_service/eval/prism_dev.py", "range_service/eval/prism_pairs.py",
+               "range_service/horizon/prism_v2.py"}      # D-197, D-198
     for path in (ROOT / "range_service").rglob("*.py"):
         rel = path.relative_to(ROOT).as_posix()
         if rel in allowed:
             continue
         for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            touched = (isinstance(n, ast.ImportFrom) and n.module in ("range_service.horizon.prism", "range_service.horizon.prism_v1")
+            touched = (isinstance(n, ast.ImportFrom) and n.module in ("range_service.horizon.prism", "range_service.horizon.prism_v1",
+                                                                         "range_service.horizon.prism_v2")
                        or isinstance(n, ast.Attribute) and n.attr == "prism"
                        or isinstance(n, ast.Constant) and n.value in ("L6_prism", "prism.jsonl", "prism"))
             assert not touched, (rel, getattr(n, "lineno", None))

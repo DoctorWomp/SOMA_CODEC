@@ -493,7 +493,7 @@
           }
         },
         {
-          "description": "S2-4 v1 (D-197): the frozen candidate. Its numbers and words are fixed in prism_v1.py and named by this version; nothing here can change them. Not the default.",
+          "description": "S2-4 candidates (D-197, D-198), named whole: their numbers and words are fixed in prism_v1.py and prism_v2.py; nothing here can change them. Neither is the default.",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -502,7 +502,10 @@
           ],
           "properties": {
             "rules_version": {
-              "const": "prism_rules_v1"
+              "enum": [
+                  "prism_rules_v1",
+                  "prism_rules_v2"
+                ]
             },
             "mode": {
               "enum": [

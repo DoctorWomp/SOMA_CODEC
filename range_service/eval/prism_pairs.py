@@ -206,3 +206,50 @@ def partner_effect(outcomes: dict[str, str]) -> dict[str, Any]:
         both = p.keys() & q.keys()
         out[name] = {"cells": len(both), **dict(sorted(Counter(f"{p[k]} to {q[k]}" for k in both if p[k] != q[k]).items()))}
     return out
+
+
+# ---------- one amendment to the rule, made after round 2 (2026-12-22) and applied to every arm ----------
+
+AMENDMENT = ("Made after round 2 was seen. A line is not counted as a clear bid when a line with identical evidence through its "
+             "deadline carries another label: seven lines of prism_dev_v2's partner_bystander family are labelled CLEAR and are "
+             "the same packets as partner_aside lines labelled AMBIGUOUS. The set stays as frozen; both counts are reported.")
+
+
+def contradicted(items: list[dict[str, Any]]) -> set[str]:
+    """Runs of CLEAR lines whose whole evidence (packets and partner, ids mapped) also appears under another label."""
+    seen: dict[str, list[dict[str, Any]]] = {}
+    for s in items:
+        ids: dict[str, int] = {}
+
+        def anon(x: str | None, ids: dict[str, int] = ids) -> int | None:
+            return None if x is None else ids.setdefault(x, len(ids))
+        for row in s["rows"]:
+            key = json.dumps([[[p["sim_time_ms"], p["observer_pose"],
+                                [[o["kind"], anon(o["track_id"]), o["range_m"], o["bearing_rad"], o["position_estimate"], o["validity"],
+                                  o["value"].get("text")] for o in p["observations"]]] for p in s["packets"]
+                               if p["sim_time_ms"] <= row["at_ms"] + 4000], anon(s["situation"]["partner"]), row["event_id"]])
+            seen.setdefault(key, []).append(row)
+    return {r["run"] for rows in seen.values() if len({(r["intent"], r["ambiguity"]) for r in rows}) > 1
+            for r in rows if r["ambiguity"] == "CLEAR"}
+
+
+def clear_bids_left_open(make: Callable[[], Any], items: list[dict[str, Any]]) -> dict[str, int]:
+    """Clear bids and how many stay open, with and without the contradicted ones."""
+    from range_service.eval.utterance_labels import OPEN, freeze_read   # noqa: PLC0415
+
+    skip, n = contradicted(items), Counter()
+    for s in items:
+        rows = [r for r in s["rows"] if r["intent"] == "TO_ME" and r["ambiguity"] == "CLEAR"]
+        if not rows:
+            continue
+        reader = make()
+        for p in s["packets"]:
+            reader.on_packet(p, dict(s["situation"]))
+        for r in rows:
+            is_open = freeze_read(r, reader.reads().get(r["event_id"]))["strength"] in OPEN
+            n["all"] += 1
+            n["all_open"] += is_open
+            if r["run"] not in skip:
+                n["consistent"] += 1
+                n["consistent_open"] += is_open
+    return dict(n)
