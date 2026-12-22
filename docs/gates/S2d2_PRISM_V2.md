@@ -1,6 +1,6 @@
 # PRISM's candidate after v1: `prism_rules_v2`, frozen for a fresh independent bank
 
-**2026-12-22 · shadow only · D-198 PROPOSED · FN-36 to FN-38.** Pinned commit: `b5a4c3bc6f685e797ec867e7de8b445985b9ff18`.
+**2026-12-22 · shadow only · D-198 PROPOSED · FN-36 to FN-39.** Pinned commit: `cf1effb8a6fd12289bce093c31498c6071e4b939`.
 Built on #77. v0 stays the default. v1 stays exactly as R1 judged it.
 
 **No verdict yet.** Every score here is on public scenes the author has seen. R1 is spent and was not used to tune.
@@ -15,12 +15,12 @@ same places, same final packet, only the history differs):
 | **F**: v1 as judged | 24.0% (29.8%) | 13.8% | 78% |
 | **C**: v1 with its two evidence defects fixed | 24.0% (29.8%) | 13.8% | 78% |
 | **P−**: C without the partner | **3.3%** (6.4%) | **41.3%** | 70% |
-| **v2**: the partner as context, "alone" corrected | 10.9% (15.5%) | 18.8% | **91%** |
+| **v2**: the partner as context, "alone" corrected, a called robot is called | 10.9% (15.5%) | 15.9% | **91%** |
 
 - **Yes, it is the cause.** Removing the partner cue removes six of every seven false claims.
 - **And it cannot simply go.** Without it the reader leaves 41% of clear bids open, mostly ordinary follow-ups.
 - **The two fixes change no read on these pairs** except who is named: v1 names somebody without grounds six times, C never.
-- v2 against C: 45 lines better, 7 worse, 407 the same. **It does not meet the 5% gate on these pairs**, which are built to be hard.
+- v2 against C: 49 lines better, 7 worse, 403 the same. **It does not meet the 5% gate on these pairs**, which are built to be hard.
 
 ## 2. What changed
 
@@ -29,6 +29,7 @@ same places, same final packet, only the history differs):
 | Copies of one line, in another order, changed a later read (FN-36) | Every part is reconciled before use. Missing is not contradiction. A contradicted part is rebuilt only from a part the copies agree on |
 | Two people who spoke together: one was named (FN-37) | Both stay possible. "Somebody else" may be supported; nobody is named |
 | **"Alone" with somebody in plain view 2.7 m away (FN-38, found here)** | "Alone" means nobody visible within conversational distance (3.6 m) |
+| **"Robot, when you're free?" held open because somebody else had just spoken (FN-39, found by the repair episodes)** | Called by its own kind, it was called, whoever spoke just before |
 | A partner's every line counted as said to the robot | With others there, a partnership claims a line only if the words fit the robot or carry the exchange on. It still counts in full *against* reading the line as somebody else's |
 
 **Where I depart from the brief.** It asks for the copy fix in the shared helper on #75. v0 never reads the part that is wrong (a
@@ -47,7 +48,10 @@ The matrix, labels and selection rule were committed (`04c6cf4`) before any arm 
 4. **I amended the rule** to skip contradicted lines, for every arm: v2 leaves 11 of 64 open (17%), C 10 of 64. The set stays
    frozen, and both counts are printed. Without that amendment the rule would have kept C.
 
-So v2 was chosen on two looks and one amendment, all on public scenes. **Please run C as a control beside it.**
+5. **Round 3**, after a first freeze (`b5a4c3b`) and before any independent run was asked for: the repair episodes showed FN-39. It was
+   fixed and frozen again. False claims did not move; clear bids left open fell from 18.8% to 15.9%. **`b5a4c3b` is superseded.**
+
+So v2 was chosen on three looks and one amendment, all on public scenes. **Please run C as a control beside it.**
 
 ## 4. What it still gets wrong
 
@@ -68,7 +72,7 @@ update (limit 1 ms). No model calls.
 
 ```
 git fetch origin claude/prism-v2-candidate
-git checkout --detach b5a4c3bc6f685e797ec867e7de8b445985b9ff18
+git checkout --detach cf1effb8a6fd12289bce093c31498c6071e4b939
 uv run python tools/prism_freeze.py                     # v1, still as judged
 uv run python tools/prism_freeze.py --candidate v2      # "frozen: every fingerprint matches"
 ```
@@ -79,7 +83,7 @@ from range_service.horizon.prism_v2 import PrismV2, make_prism
 
 shadow = lambda rules: {"rules_version": rules, "mode": "SHADOW"}
 v0, v1, v2 = make_prism("robot_r", V0), make_prism("robot_r", shadow("prism_rules_v1")), make_prism("robot_r", shadow("prism_rules_v2"))
-c = PrismV2("robot_r", {"partner": "flag", "reach": False})          # arm C, for the comparison only
+c = PrismV2("robot_r", {"partner": "flag", "reach": False, "called": False})          # arm C, for the comparison only
 # one fresh reader per scene: feed(reader, packets, {"partner": track_or_none})
 ```
 

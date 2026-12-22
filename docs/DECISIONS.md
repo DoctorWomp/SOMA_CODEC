@@ -2302,9 +2302,9 @@ No answer failed for an unknown target or a disallowed action. The causes:
 **Status:** PROPOSED (2026-12-22). The owner authorised the next shadow candidate after R1's FAIL. [S2d2_PRISM_V2.md](gates/S2d2_PRISM_V2.md).
 
 - **Reader:** `range_service/horizon/prism_v2.py`, `prism_rules_v2`, chosen whole by `rules_version`. **v0 stays the default.** v1 stays as judged, and its original freeze check still passes: no file it covers is edited.
-- **Evidence:** all copies of an observation are reconciled before any part is used (FN-36); voices heard together stay together and name nobody (FN-37); a speaker is alone only when nobody is visible within conversational distance (FN-38).
+- **Evidence:** all copies of an observation are reconciled before any part is used (FN-36); voices heard together stay together and name nobody (FN-37); a speaker is alone only when nobody is visible within conversational distance (FN-38); a recent speaker says nothing against a line that calls the observer by its kind (FN-39).
 - **Partner:** with others in reach, a partnership supports "to me" only when the words fit the observer or carry the exchange on. It always counts in full against "to somebody else", short of a called name. The observer's own replies are never evidence about a line.
-- **Selection:** the matched pairs (`prism_pairs_v1`), their labels and the selection rule were committed before any arm ran on them. Two rounds and one amendment followed, recorded in the results document.
+- **Selection:** the matched pairs (`prism_pairs_v1`), their labels and the selection rule were committed before any arm ran on them. Three rounds and one amendment followed, recorded in the results document; the last freeze came before any independent run was asked for.
 - **Labels must be identifiable:** a line whose whole evidence also appears under another label is not a clear bid for scoring development arms. The frozen sets, `reads_v6` and the gates are unchanged.
 - **Not decided here:** any new shadow default, SB-15's labels, facing, PRISM in a prompt.
 - **Tests:** `tests/test_prism_v2.py`, `tests/test_prism_pairs.py`.

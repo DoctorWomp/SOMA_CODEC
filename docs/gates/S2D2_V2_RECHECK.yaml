@@ -11,7 +11,7 @@ title: "PRISM candidate prism_rules_v2: frozen, reproduced, still in shadow"
 reviewed_sha: HEAD
 
 preconditions:
-  at_sha: {kind: git_contains, sha: b5a4c3b}
+  at_sha: {kind: git_contains, sha: cf1effb}
   clean: {kind: git_clean}
   godot: {kind: godot_found}
   local_sockets:
