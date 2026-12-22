@@ -1,0 +1,89 @@
+# S2-4: PRISM Q-A in shadow (docs/gates/G5_S2_4_PRISM.md). On Windows:
+#
+#   uv run python tools/review_run.py docs/gates/G5_S2_4_RECHECK.yaml
+#
+# Without local sockets the first four items still run; `check` is BLOCKED by a 20 s probe instead of hanging. That
+# says nothing about why, and no setting should be changed for it. `check` also covers the outstanding full Windows
+# recheck of #74 (G5_S2C7_RECHECK.yaml).
+#
+# Expected (automated evidence):
+#   frozen   PASS: corpus, policy, gates, equivalence, the reader's own tests, the scorer's tests
+#   history  PASS: the frozen evaluation (c22d2c3) is an ancestor of the reader's commit (ac5ad92)
+#   results  PASS means REPRODUCED. The result itself is a FAIL: held-out false engagement 5.6% (4 of 72, one scene)
+#   cost     PASS: one update's CPU time; p95 far under 1000 us
+#   check    PASS: 1,430 Python tests (4 skipped on Linux; more on Windows), 111 Godot tests, 58 scenario runs, with a
+#            line "S2-4: PRISM Q-A in shadow in N runs ..."
+#
+# Default journals, unchanged from main 2903260 (stepped, sha256 first 12): SB04 demo 50048b7e3d42, SB04 fake
+# aa3fc375a358, SB04 fake A0 ef995540e3b9, SB05 3ef2e2e0e63c, SB06 fake 5a6e8e9eeee0, SB07 a486ddb7a471, SB08 fake
+# c19c5bd89025, SB10 fake 7bebfd7027c7, SB11 fake 7f14d482df00, SB14 bc5f02076653. The guided escort, fake A0: 3f9d97d0a915.
+#
+# Do NOT score the sealed split. Not needed: a real-model or rendered run (shadow changes neither).
+# Worth probing independently:
+#   - scenes written by the reviewer, unseen by the rules' author (the strongest test available);
+#   - a speaker who walks up, or whose companion arrives or leaves within the 4 s question;
+#   - two people equally near the speaker; two lines in one packet; the same event in two packets;
+#   - names the word list does not know, non-English lines, empty or very long text;
+#   - malformed packets: a track without range or bearing, a duplicated track, text that is not a string.
+checklist_id: G5_S2_4
+title: "S2-4: PRISM Q-A in shadow, its frozen evaluation and its first result"
+reviewed_sha: HEAD
+
+preconditions:
+  at_sha: {kind: git_contains, sha: ac5ad92}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  local_sockets:
+    kind: command_ok
+    what: "a local socket pair for asyncio"
+    command: ["uv", "run", "python", "-c", "import asyncio; asyncio.run(asyncio.sleep(0))"]
+    timeout_s: 20
+
+items:
+  - id: frozen
+    kind: AUTO
+    title: "The frozen evaluation, the reader and the scorer"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_prism_frozen.py", "tests/test_prism.py",
+              "tests/test_utterance_labels.py"]
+    timeout_s: 600
+    accept: [{exit: 0}]
+
+  - id: history
+    kind: AUTO
+    title: "The evaluation was frozen before the reader existed"
+    requires: [at_sha]
+    command: ["git", "merge-base", "--is-ancestor", "c22d2c3", "ac5ad92"]
+    timeout_s: 60
+    accept: [{exit: 0}]
+
+  - id: results
+    kind: AUTO
+    title: "The first results reproduce exactly (dev PASS, held-out FAIL)"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/prism_report.py", "--expect", "tests/fixtures/prism/v0_first.json"]
+    timeout_s: 600
+    accept: [{exit: 0}]
+
+  - id: cost
+    kind: AUTO
+    title: "One PRISM update's CPU time"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/prism_report.py", "--cost"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: check
+    kind: AUTO
+    title: "Every check (also the outstanding full Windows recheck of #74)"
+    requires: [at_sha, clean, godot, local_sockets]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: owner
+    kind: OWNER
+    title: "The owner's reading of the first result"
+    look_for: >-
+      G5_S2_4_PRISM.md §3, §4 and §7: accept the FAIL as the first result; a v1 rule or not, and on whose scenes; SB-15's
+      two labels; whether facing should become evidence. Nothing here approves PRISM for a prompt or an action.

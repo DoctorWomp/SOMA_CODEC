@@ -203,6 +203,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
+| D-196 | PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first | PROPOSED (2026-12-22); S2-4 APPROVED (owner, 2026-12-22, shadow only) |
 
 ---
 
@@ -2268,3 +2269,15 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - **Corroboration on both sides:** the firing positions need a packet at or before the tick and one at or after it, each within 150 ms, and must agree with both; an exact sample brackets itself. Only arming-era packets, or a gap at the tick, is INCONCLUSIVE. The arming position keeps the nearest packet. The nearest-packet rule above had passed a record whose next packet was displaced by 5 m.
   - **The P3 diagnostic reads only validated proposals** (S2c7: an action name must be a string before it is looked up, so a list or mapping in a damaged VALID record is dropped): a VALID call's actions only; an action only from the contract's vocabulary; a target only when it is one of the run's avatars, a handle or an anonymous track id. Model text had reached the diagnostic through those fields.
   - **Tests:** `tests/test_cue_at_fire.py`, `tests/test_reveal_diagnostic.py`, and the review's `S2c6_Edges.py` in `tests/test_s2a_review_probes.py`.
+
+## D-196 — PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first
+**Status:** PROPOSED (2026-12-22). Implements **S2-4, APPROVED by the owner (2026-12-22) for shadow implementation and evaluation only**. [G5_S2_4_PRISM.md](gates/G5_S2_4_PRISM.md).
+
+- **Reader:** `range_service/horizon/prism.py`, one per observer, rules in `configs/horizon.yaml` (`prism_rules_v0`). Four evidence families; the strongest item per family counts, and items on the same observations count once. Missing evidence lowers coverage and never counts against a reading. An unplaced voice stays open.
+- **Never inputs:** voice level, ids as values, FOCUS proposals, its own earlier reads, the oracle's addressee, evaluator labels, or a partnership formed after the line (FN-31).
+- **Shadow only:** recorded in each cut (`L6_prism`) and in `horizon/prism.jsonl`, and replayed. The contract allows `OFF` and `SHADOW`; a live mode needs an owner decision and a contract change.
+- **Contracts:** `hypothesis` gains optional fields and `horizon` an optional `prism`. Backward-compatible, so versions are unchanged (the strategy's "1.1" predates that convention, D-29).
+- **Evaluation:** policy `prism_eval_v1`, frozen in the commit before the reader. A change to its corpus, split, seeds, gates or equivalence checks is a new version with a decision. The sealed split is used once, on request, and its use is recorded.
+- **First result: FAIL** on held-out scenes (false engagement 5.6%, limit 5%). Reported before any tuning; the rules are unchanged since.
+- **Not decided here:** a v1 rule, SB-15's labels, facing evidence, PRISM in a prompt.
+- **Tests:** `tests/test_prism_frozen.py`, `tests/test_prism.py`, and the scenario suite's S2-4 line (`tools/godot_check.py`).
