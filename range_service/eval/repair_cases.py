@@ -38,6 +38,16 @@ def cases() -> dict[str, list[Episode]]:
         "D07 a long turn": [
             _ep("d07/once", long_turn, HEY, split_ms=3000, end_ms=14000),
             _ep("d07/named", long_turn, HEY, Line(3000, "z", "Robot, can you help me?", 900, "X"), split_ms=3000, end_ms=14000)],
+        "breaking into a long turn": [                     # added with the owner's choice, 2026-12-22
+            _ep("long/called", long_turn, Line(3000, "z", "Robot, can you help me?", 900, "X"), end_ms=14000),
+            _ep("long/hailed", long_turn, Line(3000, "z", "Hey", 400, "X", clear=False), end_ms=14000),          # not clear enough
+            _ep("long/late", long_turn, Line(6500, "z", "Robot, can you help me?", 900, "X"), end_ms=14000),    # Y ends first
+            _ep("long/twice", Line(1000, "y", "So first the badge failed, and then the desk, and then the door, and so on, and", 12000, "X"),
+                Line(3000, "z", "Robot, can you help me?", 900, "X"), Line(8200, "z", "Robot, one more thing?", 900, "X"), end_ms=20000),
+            _ep("long/other_robot", long_turn, Line(3000, "z", "Robot, can you help me?", 900, "another robot"), end_ms=14000),
+            _ep("long/unclear", long_turn, Line(3000, "z", "Could you show me where the stage is?", 900, "y"),
+                people={"y": (2.6, 0.45), "z": NEAR_Z}, end_ms=14000),
+            _ep("long/ordinary", ASKING, Line(1500, "z", "Robot, can you help me?", 900, "X"))],
         "D08 a mistake, then a correction": [
             _ep("d08/corrected", show, Line(3200, "z", "Not you, I meant Dana.", 900, "y"), people=two, partner=None, owes=None, split_ms=3200),
             _ep("d08/not", show, people=two, partner=None, owes=None, split_ms=3200)],

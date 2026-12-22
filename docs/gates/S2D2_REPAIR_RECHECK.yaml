@@ -32,7 +32,7 @@ items:
     kind: AUTO
     title: "Every arm on every episode reproduces exactly"
     requires: [at_sha]
-    command: ["uv", "run", "python", "tools/repair_report.py", "--expect", "tests/fixtures/repair/results_v1.json"]
+    command: ["uv", "run", "python", "tools/repair_report.py", "--expect", "tests/fixtures/repair/results_v2.json"]
     timeout_s: 600
     accept: [{exit: 0}]
 
@@ -66,5 +66,5 @@ items:
     kind: OWNER
     title: "The owner's reading"
     look_for: >-
-      Run tools/repair_report.py --trace hey/A, hey/B, hey/C, d07/named and d08/corrected. Do the contextual moves look like the
+      Run tools/repair_report.py --trace hey/A, hey/B, hey/C, long/called, long/other_robot and d08/corrected. Do the contextual moves look like the
       robot you want? S2d2_REPAIR.md §7 has the questions. Nothing here approves a live behaviour.

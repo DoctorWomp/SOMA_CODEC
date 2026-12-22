@@ -16,8 +16,9 @@ Packets as X's senses deliver them → PRISM v2's read → a **view** (reads so 
 | `immediate` | Acts at once on any line it reads as its own, even in mid-sentence. The lower bound |
 | `always_clarify` | Never acts on a read; asks at every gap. The control |
 | `contextual` | Keeps Y's turn, shows Z it heard (a nod, or a look), answers what it owes first, waits on purpose with a time to look again, asks once, lets go when told |
+| `breaks_in` | `contextual`, and it may break into a long turn (§3.1). **The owner's choice, 2026-12-22** |
 
-Shared by all three, before any choosing: an explicit "stop" is honoured (HS-18), and body and host limits remove moves (HS-35).
+Shared by all, before any choosing: an explicit "stop" is honoured (HS-18), and body and host limits remove moves (HS-35).
 A removed move is recorded with its reason and the fallback used.
 
 **Kept apart:** a read held open, a wait somebody chose, a timeout, and a missing record. A missing record makes an episode invalid.
@@ -39,7 +40,7 @@ A removed move is recorded with its reason and the fallback used.
 If Z says "Dana, over here!" instead (`hey/B`), it lets go and never turns to Z. If nothing follows (`hey/C`), it asks once at a gap,
 then closes the question as **left open**.
 
-## 3. Results: 27 public scripted episodes
+## 3. First results: 27 public scripted episodes
 
 | | `immediate` | `always_clarify` | `contextual` |
 |---|---|---|---|
@@ -55,7 +56,7 @@ There is deliberately no total. A fast answer cannot pay for an interruption.
 - **A wait that paid** (`paid/trailing`): Z asks "Could you show me how this works?" and adds "Dana, are you listening?".
   `immediate` has already answered. `contextual` let them finish, and never engaged.
 - **A wait that cost** (`d07/named`): Y talks for 7 s. `contextual` nods to Z at once but answers 6 s after they finished asking, past the 4 s limit.
-  It kept Y's turn at Z's expense. Whether to break in politely is a real choice, and this test does not settle it.
+  It kept Y's turn at Z's expense. The owner has since chosen (§3.1).
 - **A mistake, then a repair** (`d08/corrected`): it answers a line meant for Y, lets go 0.1 s after "Not you, I meant Dana.", and offers
   one short repair once they finish. The mistake stays on the record.
 - **Its remaining wrong engagements come from the reading**, not from the choice of move. No etiquette fixes a misread line.
@@ -63,6 +64,33 @@ There is deliberately no total. A fast answer cannot pay for an interruption.
 **On a recorded Godot run** (SB-15, honest senses; the run replays exactly first): `contextual` waits for each line to end, answers six
 lines, and asks once. It also **nods and asks when somebody mutters "Hmm, where did I leave my ticket?"**: a question mark is a poor
 sign of a question put to someone. And it answers the 56.1 s line, like every reader so far (FN-35).
+
+### 3.1 Breaking in briefly (the owner's choice, 2026-12-22)
+
+When somebody talks for a long time, the robot may briefly break in to answer a second person. All of these must hold:
+
+- the second person's line is **read as the robot's** (`LEAN` or `COMMIT`), never merely open;
+- the first person has been talking for at least 5 s;
+- the second finished asking 3 s ago, so the answer is about to be late (the limit is 4 s);
+- the robot has not already broken into this turn.
+
+It has nodded by then. The first person's turn is still owed, and is given when they finish. The numbers are declared test parameters.
+
+Seven episodes were added for it. All 34:
+
+| | `contextual` (nods and waits) | `breaks_in` |
+|---|---|---|
+| Clear bids unanswered in time | 5 of 42 | **2 of 42** |
+| Spoken moves that would overlap somebody | **0 of 55** | 4 of 56 |
+| Broke in for somebody who had not called it | – | 1 of 4 |
+| Owed turn given | 24 of 24 | 24 of 24 |
+
+- **The price is on the table.** A chosen interruption is still counted as an interruption.
+- **The wrong one** (`long/other_robot`): Z calls "Robot", meaning another robot. It interrupts Y for nothing. A misreading costs more when the
+  robot may break in, which is one more reason this waits for a reader that passes its gate.
+- **The two it still answers late:** a second request inside the same turn, and a voice it cannot see.
+- It does not touch ordinary turns: the worked example is unchanged.
+- The first 27 episodes give the same results as before for the first three arms (a test holds them).
 
 ## 4. What this found in the reader
 
@@ -92,5 +120,5 @@ for keeping both.
 ## 7. Next, if the owner agrees
 
 1. Independent episodes, written by someone else, before any of this is tuned further.
-2. The choice in `d07/named`: may X break in briefly during a very long turn? That is the owner's call about character.
+2. ~~May X break in briefly during a very long turn?~~ **Yes** (owner, 2026-12-22): §3.1. How long is "long", and how it should sound, are open.
 3. Only after a reader passes: a named, opt-in condition on the oracle arm, next to BET-ACK. Nothing here asks for that now.

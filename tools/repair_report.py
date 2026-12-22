@@ -4,7 +4,7 @@
     uv run python tools/repair_report.py --trace hey/A            # one episode, moment by moment, every arm
     uv run python tools/repair_report.py --controls               # the instrument's own checks, and the faults it must catch
     uv run python tools/repair_report.py --run RUN                # a recorded run's evidence: what each arm would have proposed
-    uv run python tools/repair_report.py --expect tests/fixtures/repair/results_v1.json     # exit 1 unless reproduced
+    uv run python tools/repair_report.py --expect tests/fixtures/repair/results_v2.json     # exit 1 unless reproduced
 
 Everything is proposed, nothing is done: no run, prompt or body is touched, and the next line was written beforehand. A trace
 prints the public scripts' words; ``--run`` prints none, and is still evaluator-level: keep it local.
@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 SHARES = ("would_overlap_speech", "clear_bids_unanswered_in_time", "clear_bids_with_no_sign_at_all", "engaged_on_a_line_for_somebody_else",
-          "asked_again_with_nothing_new", "went_on_after_being_told", "owed_turn_given")
+          "chose_to_break_in", "broke_in_for_somebody_who_had_not_called", "asked_again_with_nothing_new", "went_on_after_being_told", "owed_turn_given")
 
 
 def results() -> dict[str, Any]:

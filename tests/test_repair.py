@@ -223,6 +223,49 @@ def test_a_recorded_run_loads_with_the_partner_from_before_the_line(tmp_path):
     assert R.replay(stream, partner, "contextual").proposals == R.replay(stream, partner, "contextual").proposals
 
 
-def test_the_results_are_the_recorded_ones():
-    want = json.loads((ROOT / "tests" / "fixtures" / "repair" / "results_v1.json").read_text(encoding="utf-8"))
-    assert repair_report.results() == want
+def _break_ins(name, arm="breaks_in"):
+    return [p for p in R.run(ALL[name], arm).proposals if p.kind == "BREAK_IN"]
+
+
+def test_it_may_break_into_a_long_turn_once_for_somebody_who_called_it():
+    """The owner's choice (2026-12-22): briefly, for a second person, and the first one's turn is still given."""
+    for name in ("long/called", "d07/named"):
+        ep = ALL[name]
+        (b,) = _break_ins(name)
+        assert b.toward == R.tracks(ep)["z"] and b.read[0] == "TO_ME" and b.read[1] in R.FIRM
+        assert b.at_ms - ep.lines[0].at_ms >= R.PARAMS["long_turn_ms"]
+        s = R.score(ep, R.run(ep, "breaks_in"))
+        assert s["clear_bids_unanswered_in_time"]["n"] == 0 and s["owed_turn_given"]["n"] == 1
+        assert s["would_overlap_speech"]["n"] == 1                           # it is an interruption, and is counted as one
+        assert _break_ins(name, "contextual") == []
+    assert len(_break_ins("long/twice")) == 1                                # never twice into the same turn
+
+
+def test_it_never_breaks_in_on_an_open_read_an_ordinary_turn_or_when_the_turn_ends_first():
+    for name in ("long/hailed", "long/unclear", "long/ordinary", "long/late", "hey/A", "hey/B", "d10/stop"):
+        assert _break_ins(name) == [], name
+
+
+def test_a_break_in_on_a_misread_line_is_charged_as_one():
+    ep = ALL["long/other_robot"]
+    s = R.score(ep, R.run(ep, "breaks_in"))
+    assert s["broke_in_for_somebody_who_had_not_called"] == {"n": 1, "of": 1, "share": 1.0}
+    assert s["engaged_on_a_line_for_somebody_else"]["n"] == 1 and s["would_overlap_speech"]["n"] == 1
+
+
+def test_a_body_that_cannot_speak_does_not_break_in():
+    body = dict(R._bodies()["wheeled_humanoid"])
+    body["capabilities"] = dict(body["capabilities"], can_speak=False)
+    ep = ALL["long/called"]
+    ids = R.tracks(ep)
+    tr = R.replay(R.packets(ep), lambda _t: ids["y"], "breaks_in", owes=ids["y"], body=body)
+    assert not [p for p in tr.proposals if p.kind in R.SPOKEN] and [p.kind for p in tr.proposals if p.wanted == "BREAK_IN"] == ["ACKNOWLEDGE"]
+
+
+def test_the_results_are_the_recorded_ones_and_the_first_ones_still_stand():
+    first, want = (json.loads((ROOT / "tests" / "fixtures" / "repair" / f"results_v{k}.json").read_text(encoding="utf-8")) for k in (1, 2))
+    got = repair_report.results()
+    assert got == want
+    for name, arms in first["episodes"].items():                             # adding an arm and episodes changed no earlier result
+        for arm, x in arms.items():
+            assert arm == "case" or {k: v for k, v in got["episodes"][name][arm].items() if k in x} == x, (name, arm)

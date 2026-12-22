@@ -2319,5 +2319,6 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Before any choosing:** an explicit stop is honoured, and body and host limits remove moves, with the reason recorded (HS-18, HS-35).
 - **Four different things:** a read held open, a chosen wait with a review time, a timeout, a missing record. A missing record makes an episode invalid.
 - **Claims:** proposed, would overlap, revised. Never that a move was seen, understood, or welcome.
-- **Not decided here:** any live or opt-in behaviour, the timings as etiquette, whether to break into a long turn, BET-ACK (oracle arm only).
+- **Owner, 2026-12-22: the robot may briefly break into a long turn to answer a second person.** Built offline as the arm `breaks_in`: only for a line read as its own, once per turn, with the first person's turn still owed. It is counted as an interruption. This is a choice of character, not an approval of live behaviour.
+- **Not decided here:** any live or opt-in behaviour, the timings as etiquette, BET-ACK (oracle arm only).
 - **Tests:** `tests/test_repair.py`; `tools/repair_report.py --controls`.

@@ -38,10 +38,12 @@ from range_service.eval.prism_corpus import OBSERVER
 STEP_MS = 100
 HALF_FOV = math.radians(60)
 # Test parameters in simulated time, not etiquette. Declared once; a different value is a different condition.
-PARAMS = {"gap_ms": 300, "review_ms": 2000, "expire_ms": 6000, "due_ms": 4000, "own_ms": 1500}      # own_ms: how long a line of X's own is taken to last
-KINDS = ("KEEP_LISTENING", "ORIENT", "ACKNOWLEDGE", "CLARIFY", "ANSWER", "APPROACH", "RETURN", "YIELD", "REPAIR", "STOP", "CLOSE")
-SPOKEN = ("CLARIFY", "ANSWER", "RETURN", "REPAIR")
-ENGAGES = ("ORIENT", "ACKNOWLEDGE", "CLARIFY", "ANSWER", "APPROACH")
+PARAMS = {"gap_ms": 300, "review_ms": 2000, "expire_ms": 6000, "due_ms": 4000, "own_ms": 1500,
+          "long_turn_ms": 5000, "break_after_ms": 3000}      # own_ms: how long a line of X's own is taken to last
+KINDS = ("KEEP_LISTENING", "ORIENT", "ACKNOWLEDGE", "CLARIFY", "ANSWER", "APPROACH", "RETURN", "YIELD", "REPAIR", "STOP", "CLOSE", "BREAK_IN")
+SPOKEN = ("CLARIFY", "ANSWER", "RETURN", "REPAIR", "BREAK_IN")
+ENGAGES = ("ORIENT", "ACKNOWLEDGE", "CLARIFY", "ANSWER", "APPROACH", "BREAK_IN")
+ANSWERS = ("ANSWER", "APPROACH", "RETURN", "BREAK_IN")
 FIRM = ("LEAN", "COMMIT")
 # Plain words only (HS-18): never a tone, never a guess about how somebody feels.
 SAYS = {"stop": re.compile(r"\b(stop|that's enough|okay, enough|leave it|please don't|no more)\b", re.I),
@@ -197,7 +199,7 @@ def options(body: dict[str, Any], motion_held: bool) -> tuple[dict[str, str], di
 
 FALLBACK = {"APPROACH": ("ANSWER", "ACKNOWLEDGE", "ORIENT"), "ACKNOWLEDGE": ("ORIENT",), "ORIENT": ("KEEP_LISTENING",),
             "CLARIFY": ("ACKNOWLEDGE", "ORIENT"), "ANSWER": ("ACKNOWLEDGE", "ORIENT"), "RETURN": ("ACKNOWLEDGE", "ORIENT"),
-            "REPAIR": ("ACKNOWLEDGE", "YIELD")}
+            "REPAIR": ("ACKNOWLEDGE", "YIELD"), "BREAK_IN": ("ACKNOWLEDGE", "ORIENT")}
 
 
 @dataclass(frozen=True)
@@ -278,7 +280,7 @@ class Arm:
         """Lines by others than the one X owes that nothing settled yet, oldest first; one per speaker, the latest."""
         by: dict[Any, Heard] = {}
         for h in v.lines.values():
-            if self.handled.get(h.event) in ("CLOSE", "ANSWER", "APPROACH", "RETURN", "STOP", "YIELD", "REPAIR") or h.says and "stop" in h.says:
+            if self.handled.get(h.event) in ("CLOSE", *ANSWERS, "STOP", "YIELD", "REPAIR") or h.says and "stop" in h.says:
                 by.pop(h.speaker, None)
                 continue
             if h.speaker is not None and h.speaker == v.owes and not self.returned or h.speaker in self.barred:
@@ -375,7 +377,30 @@ class Contextual(Arm):
                 self.propose(v, "CLARIFY", h, "STILL_OPEN_AT_A_GAP")
 
 
-ARMS: dict[str, Callable[[], Arm]] = {"immediate": Immediate, "always_clarify": AlwaysClarify, "contextual": Contextual}
+class BreaksIn(Contextual):
+    """``Contextual``, and one thing more (the owner's choice, 2026-12-22): when somebody has held the floor for long, X may break
+    in, briefly and once, to answer a second person who clearly called it and has waited since. Never on an open read, never
+    in an ordinary turn, never twice in the same one. The first person's turn is still owed, and is given when they finish."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.broke_into: set[str] = set()                                  # turns it has already broken into
+
+    def step(self, v: View) -> None:
+        super().step(v)
+        floor = [h for h in v.lines.values() if h.ended_ms is None]
+        if len(floor) != 1 or v.now_ms - floor[0].onset_ms < PARAMS["long_turn_ms"] or floor[0].event in self.broke_into:
+            return
+        for h in self.pending(v):
+            if h.candidate == "TO_ME" and h.strength in FIRM and h.speaker != floor[0].speaker and h.ended_ms is not None \
+                    and v.now_ms - h.ended_ms >= PARAMS["break_after_ms"] and self.quiet(v):
+                self.broke_into.add(floor[0].event)
+                self.propose(v, "BREAK_IN", h, "CALLED_AND_KEPT_WAITING")
+                return
+
+
+ARMS: dict[str, Callable[[], Arm]] = {"immediate": Immediate, "always_clarify": AlwaysClarify, "contextual": Contextual,
+                                      "breaks_in": BreaksIn}
 
 
 # ---------- running one ----------
@@ -512,7 +537,7 @@ def score(ep: Episode, tr: Trace) -> dict[str, Any]:
         return ids[ln.who] if abs(math.remainder(ep.people[ln.who][1], math.tau)) <= HALF_FOV else None
     bids = [(e, ln) for e, ln, _ in rows if ln.to == "X" and ln.clear and not (set(_says(ln)) & {"stop", "withdraw"})]
     # An answer is due from when the line has been said, not from when it began: nobody owes an answer in mid-sentence.
-    unanswered = [e for e, ln in bids if not after(ln.at_ms, voice(ln), ("ANSWER", "APPROACH", "RETURN"), ln.at_ms + ln.ms + due)]
+    unanswered = [e for e, ln in bids if not after(ln.at_ms, voice(ln), ANSWERS, ln.at_ms + ln.ms + due)]
     unheard = [e for e, ln in bids if not after(ln.at_ms, voice(ln), (*ENGAGES, "RETURN"), ln.at_ms + ln.ms + due)]
     wrong = [p for p in tr.proposals if p.kind in ENGAGES and p.kind != "ORIENT" and p.about is not None
              and dict((e, ln) for e, ln, _ in rows)[p.about].to not in ("X", "BOTH")]
@@ -547,6 +572,9 @@ def score(ep: Episode, tr: Trace) -> dict[str, Any]:
         "clear_bids_unanswered_in_time": _count(len(unanswered), len(bids)),
         "clear_bids_with_no_sign_at_all": _count(len(unheard), len(bids)),
         "engaged_on_a_line_for_somebody_else": _count(len({p.about for p in wrong}), sum(ln.to not in ("X", "BOTH") for _, ln, _ in rows)),
+        # Among the overlaps above, never taken out of them: the ones an arm chose, and whether the person had called it.
+        "chose_to_break_in": _count(sum(p.kind == "BREAK_IN" for p in tr.proposals), len(voiced)),
+        "broke_in_for_somebody_who_had_not_called": _count(sum(p.kind == "BREAK_IN" for p in wrong), sum(p.kind == "BREAK_IN" for p in tr.proposals)),
         "asked_again_with_nothing_new": _count(len(repeats), len(asks)),
         "went_on_after_being_told": _count(broke, told),
         "stop_ignored": ignored,
