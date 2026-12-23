@@ -75,6 +75,9 @@ var conditions: Dictionary = {}
 ## HOST ONLY (G5a, D-138): a scenario line's voice override, {avatar id: voice}, used by its next line.
 var line_voice: Dictionary = {}
 var guided: Dictionary = {}       # S2-2 (sprint 2a R4): avatars on a scenario's guided route; their own locomotion is refused
+## D-204: bodies a scenario turned and holds ("turn_to" with "hold_s"), {avatar id: the last tick held}. Until then their own
+## moves, turns and looks are refused: a glance turns the whole body of a visitor, whose head is fixed.
+var held_facing: Dictionary = {}
 var _zones_by_size: Array = []    # zone dictionaries, smallest area first
 
 

@@ -1,0 +1,127 @@
+{
+  "_generated": "Do not edit. Made by tools/export_godot_data.py from the source file below.",
+  "source": "configs/scenarios/SB17_HELD_TURN.yaml",
+  "kind": "scenarios",
+  "data": {
+    "schema_version": "1.0",
+    "scenario_id": "SB17_HELD_TURN",
+    "title": "Held turn",
+    "map": "sandbox_flats",
+    "default_seed": 1717,
+    "tick_hz": 10,
+    "duration_ticks": 640,
+    "events": [
+      {
+        "at_tick": 10,
+        "event_type": "avatar_approaches",
+        "actor": "visitor_y",
+        "args": {
+          "x": 16.9,
+          "z": 8.3
+        }
+      },
+      {
+        "at_tick": 160,
+        "event_type": "turn_to",
+        "actor": "visitor_x",
+        "args": {
+          "target": "robot_r",
+          "hold_s": 6
+        }
+      },
+      {
+        "at_tick": 180,
+        "event_type": "say",
+        "actor": "visitor_x",
+        "args": {
+          "to": "robot_r",
+          "text": "Could you help me with something?"
+        }
+      },
+      {
+        "at_tick": 280,
+        "event_type": "turn_to",
+        "actor": "visitor_x",
+        "args": {
+          "target": "visitor_y",
+          "hold_s": 6
+        }
+      },
+      {
+        "at_tick": 300,
+        "event_type": "say",
+        "actor": "visitor_x",
+        "args": {
+          "to": "visitor_y",
+          "text": "Could you help me with something?"
+        }
+      },
+      {
+        "at_tick": 400,
+        "event_type": "turn_to",
+        "actor": "visitor_x",
+        "args": {
+          "target": "visitor_y",
+          "hold_s": 6
+        }
+      },
+      {
+        "at_tick": 420,
+        "event_type": "say",
+        "actor": "visitor_x",
+        "args": {
+          "to": "visitor_y",
+          "text": "Do you know where the stage is?"
+        }
+      },
+      {
+        "at_tick": 520,
+        "event_type": "turn_to",
+        "actor": "visitor_x",
+        "args": {
+          "target": "robot_r",
+          "hold_s": 6
+        }
+      },
+      {
+        "at_tick": 540,
+        "event_type": "say",
+        "actor": "visitor_x",
+        "args": {
+          "to": "robot_r",
+          "text": "Do you know where the stage is?"
+        }
+      }
+    ],
+    "cast": {
+      "robot_r": {
+        "body": "wheeled_humanoid",
+        "controller": "LLM_AGENT",
+        "spawn": "spawn_robot",
+        "presence_amplitude": 0.5
+      },
+      "visitor_x": {
+        "body": "human_walker",
+        "controller": "SCRIPTED",
+        "spawn": "spawn_talker",
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.65,
+          "pitch_movement": 0.3,
+          "rate_sps": 4.6
+        }
+      },
+      "visitor_y": {
+        "body": "human_walker",
+        "controller": "SCRIPTED",
+        "spawn": "spawn_entrance",
+        "presence_amplitude": 0.5,
+        "voice": {
+          "onset_sharpness": 0.3,
+          "pitch_movement": -0.2,
+          "rate_sps": 3.4
+        }
+      }
+    }
+  }
+}

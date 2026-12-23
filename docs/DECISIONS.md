@@ -207,8 +207,11 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only); R2 INCONCLUSIVE |
 | D-198 | PRISM Q-A after R1 (`prism_rules_v2`): copies reconciled, ties kept, "alone" means nobody in reach, a partner is context for a line | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
 | D-199 | Conversational repair, offline first: the reading and the response scored apart, proposals only | PROPOSED (2026-12-22); the offline evaluation authorised (owner, 2026-12-22) |
+| D-200 | The possession check: an answer decided on the question, the agent's own memory, and later prompts, each judged on its own evidence | PROPOSED (2026-12-23); the separate draft authorised (owner, 2026-12-23) |
 | D-201 | The offline repair evaluator corrected: nothing from later, ties open, credit by line, labels for what a line does | PROPOSED (2026-12-23); the corrections authorised (owner, 2026-12-23) |
 | D-202 | A dearer move needs more evidence: an offline experiment, with a matched two-robot series | PROPOSED (2026-12-23); the offline exploration authorised (owner, 2026-12-23); no live behaviour |
+| D-203 | ANCHOR's own gestures: as accepted and run, for as long as the tempo makes them, expressions with a gesture included | PROPOSED (2026-12-23); the narrow fix authorised (owner, 2026-12-23) |
+| D-204 | SB-17, a scene whose turns hold while the line is said, checked from the bodies' poses; and a blind second reading of SB-15 | PROPOSED (2026-12-23); the scene and the preparation authorised (owner, 2026-12-23) |
 
 ---
 
@@ -2326,6 +2329,22 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Not decided here:** any live or opt-in behaviour, the timings as etiquette, BET-ACK (oracle arm only).
 - **Tests:** `tests/test_repair.py`; `tools/repair_report.py --controls`.
 
+## D-200 — The possession check judges three things apart, and releases the body on an answer
+**Status:** PROPOSED (2026-12-23). The owner asked for a separate draft against main. Amends D-127's check only: no agent, prompt, gate rule or default changes. D-196 to D-199 are on other drafts. FN-40.
+
+- **Why:** on 2026-12-22 one CI job on #80 failed "Robot R said nothing to the possessed body" (2 before, 0 during, 1 after) and "Visitor X's agent does not remember the line". The push run of the same commit passed, and unmodified main fails the same way under heavy load. The script handed the body back at a fixed 34 s. Codex's R2 review found the check itself wrong both ways:
+  - a line said *before* the question satisfied it;
+  - no later decision at all passed the memory check in silence;
+  - a late C1 decision alone failed it, although a C1 prompt shows only the latest turn.
+- **The reply** (`range_service/eval/possession.py`): the question's accepted event, its delivery to Robot R, a SPEAK request based on that delivery or a later one, accepted by the world, to that body, with the expected answer, begun while the body is still possessed. Every other line is listed with the reason it does not count. The host's freshness rule (6.5 s) is untouched: a refused reply is no reply.
+- **The release:** `sb04_possess_reply.jsonl` is the original script, step for step, until 34 s. The release then waits for Robot R's answer, at the latest until 37 s, before the tape's goodbye at 38 s. No answer by then fails. The original script stays as the fixed-time control.
+- **Late is still late:** an answer after the original 34 s boundary is `ANSWERED_LATE`. It fails on a machine that was not slowed on purpose. Under `--cpu-load` it is printed as INCONCLUSIVE, so the wait cannot hide a latency regression.
+- **Acquisition:** at the handover, the world's release record holds the line and the agent took it into its own memory (`agent_memory.json`). This needs no later decision and is always tested.
+- **Prompt inclusion:** which later decisions should show the line is settled from their tier, the turns since and what the context builder cut, before the prompt is opened. A missing line fails. A missing prompt record is an integrity failure. No eligible decision is `NOT_TESTED`: printed under load, a failure otherwise. `tests/test_possession_chain.py` covers it without a run.
+- **On failure:** a timeline of times, ids and codes is printed, and `runs/_check_failures/` keeps it. CI uploads that folder only (typed values, 14 days), never a run folder. It gives the age of the evidence in ticks and the packets' age on arrival apart from each call's own queue time.
+- **Limits:** the wait rescues an answer between 34 s and about 35.1 s, where the host starts to refuse it. A sidecar further behind still fails, and should.
+- **Tests:** `tests/test_possession_chain.py`, Godot `test_possession_d127`, `tools/godot_check.py` (SB04_possess).
+
 ## D-201 — The offline repair evaluator, corrected after the R2 review
 **Status:** PROPOSED (2026-12-23). Amends D-199. Evaluator only. [S2d2_REPAIR.md §8](gates/S2d2_REPAIR.md). D-200 (the possession check), D-203 and D-204 are on drafts against main.
 
@@ -2347,3 +2366,27 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Not claimed:** that this arm is better in general. Its author wrote the series. On the first 34 episodes it interrupts for nobody wrong and answers three more requests late than the brief interruption does.
 - **FN-41:** v1 and v2 read the robot's own name as somebody else's. Recorded for a future candidate; the frozen readers are unchanged.
 - **Tests:** `tests/test_repair_r2.py`.
+
+## D-203 — ANCHOR's own gestures are the ones its body performed, for as long as they lasted
+**Status:** PROPOSED (2026-12-23). The owner authorised the two narrow fixes. Amends D-155 (a passive layer only). FN-42. D-196 to D-202 are on other drafts.
+
+- **Why:** ANCHOR gave every gesture 1.5 s. The world makes it 1 to 3 s by tempo (D-56), so at half tempo ANCHOR said a gesture had ended when it was half done. And it did not see a gesture made through an expression: a robot that nodded in "acknowledge" did not know it had.
+- **Duration:** from the accepted request, this body's limits and the one shared rule (`bodies.gesture_duration_ticks`), starting at the tick the result says it ran. No constant of ANCHOR's own.
+- **Expressions:** the catalog's gesture, with the request's tempo, else the catalog's: what the world does. An expression with no gesture claims none and does not end one under way.
+- **What counts:** accepted and executed. A refused gesture is not history. A new gesture ends the one before it. The world has no other way to cut a gesture short; if it gains one, it has to tell the body.
+- **Held to the world:** `horizon/replay.gestures_against_the_world` compares every gesture ANCHOR takes as its own with the world's `GESTURE_PERFORMED` record, in every scenario run of `tools/godot_check.py`. ANCHOR itself is given only its own requests and results.
+- **Unchanged:** contracts, journals, packets, prompts, defaults. Only `horizon/` records change, where a gesture's true end differs from 1.5 s or came with an expression. A run recorded before this replays differently in exactly those cuts.
+- **Found and left alone:** ANCHOR keeps naming an expression after its display has ended, since it never applies `hold_ms`. That is a third defect, outside the two authorised here.
+- **Tests:** `tests/test_anchor_gestures.py`, `tools/godot_check.py`.
+
+## D-204 — A scene whose turns hold, checked from the poses; and SB-15 read a second time, blind
+**Status:** PROPOSED (2026-12-23). The owner authorised the separate scene and the preparation of the annotation. D-196 to D-203 are on other drafts. FN-35 (on #75) is the finding behind it.
+
+- **Why:** SB-15's visitor is told to face Visitor Y and faces Robot R while speaking to Visitor Y (56.1 s). Turning brings somebody into view, the visitor's own agent looks back after a second, and a visitor's head is fixed to its body. The check here finds the 64.1 s line undone in the same way, which nobody had reported.
+- **SB-15 stays as it is:** scene, labels, scorer and results. Tests pin the three files by fingerprint.
+- **SB17_HELD_TURN:** two wordings, each said once to Robot R and once to Visitor Y, with the body held toward the person addressed; order R, Y, Y, R. `turn_to` takes an optional `hold_s`: until it ends, that body's own looks, turns and moves are refused as `GUIDED_BY_SCENARIO` (an existing code), in the open. Speech and gestures stay its own. No other scene uses it, so no journal changes.
+- **Held is measured, never assumed** (`eval/held_turn.py`, `tools/held_turn_report.py`): within 15 degrees of the staged person at every pose sample from the first word to the last. One sample outside is `NOT_HELD`; a gap in the poses is `INCONCLUSIVE`. `tools/godot_check.py` requires SB-17's four lines held, and SB-15's two undone turns found, so a check that sees nothing cannot pass.
+- **For Robot R the pairs are the same today.** The packet that brings each line holds the same people, places and words either way (checked), because no packet says which way anybody faces. The labels are therefore AMBIGUOUS. The scene is a test bed for POSE-0's first level, not a test any reader can pass now.
+- **The second reading** (`tools/annotate_lines.py`): one card per line, from what Robot R's senses delivered by the reply deadline and what it had said before the line. Its reply *to* the line is left out: it would give away how a rule read it. No names, labels, intents or poses. The key stays closed until every answer is given and locked by hash; a changed answer is refused. Then both readings are shown side by side. Neither is edited.
+- **Not done:** the reading itself. It needs somebody who has not seen SB-15's file, labels or reports. That rules out the author, and Codex.
+- **Tests:** `tests/test_held_turn.py`, `tests/test_annotate.py`, Godot `test_a_held_turn_is_not_undone_by_a_glance_d204`, `tools/godot_check.py`.

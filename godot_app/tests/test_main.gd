@@ -80,6 +80,7 @@ const TESTS := [
 	"test_horizon_snapshot_age_label_g5b",
 	"test_link_drains_before_the_end_s2a",
 	"test_guided_route_locks_only_locomotion_s2a",
+	"test_a_held_turn_is_not_undone_by_a_glance_d204",
 	"test_evaluator_panel_only_for_the_evaluator",
 	"test_viewer_store_reads_a_growing_file",
 	"test_director_permissions_per_seat",
@@ -1601,6 +1602,30 @@ func test_link_end_to_end() -> String:
 	if _frame_problem() != "":
 		return "the world must not wait for Python while linked: %s" % _frame_problem()
 	return ""
+
+
+## D-204: a visitor turned by "turn_to" with "hold_s" stays so while its own agent asks to look, turn or walk away; its words and
+## gestures stay its own; afterwards, and for a plain "turn_to", everything is as before.
+func test_a_held_turn_is_not_undone_by_a_glance_d204() -> String:
+	var w := await _world(["wheeled_humanoid", "human_walker"])
+	await _place(w, [["robot_r", "wheeled_humanoid", 15.0, 10.0, 0.0], ["visitor_x", "human_walker", 15.0, 8.5, PI],
+		["visitor_y", "human_walker", 17.0, 8.5, 0.0]])
+	w.held_facing["visitor_x"] = w.clock.tick + 60
+	var n := [0]
+	var ask := func(action: String, args: Dictionary) -> String:
+		n[0] += 1
+		return String(w.dispatcher.agent_request({"schema_version": "1.0", "action_request_id": "act_visitor_x_%05d" % n[0],
+			"agent_id": "visitor_x", "based_on_tick_id": w.clock.tick, "action": action, "args": args}, ["visitor_x"])["reason_code"])
+	for locked in [["LOOK_AT", {"point": {"x": 15.0, "y": 1.6, "z": 10.0}}], ["TURN_TO", {"yaw_rad": 0.0}],
+			["MOVE_TO", {"destination": {"x": 13.0, "z": 9.0}}]]:
+		var got: String = ask.call(locked[0], locked[1])
+		if got != "GUIDED_BY_SCENARIO":
+			return "%s of a held body should be refused, got %s" % [locked[0], got]
+	if ask.call("SPEAK", {"channel": "LOCAL", "text": "Hello"}) != "OK" or ask.call("GESTURE", {"gesture": "WAVE"}) != "OK":
+		return "a held turn must leave speech and gestures alone"
+	await _ticks(70)
+	var after: String = ask.call("LOOK_AT", {"point": {"x": 15.0, "y": 1.6, "z": 10.0}})
+	return "" if after == "OK" else "the hold should have ended, got %s" % after
 
 
 ## S2-2 (sprint 2a R4): while the scenario walks an avatar along its guided route, the gate refuses that avatar's
@@ -4251,7 +4276,20 @@ func test_possession_d127() -> String:
 		"agent_id": "visitor_y", "based_on_tick_id": w.clock.tick, "action": "WAIT", "args": {"duration_ms": 100}})
 	if other.get("code", "") != "NOT_OWN_AVATAR":
 		return "the Director drove a body it does not possess: %s" % other
+	# D-200: only a line to this body, decided after it spoke, is a reply (a director script's "after_reply" step).
+	var asked := w.clock.tick
 	await _ticks(20)
+	var track := w.senses.track_id_for("robot_r", "visitor_x")
+	var speak := func(id: String, based: int, to) -> Dictionary:
+		return w.dispatcher.agent_request({"schema_version": "1.0", "action_request_id": id, "agent_id": "robot_r",
+			"based_on_tick_id": based, "action": "SPEAK", "args": {"channel": "LOCAL", "text": "No cafe here.", "addressee_id": to}}, ["robot_r"])
+	for bad in [["act_robot_r_90001", asked - 1, track], ["act_robot_r_90002", w.clock.tick, null], ["act_robot_r_90003", w.clock.tick, "anon_nobody"]]:
+		speak.call(bad[0], bad[1], bad[2])
+		if w.director.has_replied("robot_r"):
+			return "a line that answers nobody counted as a reply: %s" % [bad]
+	var answer: Dictionary = speak.call("act_robot_r_90004", w.clock.tick, track)
+	if not bool(answer["accepted"]) or not w.director.has_replied("robot_r"):
+		return "an accepted answer to the possessed body should count as a reply: %s" % answer
 	var back := w.director.from_seat("POSSESS", "RELEASE", "visitor_x", {})
 	if back["status"] != "APPLIED" or (w.avatars["visitor_x"] as Avatar).controller != "SCRIPTED" or w.director.possessed != "":
 		return "release failed: %s" % back

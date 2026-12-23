@@ -1,0 +1,69 @@
+# SB-17 Held turn (D-204): the same words from the same person in the same place, with the body turned toward Robot R or
+# toward Visitor Y **and kept there while they speak**. SB-15 has such lines too, but its visitor glances back at Robot R
+# a second after each turn, and a visitor's head is fixed to its body: at 56.1 s it faces the robot it is not talking to
+# (FN-35). SB-15, its labels and its results stay as they are. This is a separate scene.
+#
+# "turn_to" with "hold_s": the scenario turns the body and holds it; that body's own looks, turns and moves are refused
+# (GUIDED_BY_SCENARIO) until the hold ends. Nothing else is staged: Robot R is not guided.
+#
+# Four lines, two wordings, each once toward Robot R and once toward Visitor Y, in the order R, Y, Y, R, so neither
+# wording nor direction goes with coming first. 12 s apart, so one line's exchange has settled before the next.
+#
+# **Today Robot R cannot tell them apart.** No packet says which way a person faces, so every line is AMBIGUOUS for it
+# (configs/labels/SB17_HELD_TURN.yaml). That is the point: POSE-0's first observation (head and torso heading) is tested here.
+#
+#   uv run python tools/run_scenario.py SB17_HELD_TURN --model fake --senses a0
+#   uv run python tools/held_turn_report.py latest        # did each turn really hold while the line was said?
+schema_version: "1.0"
+scenario_id: SB17_HELD_TURN
+title: Held turn
+map: sandbox_flats
+default_seed: 1717
+tick_hz: 10
+duration_ticks: 640   # 64 s
+
+cast:
+  robot_r:
+    persona: robot_r
+    body: wheeled_humanoid
+    controller: LLM_AGENT
+    policy: LLM
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_robot
+    task: Answer visitors' questions in the sandbox.
+    directive: expo_assistant
+    pin_cognition: true
+  visitor_x:
+    persona: visitor_x
+    body: human_walker
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_talker
+  visitor_y:
+    persona: visitor_y
+    body: human_walker
+    controller: SCRIPTED
+    policy: SCRIPTED
+    preset: H0
+    sensor_package: STANDARD
+    spawn: spawn_entrance
+
+events:
+  - {at_tick: 10, event_type: avatar_approaches, actor: visitor_y, args: {x: 16.9, z: 8.3}}
+  - {at_tick: 160, event_type: turn_to, actor: visitor_x, args: {target: robot_r, hold_s: 6}}
+  - {at_tick: 180, event_type: say, actor: visitor_x, args: {to: robot_r, text: "Could you help me with something?"}}
+  - {at_tick: 280, event_type: turn_to, actor: visitor_x, args: {target: visitor_y, hold_s: 6}}
+  - {at_tick: 300, event_type: say, actor: visitor_x, args: {to: visitor_y, text: "Could you help me with something?"}}
+  - {at_tick: 400, event_type: turn_to, actor: visitor_x, args: {target: visitor_y, hold_s: 6}}
+  - {at_tick: 420, event_type: say, actor: visitor_x, args: {to: visitor_y, text: "Do you know where the stage is?"}}
+  - {at_tick: 520, event_type: turn_to, actor: visitor_x, args: {target: robot_r, hold_s: 6}}
+  - {at_tick: 540, event_type: say, actor: visitor_x, args: {to: robot_r, text: "Do you know where the stage is?"}}
+
+measure: [missed_bid, false_interruption]
+
+# EVALUATOR ONLY: never shown to any agent.
+evaluator_only:
+  held_turns: 4

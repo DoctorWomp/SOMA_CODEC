@@ -29,12 +29,12 @@ DEFAULTS = {"trail": {"window_ms": 5000, "keep_revisions": 8}, "lanes": LANE_DEF
 
 class HorizonObserver:
     def __init__(self, agent_id: str, body: dict[str, Any], zones: list[dict[str, Any]] | None = None,
-                 config: dict[str, Any] | None = None) -> None:
+                 config: dict[str, Any] | None = None, expressions: dict[str, Any] | None = None) -> None:
         cfg = config or DEFAULTS
         self.agent_id = agent_id
         self.config = cfg
         self.zones = list(zones or [])
-        self.anchor = Anchor(body)
+        self.anchor = Anchor(body, expressions)
         self.trail = Trail(cfg["trail"]["window_ms"], cfg["trail"]["keep_revisions"])
         self.inputs: list[dict[str, Any]] = []
         self.cuts: list[dict[str, Any]] = []

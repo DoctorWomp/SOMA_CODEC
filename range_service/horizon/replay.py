@@ -150,8 +150,37 @@ def maker_for_run(run_dir: Path, rules: str | None = None) -> Callable[[str], Ho
         cfg = {**cfg, "prism": {"rules_version": rules, "mode": "SHADOW"}}
 
     def make(agent_id: str) -> HorizonObserver:
-        return HorizonObserver(agent_id, bodies[agent_id], zones, cfg)
+        return HorizonObserver(agent_id, bodies[agent_id], zones, cfg, cs.items.get("expressions"))
     return make
+
+
+def gestures_against_the_world(run_dir: Path) -> tuple[int, list[str]]:
+    """D-203: every gesture an agent's ANCHOR takes as its own, against what the world recorded that body performing: the same
+    gestures, begun at the same tick, for as long. ANCHOR is given the requests and results only; the record is the evaluator's.
+    A body a person drives, or the scenario's tape, performs gestures its agent never asked for: those are not compared."""
+    from range_service.eval.runner import read_journal   # noqa: PLC0415
+
+    journal, make = read_journal(run_dir / "journal.jsonl"), maker_for_run(run_dir)
+    performed = {e["payload"]["event_id"]: (e["payload"]["gesture"], e["sim_time_ms"], e["payload"]["duration_ms"])
+                 for e in journal if e["kind"] == "GESTURE_PERFORMED"}
+    n, bad, anchors = 0, [], {}
+    for e in journal:
+        if e["kind"] != "ACTION_RESOLVED" or not str(e["payload"]["request"].get("action_request_id", "")).startswith("act_"):
+            continue
+        req, res, who = e["payload"]["request"], e["payload"]["result"], e["actor_id"]
+        if req.get("action") not in ("GESTURE", "EXPRESS"):
+            continue
+        a = anchors.setdefault(who, make(who).anchor)
+        a.gesture = None
+        a.on_result(req, res, e["sim_time_ms"] + 700)                      # told late on purpose: when it ran is in the result
+        world = next((performed[x] for x in res.get("resulting_event_ids") or [] if x in performed), None)
+        mine = None if a.gesture is None else (a.gesture["gesture"], a.gesture["since_ms"], a.gesture["until_ms"] - a.gesture["since_ms"])
+        if world is None and mine is None:
+            continue
+        n += 1
+        if world is None or mine is None or mine[:2] != world[:2] or abs(mine[2] - world[2]) > 1:      # each side rounds a tick down to 1 ms
+            bad.append(f"{who} {req['action']} {req.get('action_request_id')}: ANCHOR {mine}, the world {world}")
+    return n, bad
 
 
 def compare(recorded: list[dict[str, Any]], rebuilt: list[dict[str, Any]], legacy: bool | None = None) -> list[str]:

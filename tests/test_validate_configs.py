@@ -43,7 +43,7 @@ def test_example_configs_are_valid():
                                                   "SB07_EMPTY_HALL", "SB08_PERIPHERAL_SPEAKER", "SB09_SOAK",
                                                   "SB10_GLANCE_WHILE_WALKING", "SB11_SIGN_AT_DESK",
                                                   "SB12_HUMAN_VISITOR", "SB12_ESCORT_GUIDED", "SB14_THREE_OBSERVERS",
-                                                  "SB15_ADDRESSEE_CASES"}
+                                                  "SB15_ADDRESSEE_CASES", "SB17_HELD_TURN"}
     assert "H0" in config_set.items["presets"]
 
 
@@ -97,6 +97,7 @@ def test_genuinely_missing_file_is_reported(config_copy):
         "configs/scenarios/SB12_HUMAN_VISITOR.yaml: cast.visitor_x.persona 'visitor_x' not found in configs/personas/",
         "configs/scenarios/SB14_THREE_OBSERVERS.yaml: cast.visitor_p.persona 'visitor_x' not found in configs/personas/",
         "configs/scenarios/SB15_ADDRESSEE_CASES.yaml: cast.visitor_x.persona 'visitor_x' not found in configs/personas/",
+        "configs/scenarios/SB17_HELD_TURN.yaml: cast.visitor_x.persona 'visitor_x' not found in configs/personas/",
     ]
 
 
@@ -128,7 +129,7 @@ def test_spawn_outside_map_is_reported(config_copy):
 def test_command_line_exit_codes(config_copy):
     ok = subprocess.run([sys.executable, str(TOOL)], capture_output=True, text=True, cwd=REPO)
     assert ok.returncode == 0, ok.stdout + ok.stderr
-    assert "All 57 config file(s) are valid." in ok.stdout          # G4c-2: + tapes/sb12_scripted_visit.yaml; G5b: + horizon.yaml, SB14; sprint 2a: + SB12_ESCORT_GUIDED
+    assert "All 58 config file(s) are valid." in ok.stdout          # G4c-2: + tapes/sb12_scripted_visit.yaml; G5b: + horizon.yaml, SB14; sprint 2a: + SB12_ESCORT_GUIDED; D-204: + SB17_HELD_TURN
     _edit(config_copy / "personas" / "visitor_y.yaml", "patience: 85", "patience: 120")
     bad = subprocess.run([sys.executable, str(TOOL), str(config_copy)], capture_output=True, text=True, cwd=REPO)
     assert bad.returncode == 1
