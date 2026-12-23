@@ -124,6 +124,47 @@
         }
       ]
     },
+    "recipient_tracks": {
+      "description": "S2-4 v1 (D-197): whom, apart from the reading itself. Each person the line may have been for, with their own evidence and their own read; a tie names nobody. candidate_track_id is set only when the reading and one person here are both LEAN or COMMIT.",
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "track_id",
+          "read",
+          "supporting_evidence",
+          "basis"
+        ],
+        "properties": {
+          "track_id": {
+            "$ref": "common.schema.json#/$defs/track_id"
+          },
+          "read": {
+            "$ref": "common.schema.json#/$defs/read_label"
+          },
+          "supporting_evidence": {
+            "description": "Observations of this person only.",
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "common.schema.json#/$defs/id"
+            }
+          },
+          "basis": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z_]{1,40}$"
+            }
+          }
+        }
+      }
+    },
     "competing_candidates": {
       "description": "The other readings that had support when this was published.",
       "type": "array",

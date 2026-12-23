@@ -58,6 +58,7 @@ JSON Schema (draft 2020-12) files that define every message, record and config f
 - S2c round 2 (D-187): `decision_record` `context.tokenizer` gets its own grammar (`approx_chars_v1`, or `llama_tokenize:<model>[@<revision>][+approx_fallback]`; the general pattern had refused every real model's name, FN-27) and `model_call.provider` gains `SIMGPU` (FN-28). Names recorded earlier still validate. Backward-compatible, versions unchanged.
 - S2c5 (D-195): `journal_entry` `scenario_event` gains optional `cue`, the participant controller's geometry at a cue's firing tick (evaluator truth, journal only). Backward-compatible (written only when a cue fires), versions unchanged.
 - S2-4 (D-196): `hypothesis` gains optional fields for PRISM's question (`question_id`, `candidate`, `candidate_track_id`, `competing_candidates`, `contradicting_evidence`, `evidence_time_ms`, `revises_hypothesis_id`, `revision_cause`, `basis`, `coverage`, `unavailable_evidence`, `would_resolve`, `rules_version`); `horizon` gains optional `prism` (mode OFF or SHADOW). Backward-compatible, versions unchanged.
+- S2d (D-197): `hypothesis` gains optional `recipient_tracks` (whom a line may have been for, each with their own evidence and read); `horizon` `prism` also accepts `prism_rules_v1`, named whole (`rules_version` and `mode` only). Backward-compatible, versions unchanged.
 
 ## Examples
 

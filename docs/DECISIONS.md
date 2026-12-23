@@ -204,6 +204,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
 | D-196 | PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first | PROPOSED (2026-12-22); S2-4 APPROVED (owner, 2026-12-22, shadow only) |
+| D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
 
 ---
 
@@ -2283,3 +2284,15 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Amended (S2d review):** a run records what it recorded (`horizon/recorded.json`), and a missing log is a failed replay (FN-32); one question per speech event (FN-33). v0's results are unchanged.
 - **Not decided here:** SB-15's labels, facing evidence, PRISM in a prompt.
 - **Tests:** `tests/test_prism_frozen.py`, `tests/test_prism.py`, and the scenario suite's S2-4 line (`tools/godot_check.py`).
+
+## D-197 — The next PRISM Q-A candidate: one frame, last seen is not seen, whom apart from whether
+**Status:** PROPOSED (2026-12-22). The owner authorised its development after the S2d review, in shadow only. [S2d_PRISM_V1.md](gates/S2d_PRISM_V1.md).
+
+- **Reader:** `range_service/horizon/prism_v1.py`, `prism_rules_v1`, chosen by `rules_version`. **v0 stays the default** in `configs/horizon.yaml` and the baseline. The contract names v1 whole: a configuration cannot change its numbers.
+- **Evidence:** places are compared in one frame or not at all; someone last seen never counts as in view; company is a matter of degree relative to the observer's own distance, so no small move flips a read; a line is read in the scene of its first second.
+- **Whom apart from whether:** `TO_OTHER` has its own read. `recipient_tracks` (optional field, version unchanged) gives each possible person their own evidence and read. `candidate_track_id` is set only when both are LEAN or COMMIT.
+- **Freeze:** `tools/prism_freeze.py` and `tests/fixtures/prism/candidate_v1.json` pin the readers, configuration, scorer, gates, policy and scenes. Any change after the independent run is asked for is a new rules version.
+- **Development scenes** (`prism_dev_v2`) are for choosing rules only. The frozen corpus, policy, gates, v0's results and the sealed split are unchanged.
+- **Independent verdict (R1, 2026-12-22): FAIL.** It claimed 7 of 72 lines meant for others (upper bound 17.5%, limit 5%); every other gate passed. v0 stays the shadow default. v1 is kept as judged, defects included (FN-36, FN-37).
+- **Not decided here:** v1 as the shadow default, SB-15's labels (FN-35), gesture direction or facing as evidence, PRISM in a prompt.
+- **Tests:** `tests/test_prism_v1.py`.

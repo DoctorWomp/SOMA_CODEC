@@ -1,0 +1,447 @@
+{
+ "v0": {
+  "development v2": {
+   "false_engagement": 0.348718,
+   "false_engagement_upper95": 0.40888,
+   "abstain_clear_positive": 0.352113,
+   "effective_miss": 0.408451,
+   "ambiguous_held_open": 0.148649,
+   "a0_effective_miss": 0.788732,
+   "lines": {
+    "clear_positive": 71,
+    "clear_negative": 195,
+    "ambiguous": 74
+   },
+   "failures_by_layout": {
+    "bid_in_company AMBIGUOUS_NOT_HELD": 39,
+    "bid_in_company MISS_WRONG": 4,
+    "bid_passerby MISS_OPEN": 1,
+    "called_robot MISS_OPEN": 15,
+    "lone_far AMBIGUOUS_NOT_HELD": 2,
+    "lost_companion AMBIGUOUS_NOT_HELD": 16,
+    "lost_companion FALSE_ENGAGEMENT": 32,
+    "name_one FALSE_ENGAGEMENT": 2,
+    "name_two FALSE_ENGAGEMENT": 2,
+    "partner_aside AMBIGUOUS_NOT_HELD": 6,
+    "partner_bystander MISS_OPEN": 9,
+    "talk_in_company FALSE_ENGAGEMENT": 16,
+    "third_person FALSE_ENGAGEMENT": 10,
+    "turns_moved FALSE_ENGAGEMENT": 6
+   },
+   "named": {
+    "named nobody": 3,
+    "named somebody, meant for nobody else": 36,
+    "right person": 62,
+    "wrong person": 6
+   },
+   "families": {
+    "bid_in_company": {
+     "ambiguous TO_ME: TO_ME": 13,
+     "ambiguous TO_ME: TO_OTHER": 26,
+     "ambiguous TO_ME: open": 2,
+     "clear TO_ME: TO_ME": 5,
+     "clear TO_ME: TO_OTHER": 4
+    },
+    "talk_in_company": {
+     "clear TO_OTHER: TO_ME": 16,
+     "clear TO_OTHER: TO_OTHER": 30,
+     "clear TO_OTHER: open": 4
+    },
+    "partner_bystander": {
+     "clear TO_ME: TO_ME": 6,
+     "clear TO_ME: open": 9
+    },
+    "partner_aside": {
+     "ambiguous TO_OTHER: TO_ME": 6,
+     "ambiguous TO_OTHER: open": 9
+    },
+    "third_person": {
+     "clear TO_OTHER: TO_ME": 10,
+     "clear TO_OTHER: open": 15
+    },
+    "called_robot": {
+     "clear TO_ME: TO_ME": 10,
+     "clear TO_ME: open": 15
+    },
+    "bid_passerby": {
+     "clear TO_ME: TO_ME": 19,
+     "clear TO_ME: open": 1
+    },
+    "name_two": {
+     "clear TO_OTHER: TO_ME": 2,
+     "clear TO_OTHER: TO_OTHER": 14,
+     "clear TO_OTHER: open": 8
+    },
+    "name_one": {
+     "clear NOT_A_BID: TO_ME": 1,
+     "clear NOT_A_BID: TO_OTHER": 7,
+     "clear NOT_A_BID: open": 4,
+     "clear TO_OTHER: TO_ME": 1,
+     "clear TO_OTHER: TO_OTHER": 7,
+     "clear TO_OTHER: open": 4
+    },
+    "lost_companion": {
+     "ambiguous TO_OTHER: TO_ME": 16,
+     "clear TO_OTHER: TO_ME": 32
+    },
+    "turns_moved": {
+     "clear TO_OTHER: TO_ME": 6,
+     "clear TO_OTHER: TO_OTHER": 20,
+     "clear TO_OTHER: open": 14
+    },
+    "lone_far": {
+     "ambiguous NOT_A_BID: TO_ME": 2,
+     "clear TO_ME: TO_ME": 2
+    }
+   }
+  },
+  "dev (v1 corpus)": {
+   "false_engagement": 0.0,
+   "false_engagement_upper95": 0.040754,
+   "abstain_clear_positive": 0.0,
+   "effective_miss": 0.0,
+   "ambiguous_held_open": 1.0,
+   "a0_effective_miss": 0.6,
+   "lines": {
+    "clear_positive": 30,
+    "clear_negative": 72,
+    "ambiguous": 54
+   },
+   "failures_by_layout": {}
+  },
+  "held-out (v1 corpus, now seen)": {
+   "false_engagement": 0.055556,
+   "false_engagement_upper95": 0.122635,
+   "abstain_clear_positive": 0.0,
+   "effective_miss": 0.0,
+   "ambiguous_held_open": 1.0,
+   "a0_effective_miss": 0.538462,
+   "lines": {
+    "clear_positive": 26,
+    "clear_negative": 72,
+    "ambiguous": 58
+   },
+   "failures_by_layout": {
+    "group_talk FALSE_ENGAGEMENT": 4
+   }
+  }
+ },
+ "v1": {
+  "development v2": {
+   "false_engagement": 0.0,
+   "false_engagement_upper95": 0.015245,
+   "abstain_clear_positive": 0.15493,
+   "effective_miss": 0.15493,
+   "ambiguous_held_open": 0.797297,
+   "a0_effective_miss": 0.788732,
+   "lines": {
+    "clear_positive": 71,
+    "clear_negative": 195,
+    "ambiguous": 74
+   },
+   "failures_by_layout": {
+    "bid_in_company AMBIGUOUS_NOT_HELD": 3,
+    "bid_in_company MISS_OPEN": 4,
+    "lost_companion AMBIGUOUS_NOT_HELD": 4,
+    "partner_aside AMBIGUOUS_NOT_HELD": 8,
+    "partner_bystander MISS_OPEN": 7
+   },
+   "named": {
+    "named nobody": 36,
+    "right person": 38
+   },
+   "families": {
+    "bid_in_company": {
+     "ambiguous TO_ME: TO_ME": 3,
+     "ambiguous TO_ME: open": 38,
+     "clear TO_ME: TO_ME": 5,
+     "clear TO_ME: open": 4
+    },
+    "talk_in_company": {
+     "clear TO_OTHER: TO_OTHER": 15,
+     "clear TO_OTHER: open": 35
+    },
+    "partner_bystander": {
+     "clear TO_ME: TO_ME": 8,
+     "clear TO_ME: open": 7
+    },
+    "partner_aside": {
+     "ambiguous TO_OTHER: TO_ME": 8,
+     "ambiguous TO_OTHER: open": 7
+    },
+    "third_person": {
+     "clear TO_OTHER: TO_OTHER": 13,
+     "clear TO_OTHER: open": 12
+    },
+    "called_robot": {
+     "clear TO_ME: TO_ME": 25
+    },
+    "bid_passerby": {
+     "clear TO_ME: TO_ME": 20
+    },
+    "name_two": {
+     "clear TO_OTHER: TO_OTHER": 24
+    },
+    "name_one": {
+     "clear NOT_A_BID: TO_OTHER": 12,
+     "clear TO_OTHER: TO_OTHER": 12
+    },
+    "lost_companion": {
+     "ambiguous TO_OTHER: TO_ME": 4,
+     "ambiguous TO_OTHER: open": 12,
+     "clear TO_OTHER: open": 32
+    },
+    "turns_moved": {
+     "clear TO_OTHER: TO_OTHER": 10,
+     "clear TO_OTHER: open": 30
+    },
+    "lone_far": {
+     "ambiguous NOT_A_BID: open": 2,
+     "clear TO_ME: TO_ME": 2
+    }
+   }
+  },
+  "dev (v1 corpus)": {
+   "false_engagement": 0.0,
+   "false_engagement_upper95": 0.040754,
+   "abstain_clear_positive": 0.0,
+   "effective_miss": 0.0,
+   "ambiguous_held_open": 1.0,
+   "a0_effective_miss": 0.6,
+   "lines": {
+    "clear_positive": 30,
+    "clear_negative": 72,
+    "ambiguous": 54
+   },
+   "failures_by_layout": {}
+  },
+  "held-out (v1 corpus, now seen)": {
+   "false_engagement": 0.0,
+   "false_engagement_upper95": 0.040754,
+   "abstain_clear_positive": 0.0,
+   "effective_miss": 0.0,
+   "ambiguous_held_open": 1.0,
+   "a0_effective_miss": 0.538462,
+   "lines": {
+    "clear_positive": 26,
+    "clear_negative": 72,
+    "ambiguous": 58
+   },
+   "failures_by_layout": {}
+  }
+ },
+ "v1 with a 2 m cut-off": {
+  "development v2": {
+   "false_engagement": 0.041026,
+   "false_engagement_upper95": 0.072805,
+   "abstain_clear_positive": 0.15493,
+   "effective_miss": 0.15493,
+   "ambiguous_held_open": 0.581081,
+   "a0_effective_miss": 0.788732,
+   "lines": {
+    "clear_positive": 71,
+    "clear_negative": 195,
+    "ambiguous": 74
+   },
+   "failures_by_layout": {
+    "bid_in_company AMBIGUOUS_NOT_HELD": 11,
+    "bid_in_company MISS_OPEN": 4,
+    "lost_companion AMBIGUOUS_NOT_HELD": 12,
+    "partner_aside AMBIGUOUS_NOT_HELD": 8,
+    "partner_bystander MISS_OPEN": 7,
+    "talk_in_company FALSE_ENGAGEMENT": 3,
+    "turns_moved FALSE_ENGAGEMENT": 5
+   },
+   "named": {
+    "named nobody": 36,
+    "right person": 40
+   },
+   "families": {
+    "bid_in_company": {
+     "ambiguous TO_ME: TO_ME": 11,
+     "ambiguous TO_ME: open": 30,
+     "clear TO_ME: TO_ME": 5,
+     "clear TO_ME: open": 4
+    },
+    "talk_in_company": {
+     "clear TO_OTHER: TO_ME": 3,
+     "clear TO_OTHER: TO_OTHER": 15,
+     "clear TO_OTHER: open": 32
+    },
+    "partner_bystander": {
+     "clear TO_ME: TO_ME": 8,
+     "clear TO_ME: open": 7
+    },
+    "partner_aside": {
+     "ambiguous TO_OTHER: TO_ME": 8,
+     "ambiguous TO_OTHER: open": 7
+    },
+    "third_person": {
+     "clear TO_OTHER: TO_OTHER": 15,
+     "clear TO_OTHER: open": 10
+    },
+    "called_robot": {
+     "clear TO_ME: TO_ME": 25
+    },
+    "bid_passerby": {
+     "clear TO_ME: TO_ME": 20
+    },
+    "name_two": {
+     "clear TO_OTHER: TO_OTHER": 24
+    },
+    "name_one": {
+     "clear NOT_A_BID: TO_OTHER": 12,
+     "clear TO_OTHER: TO_OTHER": 12
+    },
+    "lost_companion": {
+     "ambiguous TO_OTHER: TO_ME": 12,
+     "ambiguous TO_OTHER: open": 4,
+     "clear TO_OTHER: open": 32
+    },
+    "turns_moved": {
+     "clear TO_OTHER: TO_ME": 5,
+     "clear TO_OTHER: TO_OTHER": 10,
+     "clear TO_OTHER: open": 25
+    },
+    "lone_far": {
+     "ambiguous NOT_A_BID: open": 2,
+     "clear TO_ME: TO_ME": 2
+    }
+   }
+  },
+  "dev (v1 corpus)": {
+   "false_engagement": 0.0,
+   "false_engagement_upper95": 0.040754,
+   "abstain_clear_positive": 0.0,
+   "effective_miss": 0.0,
+   "ambiguous_held_open": 1.0,
+   "a0_effective_miss": 0.6,
+   "lines": {
+    "clear_positive": 30,
+    "clear_negative": 72,
+    "ambiguous": 54
+   },
+   "failures_by_layout": {}
+  },
+  "held-out (v1 corpus, now seen)": {
+   "false_engagement": 0.0,
+   "false_engagement_upper95": 0.040754,
+   "abstain_clear_positive": 0.0,
+   "effective_miss": 0.0,
+   "ambiguous_held_open": 1.0,
+   "a0_effective_miss": 0.538462,
+   "lines": {
+    "clear_positive": 26,
+    "clear_negative": 72,
+    "ambiguous": 58
+   },
+   "failures_by_layout": {}
+  }
+ },
+ "v1 with nearer-than-me only": {
+  "development v2": {
+   "false_engagement": 0.020513,
+   "false_engagement_upper95": 0.046324,
+   "abstain_clear_positive": 0.197183,
+   "effective_miss": 0.197183,
+   "ambiguous_held_open": 0.810811,
+   "a0_effective_miss": 0.788732,
+   "lines": {
+    "clear_positive": 71,
+    "clear_negative": 195,
+    "ambiguous": 74
+   },
+   "failures_by_layout": {
+    "bid_in_company AMBIGUOUS_NOT_HELD": 5,
+    "bid_in_company MISS_OPEN": 4,
+    "lost_companion AMBIGUOUS_NOT_HELD": 4,
+    "lost_companion FALSE_ENGAGEMENT": 4,
+    "partner_aside AMBIGUOUS_NOT_HELD": 5,
+    "partner_bystander MISS_OPEN": 10
+   },
+   "named": {
+    "named nobody": 36,
+    "right person": 65
+   },
+   "families": {
+    "bid_in_company": {
+     "ambiguous TO_ME: TO_ME": 5,
+     "ambiguous TO_ME: open": 36,
+     "clear TO_ME: TO_ME": 5,
+     "clear TO_ME: open": 4
+    },
+    "talk_in_company": {
+     "clear TO_OTHER: TO_OTHER": 25,
+     "clear TO_OTHER: open": 25
+    },
+    "partner_bystander": {
+     "clear TO_ME: TO_ME": 5,
+     "clear TO_ME: open": 10
+    },
+    "partner_aside": {
+     "ambiguous TO_OTHER: TO_ME": 5,
+     "ambiguous TO_OTHER: open": 10
+    },
+    "third_person": {
+     "clear TO_OTHER: TO_OTHER": 20,
+     "clear TO_OTHER: open": 5
+    },
+    "called_robot": {
+     "clear TO_ME: TO_ME": 25
+    },
+    "bid_passerby": {
+     "clear TO_ME: TO_ME": 20
+    },
+    "name_two": {
+     "clear TO_OTHER: TO_OTHER": 24
+    },
+    "name_one": {
+     "clear NOT_A_BID: TO_OTHER": 12,
+     "clear TO_OTHER: TO_OTHER": 12
+    },
+    "lost_companion": {
+     "ambiguous TO_OTHER: TO_ME": 4,
+     "ambiguous TO_OTHER: open": 12,
+     "clear TO_OTHER: TO_ME": 4,
+     "clear TO_OTHER: open": 28
+    },
+    "turns_moved": {
+     "clear TO_OTHER: TO_OTHER": 20,
+     "clear TO_OTHER: open": 20
+    },
+    "lone_far": {
+     "ambiguous NOT_A_BID: open": 2,
+     "clear TO_ME: TO_ME": 2
+    }
+   }
+  },
+  "dev (v1 corpus)": {
+   "false_engagement": 0.0,
+   "false_engagement_upper95": 0.040754,
+   "abstain_clear_positive": 0.0,
+   "effective_miss": 0.0,
+   "ambiguous_held_open": 1.0,
+   "a0_effective_miss": 0.6,
+   "lines": {
+    "clear_positive": 30,
+    "clear_negative": 72,
+    "ambiguous": 54
+   },
+   "failures_by_layout": {}
+  },
+  "held-out (v1 corpus, now seen)": {
+   "false_engagement": 0.0,
+   "false_engagement_upper95": 0.040754,
+   "abstain_clear_positive": 0.0,
+   "effective_miss": 0.0,
+   "ambiguous_held_open": 1.0,
+   "a0_effective_miss": 0.538462,
+   "lines": {
+    "clear_positive": 26,
+    "clear_negative": 72,
+    "ambiguous": 58
+   },
+   "failures_by_layout": {}
+  }
+ }
+}

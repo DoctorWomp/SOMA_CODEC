@@ -1,0 +1,169 @@
+{
+ "allow_load": false,
+ "checklist_id": "S2D_V1",
+ "counts": {
+  "BLOCKED": 0,
+  "FAIL": 0,
+  "INCONCLUSIVE": 0,
+  "NOT RUN": 1,
+  "PASS": 7
+ },
+ "head_sha": "51624cb8b623368561e7a383880d3d990bcebc38",
+ "items": [
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "frozen",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 0.7,
+   "status": "PASS",
+   "title": "Readers, configuration, scorer, gates, policy and scenes are the frozen ones"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "tests",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 25.8,
+   "status": "PASS",
+   "title": "v0, v1, the frozen evaluation, the scorer and the bounded runner"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "v0",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 0.8,
+   "status": "PASS",
+   "title": "v0's first results still reproduce exactly (dev PASS, held-out FAIL)"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "v1",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 4.0,
+   "status": "PASS",
+   "title": "v0 and v1 side by side on the development scenes reproduce exactly"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "probes",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 1.0,
+   "status": "PASS",
+   "title": "The S2d review's probes run on this build (compare by eye with v0_probes.json)"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "cost",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 0.3,
+   "status": "PASS",
+   "title": "One v1 update's time (reported, not judged)"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "check",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 915.8,
+   "status": "PASS",
+   "title": "Every check (also the outstanding full Windows recheck of #74 and #75)"
+  },
+  {
+   "id": "owner",
+   "kind": "OWNER",
+   "look_for": "S2d_PRISM_V1.md \u00a73 and \u00a74, with Codex's private results beside them: whether v1 replaces v0 in shadow, SB-15's second label set, and a scene whose turn holds. Nothing here approves PRISM for a prompt or an action.",
+   "reason": "for the owner",
+   "status": "NOT RUN",
+   "title": "The owner's reading"
+  }
+ ],
+ "preconditions": {
+  "at_sha": {
+   "ok": true,
+   "why": ""
+  },
+  "clean": {
+   "ok": true,
+   "why": ""
+  },
+  "godot": {
+   "ok": true,
+   "why": ""
+  },
+  "local_sockets": {
+   "ok": true,
+   "why": ""
+  }
+ },
+ "reviewed_sha": "HEAD",
+ "stamp": "20261221_211748",
+ "title": "PRISM candidate prism_rules_v1: frozen, reproduced, still in shadow"
+}
