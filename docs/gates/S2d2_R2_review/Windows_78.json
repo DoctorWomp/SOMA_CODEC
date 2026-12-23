@@ -1,0 +1,187 @@
+{
+ "allow_load": false,
+ "checklist_id": "S2D2_V2",
+ "counts": {
+  "BLOCKED": 0,
+  "FAIL": 0,
+  "INCONCLUSIVE": 0,
+  "NOT RUN": 1,
+  "PASS": 8
+ },
+ "head_sha": "be63bd78b44a5cbe8545ac8dc20633d907d1c07f",
+ "items": [
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "v1_frozen",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 0.8,
+   "status": "PASS",
+   "title": "v1 is still exactly what R1 judged"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "v2_frozen",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 2.4,
+   "status": "PASS",
+   "title": "v2, its configuration, the scorer, the gates and the scenes are the frozen ones"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "tests",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 26.0,
+   "status": "PASS",
+   "title": "All three readers, the pairs, the frozen evaluation and the scorer"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "pairs",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 7.3,
+   "status": "PASS",
+   "title": "Every arm on the matched pairs reproduces exactly"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "older",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 5.0,
+   "status": "PASS",
+   "title": "v0's first result (held-out FAIL) and v1's development results still reproduce"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "probes",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 1.2,
+   "status": "PASS",
+   "title": "R1's public probes run on v1 (compare by eye with extra_results.json)"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "cost",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 0.3,
+   "status": "PASS",
+   "title": "One v2 update's time (reported, not judged)"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "check",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 1152.8,
+   "status": "PASS",
+   "title": "Every check"
+  },
+  {
+   "id": "owner",
+   "kind": "OWNER",
+   "look_for": "S2d2_PRISM_V2.md \u00a73 (two rounds and one amendment) and \u00a74, with the fresh bank's results beside them. Nothing here approves a new shadow default, a prompt or an action.",
+   "reason": "for the owner",
+   "status": "NOT RUN",
+   "title": "The owner's reading"
+  }
+ ],
+ "preconditions": {
+  "at_sha": {
+   "ok": true,
+   "why": ""
+  },
+  "clean": {
+   "ok": true,
+   "why": ""
+  },
+  "godot": {
+   "ok": true,
+   "why": ""
+  },
+  "local_sockets": {
+   "ok": true,
+   "why": ""
+  }
+ },
+ "reviewed_sha": "HEAD",
+ "stamp": "20261222_143229",
+ "title": "PRISM candidate prism_rules_v2: frozen, reproduced, still in shadow"
+}

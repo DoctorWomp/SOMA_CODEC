@@ -204,7 +204,8 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
 | D-196 | PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first | PROPOSED (2026-12-22); S2-4 APPROVED (owner, 2026-12-22, shadow only) |
-| D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
+| D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only); R2 INCONCLUSIVE |
+| D-198 | PRISM Q-A after R1 (`prism_rules_v2`): copies reconciled, ties kept, "alone" means nobody in reach, a partner is context for a line | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
 
 ---
 
@@ -2296,3 +2297,15 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Independent verdict (R1, 2026-12-22): FAIL.** It claimed 7 of 72 lines meant for others (upper bound 17.5%, limit 5%); every other gate passed. v0 stays the shadow default. v1 is kept as judged, defects included (FN-36, FN-37).
 - **Not decided here:** v1 as the shadow default, SB-15's labels (FN-35), gesture direction or facing as evidence, PRISM in a prompt.
 - **Tests:** `tests/test_prism_v1.py`.
+
+## D-198 — PRISM Q-A after R1: copies reconciled, ties kept, a partner is context for a line
+**Status:** PROPOSED (2026-12-22). The owner authorised the next shadow candidate after R1's FAIL. [S2d2_PRISM_V2.md](gates/S2d2_PRISM_V2.md).
+
+- **Reader:** `range_service/horizon/prism_v2.py`, `prism_rules_v2`, chosen whole by `rules_version`. **v0 stays the default.** v1 stays as judged, and its original freeze check still passes: no file it covers is edited.
+- **Evidence:** all copies of an observation are reconciled before any part is used (FN-36); voices heard together stay together and name nobody (FN-37); a speaker is alone only when nobody is visible within conversational distance (FN-38); a recent speaker says nothing against a line that calls the observer by its kind (FN-39).
+- **Partner:** with others in reach, a partnership supports "to me" only when the words fit the observer or carry the exchange on. It always counts in full against "to somebody else", short of a called name. The observer's own replies are never evidence about a line.
+- **Selection:** the matched pairs (`prism_pairs_v1`), their labels and the selection rule were committed before any arm ran on them. Three rounds and one amendment followed, recorded in the results document; the last freeze came before any independent run was asked for.
+- **Labels must be identifiable:** a line whose whole evidence also appears under another label is not a clear bid for scoring development arms. The frozen sets, `reads_v6` and the gates are unchanged.
+- **Not decided here:** any new shadow default, SB-15's labels, facing, PRISM in a prompt.
+- **Tests:** `tests/test_prism_v2.py`, `tests/test_prism_pairs.py`.
+- **Independent verdict (R2, 2026-12-22, Codex's private bank, run once on `cf1effb`):** v2 **INCONCLUSIVE**, reason `FALSE_ENGAGEMENT_UNDERPOWERED`: 9 of 208 false claims (4.33%), 95% upper bound 7.43% against the 5% limit; every other gate passes. v0, v1 and arm C FAIL on the same bank. R1's FAIL for v1 stands, unpooled. No default changes. Record: [S2d2_R2_review/](gates/S2d2_R2_review/HANDOFF.md), held to the results document by `tests/test_r2_record.py`.
