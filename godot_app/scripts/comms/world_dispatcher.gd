@@ -104,7 +104,10 @@ func agent_controlled(linked: Array) -> Array:
 
 ## An agent.action_request from the sidecar session that linked `linked`.
 func agent_request(request, linked: Array) -> Dictionary:
-	return world.actions.submit(request, agent_controlled(linked))
+	var result := world.actions.submit(request, agent_controlled(linked))
+	if world.director != null:
+		world.director.note_reply(request, result)       # D-200: did somebody answer the possessed body?
+	return result
 
 
 ## The scenario's event tape (D-48): may name avatars by their real ids.
