@@ -1995,6 +1995,16 @@ def scenario_checks(godot: str) -> int:
             integ = (getattr(r, "summary", None) or {}).get("integrity")
             if integ is not None and not integ["valid"]:
                 problems.append(f"{name}: invalid run (D-165): {integ['problems'][:2]}")
+        # D-203: what each agent's ANCHOR takes as its own gestures is what the world recorded its body performing.
+        from range_service.horizon.replay import gestures_against_the_world
+        own_gestures = 0
+        for name, r in sorted(everything.items()):
+            if getattr(r, "run_dir", None) is not None and (r.run_dir / "run_manifest.json").is_file():
+                n, bad = gestures_against_the_world(r.run_dir)
+                own_gestures += n
+                problems += [f"{name}: {b}" for b in bad[:2]]
+        if not own_gestures:
+            problems.append("no agent performed a gesture in any run: ANCHOR's account of its own was not tested (D-203)")
         g5a_problems, g5a_note = g5a_checks(everything)
         problems += g5a_problems
         g5b_problems, g5b_note = g5b_checks(everything)
@@ -2018,6 +2028,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  G4c-2: {g4c2_note}")
         print(f"  PASS  G5a: {g5a_note}")
         print(f"  PASS  G5b: {g5b_note}")
+        print(f"  PASS  ANCHOR's own gestures (D-203): {own_gestures} in {len(everything)} runs, each as the world performed it")
         print(f"  PASS  G5c: {g5c_note}")
         print(f"  PASS  S2c: {s2c_note}")
         return EXIT_PASSED

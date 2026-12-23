@@ -203,6 +203,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
+| D-203 | ANCHOR's own gestures: as accepted and run, for as long as the tempo makes them, expressions with a gesture included | PROPOSED (2026-12-23); the narrow fix authorised (owner, 2026-12-23) |
 
 ---
 
@@ -2268,3 +2269,15 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - **Corroboration on both sides:** the firing positions need a packet at or before the tick and one at or after it, each within 150 ms, and must agree with both; an exact sample brackets itself. Only arming-era packets, or a gap at the tick, is INCONCLUSIVE. The arming position keeps the nearest packet. The nearest-packet rule above had passed a record whose next packet was displaced by 5 m.
   - **The P3 diagnostic reads only validated proposals** (S2c7: an action name must be a string before it is looked up, so a list or mapping in a damaged VALID record is dropped): a VALID call's actions only; an action only from the contract's vocabulary; a target only when it is one of the run's avatars, a handle or an anonymous track id. Model text had reached the diagnostic through those fields.
   - **Tests:** `tests/test_cue_at_fire.py`, `tests/test_reveal_diagnostic.py`, and the review's `S2c6_Edges.py` in `tests/test_s2a_review_probes.py`.
+
+## D-203 — ANCHOR's own gestures are the ones its body performed, for as long as they lasted
+**Status:** PROPOSED (2026-12-23). The owner authorised the two narrow fixes. Amends D-155 (a passive layer only). FN-42. D-196 to D-202 are on other drafts.
+
+- **Why:** ANCHOR gave every gesture 1.5 s. The world makes it 1 to 3 s by tempo (D-56), so at half tempo ANCHOR said a gesture had ended when it was half done. And it did not see a gesture made through an expression: a robot that nodded in "acknowledge" did not know it had.
+- **Duration:** from the accepted request, this body's limits and the one shared rule (`bodies.gesture_duration_ticks`), starting at the tick the result says it ran. No constant of ANCHOR's own.
+- **Expressions:** the catalog's gesture, with the request's tempo, else the catalog's: what the world does. An expression with no gesture claims none and does not end one under way.
+- **What counts:** accepted and executed. A refused gesture is not history. A new gesture ends the one before it. The world has no other way to cut a gesture short; if it gains one, it has to tell the body.
+- **Held to the world:** `horizon/replay.gestures_against_the_world` compares every gesture ANCHOR takes as its own with the world's `GESTURE_PERFORMED` record, in every scenario run of `tools/godot_check.py`. ANCHOR itself is given only its own requests and results.
+- **Unchanged:** contracts, journals, packets, prompts, defaults. Only `horizon/` records change, where a gesture's true end differs from 1.5 s or came with an expression. A run recorded before this replays differently in exactly those cuts.
+- **Found and left alone:** ANCHOR keeps naming an expression after its display has ended, since it never applies `hold_ms`. That is a third defect, outside the two authorised here.
+- **Tests:** `tests/test_anchor_gestures.py`, `tools/godot_check.py`.
