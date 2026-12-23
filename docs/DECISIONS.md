@@ -203,6 +203,9 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
+| D-205 | CT-0A: a read-only timeline of one observer's recording, with whole-text delivery and estimated ends named | PROPOSED (2026-12-23) |
+| D-206 | SPEECH-0: speech unfolds in time, offline: plan, sound, evidence and notes kept apart; a possible stop is held, then settled | PROPOSED (2026-12-23); the visitor's Enter and Stop decided (owner, 2026-12-23) |
+| D-207 | GC-01: words as they are said against the same words in batches, frozen before any reader | PROPOSED (2026-12-23) |
 
 ---
 
@@ -2268,3 +2271,31 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - **Corroboration on both sides:** the firing positions need a packet at or before the tick and one at or after it, each within 150 ms, and must agree with both; an exact sample brackets itself. Only arming-era packets, or a gap at the tick, is INCONCLUSIVE. The arming position keeps the nearest packet. The nearest-packet rule above had passed a record whose next packet was displaced by 5 m.
   - **The P3 diagnostic reads only validated proposals** (S2c7: an action name must be a string before it is looked up, so a list or mapping in a damaged VALID record is dropped): a VALID call's actions only; an action only from the contract's vocabulary; a target only when it is one of the run's avatars, a handle or an anonymous track id. Model text had reached the diagnostic through those fields.
   - **Tests:** `tests/test_cue_at_fire.py`, `tests/test_reveal_diagnostic.py`, and the review's `S2c6_Edges.py` in `tests/test_s2a_review_probes.py`.
+
+## D-205 — CT-0A: a read-only timeline of one observer's recording
+**Status:** PROPOSED (2026-12-23). Offline tool only. [G5_CT0A_SPEECH0.md §2](gates/G5_CT0A_SPEECH0.md). D-196 to D-204 are on other drafts.
+
+- `tools/speech_timeline.py` reads one observer's packets, its own requests and their results. It never opens another observer's packets, the journal's truth or labels, and changes nothing.
+- Every heard line is marked `LEGACY_FULL_TEXT` (the host gives the whole text with the first sound, FN-44), and every end `HOST_ESTIMATE` or `NOT_REPORTED`. Missing packets are unknown, never quiet. No word times are invented for an old recording.
+- Words are left out unless asked for (`--words`); with them the output stays local.
+- **Tests:** `tests/test_speech_timeline.py`.
+
+## D-206 — SPEECH-0: speech unfolds in time (offline)
+**Status:** PROPOSED (2026-12-23); one part decided by the owner (2026-12-23): after Enter a visitor's typed line plays at a natural pace, and a key cuts it short; typing stays private. [§4](gates/G5_CT0A_SPEECH0.md).
+
+- **Kept apart:** the private plan, the sound made, one listener's evidence, the evaluator's notes. A listener's packet never says that a line finished, paused, was cut off or will go on, and carries no punctuation, length or word count. A cut and an ending with the same words are equal packets.
+- **Quiet** is counted from valid samples only. A lost or unusable sample ends the count.
+- **Corrections** by span and revision: append, replace, retract; repeats harmless, conflicts refused in any order, early revisions wait, earlier views never change.
+- **Stopping:** a fast rule without a language model. A possible stop is a reversible hold at once (the end of the word, at most 200 ms) and becomes a stop when quiet follows. Orders name the utterance they are for, so a late one cannot revive a cut line.
+- **The log** keeps only what was said, with the real stop time; a broken-off word is never completed.
+- **Not built:** any live change. F5 is proposed for Stop.
+- **Tests:** `tests/test_speech0.py`; results `tests/fixtures/speech/results_v1.json`.
+
+## D-207 — GC-01: does getting words as they are said help to foresee that a pause is not the end?
+**Status:** PROPOSED (2026-12-23). The protocol is the build order's, unchanged; my objections are in [§3](gates/G5_CT0A_SPEECH0.md).
+
+- **Frozen before any reader:** `gc01.py`, `gc01_cases.py`, `ears.py`, `source.py` and the public cases (`tests/fixtures/gc01/freeze.json`).
+- **Measure:** Brier loss at 400 ms of heard quiet for sound within 1,200 ms; BATCH minus STREAM by family; useful above 0.02; 10,000 family resamples, seed 2301. A missing, invalid or late answer, a leak, unmatched arms, a reader that carries state, or no differing cut makes it INCONCLUSIVE.
+- **First public result:** INCONCLUSIVE (gain +0.0083, bounds −0.0167 and +0.0350), as expected beforehand. It says nothing about real talk.
+- **Raised, not changed:** half of the cuts cannot differ; 24 families are often inconclusive; a gain can be positive where words make a reader worse than timing alone.
+- **Tests:** `tests/test_gc01.py`, `tests/test_speech_timeline.py`; results `tests/fixtures/gc01/results_v1.json`.

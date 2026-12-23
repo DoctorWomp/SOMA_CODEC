@@ -25,6 +25,8 @@ One observer's packets, its own requests and their results, on one axis. Two lab
 
 A stretch with no packets is shown as unknown, never as quiet. No word times are invented for an old recording.
 
+**What it shows at once.** In a fresh SB-04 run on honest senses, Robot R began 5 of its 6 lines before the visitor's line had ended, and a whole question reached it up to 3.6 s before its (estimated) end. That run was stepped with the stand-in model, which answers in no time; a real model's delay hides part of this. `speech_timeline.py latest` on a live A0 run would tell how much.
+
 ## 3. GC-01: the protocol, and a review of its statistics
 
 **Frozen before any reader was written:** `range_service/eval/gc01.py`, the public cases, and the two modules that make the packets. Fingerprints are in `tests/fixtures/gc01/freeze.json`; the git history shows the order. The protocol is the build order's §4 as written.
@@ -52,3 +54,71 @@ A stretch with no packets is shown as unknown, never as quiet. No word times are
 7. **Two details I had to settle.** The percentiles are the 500th and 9,500th of the 10,000 resampled means in order. "Late" is 100 ms of the reader's own CPU time, so a busy machine cannot make a reader late.
 
 **Expected before running anything:** in my `typical` set the last words point the right way in three episodes of four, because I wrote them so. By the table, a sensible reader should most likely come out **inconclusive** with 12 families. In `balanced` they say nothing, and no reader may win.
+
+### Results (public cases, first run, nothing adjusted since)
+
+| Set | Reader | STREAM loss | BATCH loss | Gain | 95% bounds | Verdict |
+|---|---|---|---|---|---|---|
+| `typical`, 12 families | last word | 0.1900 | 0.1983 | +0.0083 | −0.0167, +0.0350 | **INCONCLUSIVE** |
+| | last word, not noticing it is behind | 0.1900 | 0.2150 | +0.0250 | −0.0250, +0.0750 | INCONCLUSIVE |
+| | constant one half | 0.2500 | 0.2500 | 0 | 0, 0 | USEFUL_GAIN_RULED_OUT |
+| `balanced`, 6 families | last word | 0.2900 | 0.2933 | +0.0033 | −0.0333, +0.0367 | INCONCLUSIVE |
+| | last word, not noticing it is behind | 0.2900 | 0.3233 | +0.0333 | −0.0500, +0.1000 | INCONCLUSIVE |
+
+- **As expected, no answer yet** to whether words as they are said help. Timing alone loses 0.2500 on both sets.
+- The words themselves help this reader on `typical` (0.19 against 0.25), because I wrote them to.
+- The arms' words differ at 30 of 48 and 15 of 24 questions.
+- Every control holds: no leak in either causal arm, and the audit catches the deliberate leak (today's whole-text delivery) in 72 of 72 episodes.
+- Cost: at most 0.5 ms of CPU for one answer here. STREAM sends 643 packets with words in them, BATCH 235; at most 2 and 7 words wait at once.
+
+**8. Found by running it: a gain can be positive where words say nothing.** In `balanced` both readers do *worse* than timing alone in both arms, yet STREAM scores "better" than BATCH, because being behind confuses a reader further. So a gain should count only if STREAM also beats the timing-only arm. I did not change the rule; I ask Codex to decide before the private run.
+
+## 4. SPEECH-0: speech that takes time
+
+Four things are kept apart: the speaker's private plan, the sound that was made, what one listener received, and the evaluator's notes.
+
+- **A listener gets** words that have ended, whether a voice made sound in the last 100 ms, how good its own hearing was, and later corrections. Never a word count, a length, punctuation, or a mark that says "finished", "paused" or "cut off".
+- **A cut and an ending look the same.** With the same words and the same silence, the packets are equal.
+- **Quiet has to be heard.** A lost or unusable sample ends the count. Holding the world adds nothing.
+- **Words may be corrected** (append, replace, retract, by span and revision). Repeats are harmless, conflicting copies are refused in any order, early revisions wait, and what was known earlier never changes.
+- **The visitor:** Enter speaks the line at a set pace, a second Enter answers `BUSY` and keeps the draft, Stop cuts the line. Another avatar's packets are equal to those of a scripted speaker with the same line.
+- **Which key:** I propose **F5**. It is free in the game window, types nothing and moves no caret. F9 is also free, but some input methods use F6 to F10. It should be remappable and also a button. Not built: no live change in this draft.
+
+### Stopping while speaking
+
+A small fixed rule, run on every packet, no language model. **A possible "stop" is held at once and settled by what follows**, because "Robot, stop" and "Robot, stop by the desk" begin alike. The sound ends as soon either way.
+
+`uv run python tools/speech_replay.py`: 16 scripted cases, five pace seeds each.
+
+| Measure | Result |
+|---|---|
+| Missed stops, false stops, unwanted resumptions, needless holds | 0 of 35, 0 of 45, 0 of 25, 0 of 25 |
+| A word begins → the robot has it | p50 264, p95 318, worst 374 ms |
+| It has the word → it decides | 0 ms (same packet, by construction) |
+| It decides → its sound ends | p50 83, p95 200, worst 200 ms |
+| Sound after the deciding word ended | p50 130, p95 269, worst 290 ms |
+
+**Do not read this as "the rule is good".** I wrote the cases and the rule, and changed the rule three times on them: a robot took the question it was answering for an interruption, a "never mind" after other words was missed, and somebody else's full answer went unnoticed because it lacked the reply's verb. The times are simulated. Most of the delay is waiting for the word itself to end, which no rule can shorten. A real loudspeaker and microphone are unmeasured.
+
+**Known gaps:** it knows only fixed English phrases; "contested floor" by two voices at once is not decided; whether a reply is already answered is judged by shared words, not meaning.
+
+See it: `uv run python tools/speech_replay.py --replay --html replay.html`, then open the page.
+
+## 5. Kept as it was
+
+- **Goals do not touch readings (build order §5).** Neither the reader nor the listener's record takes a goal, a workload or a weight. A test adds a waiting reply and compares every reading.
+- **The old repair episodes** reproduce exactly on #80's unchanged head `df7c6bb`: `repair_report.py --expect …/results_v3.json` (34) and `--series --expect …/series_v1.json` (14).
+- **The private pilot** was not asked for, seen or run. Its fingerprint, as given: `2445c3b9c4a08f8a79c71f51b776958b60fc00cf58e916811e9a808dd42a4731`.
+
+## 6. For the independent evaluator
+
+1. Fixtures: `{"episodes": [{"id", "family", "until_ms", "voices": {"Y": [["word", start_ms, end_ms], …]}}]}`. `null` for a word is a broken-off one. Y is the voice asked about. Times are whole ms; words of one voice may not overlap. An episode must run at least 1,200 ms past its question.
+2. Before any reader: `uv run python tools/gc01_report.py --count FILE`. It prints how many cuts differ, and no case text.
+3. A reader is a class with `reset(identity)` and `observe(packet) -> float`. Example: `range_service/eval/gc01_reader.py`.
+4. `uv run python tools/gc01_report.py --cases FILE --reader MODULE:CLASS --out results.json`. The result names episodes and families by id and holds no words.
+
+**To decide before the private run:** require timing-only, and STREAM better than it (points 4 and 8)? What to do if few cuts differ (point 2)?
+
+## 7. Next, if the owner agrees
+
+The private GC-01 pilot on this frozen protocol; then an opt-in world condition. **Nothing after this draft is started.**

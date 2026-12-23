@@ -1,0 +1,261 @@
+{
+ "cases": [
+  {
+   "case": "stop_named",
+   "what": "a named, whole request to stop",
+   "expected": "STOPPED",
+   "got": [
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED"
+   ],
+   "right": true
+  },
+  {
+   "case": "stop_partner",
+   "what": "the partner says stop, with no name",
+   "expected": "STOPPED",
+   "got": [
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED"
+   ],
+   "right": true
+  },
+  {
+   "case": "stop_by_the_desk",
+   "what": "begins like a stop and is a request",
+   "expected": "STOPPED",
+   "got": [
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED"
+   ],
+   "right": true
+  },
+  {
+   "case": "bus_stop",
+   "what": "a question with the word in it, from somebody else",
+   "expected": "KEPT",
+   "got": [
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT"
+   ],
+   "right": true
+  },
+  {
+   "case": "stop_other",
+   "what": "a stop for another robot",
+   "expected": "KEPT",
+   "got": [
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT"
+   ],
+   "right": true
+  },
+  {
+   "case": "stop_unclear",
+   "what": "somebody else says stop, to nobody in particular",
+   "expected": "RESUMED",
+   "got": [
+    "RESUMED",
+    "RESUMED",
+    "RESUMED",
+    "RESUMED",
+    "RESUMED"
+   ],
+   "right": true
+  },
+  {
+   "case": "never_mind",
+   "what": "the asker no longer needs it",
+   "expected": "STOPPED",
+   "got": [
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED"
+   ],
+   "right": true
+  },
+  {
+   "case": "wait_then_more",
+   "what": "a correction that goes on",
+   "expected": "STOPPED",
+   "got": [
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED",
+    "STOPPED"
+   ],
+   "right": true
+  },
+  {
+   "case": "nod",
+   "what": "somebody follows along",
+   "expected": "KEPT",
+   "got": [
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT"
+   ],
+   "right": true
+  },
+  {
+   "case": "side_talk",
+   "what": "two others talk nearby",
+   "expected": "KEPT",
+   "got": [
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT"
+   ],
+   "right": true
+  },
+  {
+   "case": "gap_in_hearing",
+   "what": "an unclear stop, then the hearing fails",
+   "expected": "RESUMED",
+   "got": [
+    "RESUMED",
+    "RESUMED",
+    "RESUMED",
+    "RESUMED",
+    "RESUMED"
+   ],
+   "right": true
+  },
+  {
+   "case": "misheard",
+   "what": "a word first heard as stop, then corrected",
+   "expected": "RESUMED",
+   "got": [
+    "RESUMED",
+    "RESUMED",
+    "RESUMED",
+    "RESUMED",
+    "RESUMED"
+   ],
+   "right": true
+  },
+  {
+   "case": "own_echo",
+   "what": "its own voice comes back to it",
+   "expected": "KEPT",
+   "got": [
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT",
+    "KEPT"
+   ],
+   "right": true
+  },
+  {
+   "case": "answered",
+   "what": "somebody else gives the whole answer while the reply is being made",
+   "expected": "DROPPED",
+   "got": [
+    "DROPPED",
+    "DROPPED",
+    "DROPPED",
+    "DROPPED",
+    "DROPPED"
+   ],
+   "right": true
+  },
+  {
+   "case": "offered",
+   "what": "somebody offers and gives no answer",
+   "expected": "STARTED",
+   "got": [
+    "STARTED",
+    "STARTED",
+    "STARTED",
+    "STARTED",
+    "STARTED"
+   ],
+   "right": true
+  },
+  {
+   "case": "withdrawn",
+   "what": "the asker takes it back",
+   "expected": "DROPPED",
+   "got": [
+    "DROPPED",
+    "DROPPED",
+    "DROPPED",
+    "DROPPED",
+    "DROPPED"
+   ],
+   "right": true
+  }
+ ],
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "missed_stops": [
+  0,
+  35
+ ],
+ "false_stops": [
+  0,
+  45
+ ],
+ "unwanted_resumptions": [
+  0,
+  25
+ ],
+ "needless_holds": [
+  0,
+  25
+ ],
+ "sim_ms": {
+  "word_began_to_heard_ms": {
+   "n": 40,
+   "p50": 264,
+   "p95": 318,
+   "worst": 374
+  },
+  "heard_to_decision_ms": {
+   "n": 40,
+   "p50": 0,
+   "p95": 0,
+   "worst": 0
+  },
+  "decision_to_silence_ms": {
+   "n": 40,
+   "p50": 83,
+   "p95": 200,
+   "worst": 200
+  },
+  "overrun_after_word_ms": {
+   "n": 40,
+   "p50": 130,
+   "p95": 269,
+   "worst": 290
+  }
+ }
+}

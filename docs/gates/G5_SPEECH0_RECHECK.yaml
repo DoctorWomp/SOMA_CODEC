@@ -1,0 +1,69 @@
+# Speech in progress: CT-0A, SPEECH-0 and GC-01 (docs/gates/G5_CT0A_SPEECH0.md). On Windows, from the branch claude/speech-in-progress:
+#
+#   uv run python tools/review_run.py docs/gates/G5_SPEECH0_RECHECK.yaml
+#
+# PASS means reproduced. No item claims that speech as it unfolds helps: the first public result is INCONCLUSIVE. Worth probing: a packet
+# that tells a cut from an ending; a "stop" the rule gets wrong; a reader that wins GC-01 without using a word.
+checklist_id: G5_SPEECH0
+title: "Speech that takes time, offline: the timeline, the replay, the unfinished thought"
+reviewed_sha: HEAD
+
+preconditions:
+  at_sha: {kind: git_contains, sha: 36142e31a579e3f4097614db7f0c7722fa6d86d9}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  local_sockets:
+    kind: command_ok
+    what: "a local socket pair for asyncio"
+    command: ["uv", "run", "python", "tools/loopback_check.py", "--limit", "10"]
+    timeout_s: 20
+
+items:
+  - id: tests
+    kind: AUTO
+    title: "The frozen protocol, the speech source and its listeners, the timeline"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_speech0.py", "tests/test_gc01.py", "tests/test_speech_timeline.py"]
+    timeout_s: 600
+    accept: [{exit: 0}]
+
+  - id: gc01
+    kind: AUTO
+    title: "GC-01's public results reproduce exactly"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/gc01_report.py", "--expect", "tests/fixtures/gc01/results_v1.json"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: speech
+    kind: AUTO
+    title: "The scripted speech cases reproduce exactly"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/speech_replay.py", "--expect", "tests/fixtures/speech/results_v1.json"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: timeline
+    kind: AUTO
+    title: "A fresh SB-04 run on honest senses, read by the timeline"
+    requires: [at_sha, godot, local_sockets]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB04_POLITE_BID", "--model", "fake", "--senses", "a0", "--out", "{run_dir}"]
+    then: [["uv", "run", "python", "tools/speech_timeline.py", "{run_dir}"]]
+    timeout_s: 1200
+    accept: [{exit: 0}, {path: integrity.valid, eq: true}]
+
+  - id: check
+    kind: AUTO
+    title: "Every check"
+    requires: [at_sha, clean, godot, local_sockets]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: owner
+    kind: OWNER
+    title: "The owner's look"
+    look_for: >-
+      Run tools/speech_replay.py --replay --html replay.html, open replay.html and press Play. Does a line that unfolds, and stops when
+      somebody calls, feel right to watch? Nothing here approves a live behaviour.
