@@ -1,0 +1,138 @@
+{
+  "original": {
+    "emission": 56066,
+    "delivery": 56100,
+    "deadline": 60066,
+    "target": "visitor_y",
+    "reads": {
+      "prism_rules_v0": [
+        {
+          "candidate": "TO_ME",
+          "strength": "HELD_OPEN",
+          "at_ms": 56100,
+          "revision": 0,
+          "other": null
+        }
+      ],
+      "prism_rules_v1": [
+        {
+          "candidate": "TO_ME",
+          "strength": "LEAN",
+          "at_ms": 56100,
+          "revision": 0,
+          "other": null
+        }
+      ]
+    },
+    "speaker_body_yaw_rad": {
+      "55000": -1.4916,
+      "55100": -1.4916,
+      "56000": -3.1416,
+      "56100": -3.1416
+    }
+  },
+  "flip": {
+    "emission": 56066,
+    "delivery": 56100,
+    "deadline": 60066,
+    "target": "robot_r",
+    "reads": {
+      "prism_rules_v0": [
+        {
+          "candidate": "TO_ME",
+          "strength": "HELD_OPEN",
+          "at_ms": 56100,
+          "revision": 0,
+          "other": null
+        }
+      ],
+      "prism_rules_v1": [
+        {
+          "candidate": "TO_ME",
+          "strength": "LEAN",
+          "at_ms": 56100,
+          "revision": 0,
+          "other": null
+        }
+      ]
+    },
+    "speaker_body_yaw_rad": {
+      "55000": -1.4916,
+      "55100": -1.4916,
+      "56000": -3.1416,
+      "56100": -3.1416
+    }
+  },
+  "paired": {
+    "at_delivery": {
+      "inputs": {
+        "n": [
+          622,
+          622
+        ],
+        "equal": true,
+        "hashes": [
+          "c580dddbefd53cab8cabda9448cb4d238887be0b3d41c481b7b0ef95ff8c279c",
+          "c580dddbefd53cab8cabda9448cb4d238887be0b3d41c481b7b0ef95ff8c279c"
+        ]
+      },
+      "packets": {
+        "n": [
+          561,
+          561
+        ],
+        "equal": true,
+        "hashes": [
+          "8e99950695626c5bf5d9fe5da54b72662f37ae064b994828f54af43ef7818963",
+          "8e99950695626c5bf5d9fe5da54b72662f37ae064b994828f54af43ef7818963"
+        ]
+      },
+      "prompts": {
+        "n": [
+          9,
+          9
+        ],
+        "equal": true,
+        "hashes": [
+          "1b835ce3377b26dcabe4528b9f00a6d5290fd192b30ba555a96374ef1bd06e36",
+          "1b835ce3377b26dcabe4528b9f00a6d5290fd192b30ba555a96374ef1bd06e36"
+        ]
+      }
+    },
+    "at_deadline": {
+      "inputs": {
+        "n": [
+          661,
+          661
+        ],
+        "equal": true,
+        "hashes": [
+          "8750de97c5381271767deea3aced5ad6b066e357ea7555dc439f3cff6e39a6a2",
+          "8750de97c5381271767deea3aced5ad6b066e357ea7555dc439f3cff6e39a6a2"
+        ]
+      },
+      "packets": {
+        "n": [
+          600,
+          600
+        ],
+        "equal": true,
+        "hashes": [
+          "a62f8d6c2cdc13d3a0dc779ba70056afed5954b8409eeaa2b586fe20a2ceb78b",
+          "a62f8d6c2cdc13d3a0dc779ba70056afed5954b8409eeaa2b586fe20a2ceb78b"
+        ]
+      },
+      "prompts": {
+        "n": [
+          9,
+          9
+        ],
+        "equal": true,
+        "hashes": [
+          "1b835ce3377b26dcabe4528b9f00a6d5290fd192b30ba555a96374ef1bd06e36",
+          "1b835ce3377b26dcabe4528b9f00a6d5290fd192b30ba555a96374ef1bd06e36"
+        ]
+      }
+    }
+  }
+}

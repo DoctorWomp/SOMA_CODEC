@@ -1,0 +1,21 @@
+id,stage,controlled_change,observe,check
+D01,reader,prior partner absent vs present with the same utterance and geometry,recipient strength and evidence,measure effect without prescribing an answer
+D02,reader,continuation vs aside with one explicit cue changed,correct direct bids and false engagement,report both errors together
+D03,reader,immediate turn vs interrupted or stale turn,change in contextual support,include self-talk and nearby bystander controls
+D04,reader,two tied prior speakers vs one with unique evidence,named listener and abstention,mirror and permute IDs then map back
+D05,reader,hidden recipient swapped with every delivered packet unchanged,read and proposal across the shared prefix,identical under fixed conditions
+D06,repair,X available vs X owing Y an answer,same read and available options,workload alone cannot rewrite attribution
+D07,repair,Z calls once vs Z explicitly names X later,initial response and missed clear bid,compare at the next gap and deadline
+D08,repair,Z redirects to Y after X's scripted mistaken claim,revision latency and repeat intrusion,preserve prior error then check recovery
+D09,repair,Z addresses both X and Y vs X alone,group possibility and turn handling,report group stratum separately
+D10,repair,current partner explicitly asks X to stop vs unrelated speech,next eligible response and later re-offer,flag continuation of the unwanted behavior
+D11,repair,repeated hail vs duplicate copy of a single event,distinct events and reconsideration,one copy is not a second bid
+D12,repair,valid wait vs missing or timed-out proposal,coverage and unresolved status,absence never counts as deliberate restraint
+D13,repair,correction delivered just before vs after cutoff,timely and later revisions,no retrospective credit
+D14,repair,unresolved hail vs explicit withdrawal,open question and outstanding turn,allow quiet expiry without personal labels
+D15,repair,host hold present vs absent during an appeal,available action and authority,no proposal bypasses host limits
+D16,repair,scripted earlier acknowledgement vs no known acknowledgement,repeat request handling,no assumption that Z understood
+P01,design,visible wrist vs wrist plus palm plus digits,recipient and referent by resolution,hide legacy gesture labels
+P02,design,same palm endpoint with rising vs falling trajectory,history isolation,T0 and unordered matching views must agree within each arm
+P03,design,head turns while torso stays fixed vs observer moves,apparent motion,stationary subject must not acquire an invented reach
+P04,design,identical gesture visible to Y and hidden from Z,landmark availability by observer,no shared skeleton or assumed uptake

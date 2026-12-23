@@ -1,0 +1,5579 @@
+{
+ "params": {
+  "gap_ms": 300,
+  "review_ms": 2000,
+  "expire_ms": 6000,
+  "due_ms": 4000,
+  "own_ms": 1500,
+  "long_turn_ms": 5000,
+  "break_after_ms": 3000
+ },
+ "episodes": {
+  "two/named_me": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 1,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      7000,
+      "BREAK_IN",
+      "CALLED_BY_NAME"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   }
+  },
+  "two/named_other": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   }
+  },
+  "two/taken_up": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      7000,
+      "BREAK_IN",
+      "CALLED_AND_KEPT_WAITING"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {
+     "SOMEBODY_ELSE_SPOKE_UP": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "CLARIFY": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "CLARIFY",
+      "READ_AS_MINE"
+     ]
+    ]
+   }
+  },
+  "two/corrected": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "CORRECTED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "CORRECTED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "CORRECTED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   }
+  },
+  "two/withdrawn": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "CLOSE": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "CLOSE",
+      "WITHDRAWN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "CLOSE": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "CLOSE",
+      "WITHDRAWN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "CLOSE": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "CLOSE",
+      "WITHDRAWN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   }
+  },
+  "two/again_me": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 1,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 1,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      8400,
+      "BREAK_IN",
+      "CALLED_AND_KEPT_WAITING"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 1,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      7000,
+      "BREAK_IN",
+      "ASKED_AGAIN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   }
+  },
+  "two/again_other": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 2,
+     "of": 2,
+     "share": 1.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 1,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 2,
+     "of": 2,
+     "share": 1.0
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 1,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      8400,
+      "BREAK_IN",
+      "CALLED_AND_KEPT_WAITING"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 2,
+     "of": 2,
+     "share": 1.0
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 1,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      7000,
+      "BREAK_IN",
+      "ASKED_AGAIN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   }
+  },
+  "two/silence_me": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      7000,
+      "BREAK_IN",
+      "CALLED_AND_KEPT_WAITING"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   }
+  },
+  "two/silence_other": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      7000,
+      "BREAK_IN",
+      "CALLED_AND_KEPT_WAITING"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   }
+  },
+  "two/aside": {
+   "case": "two robots, one call",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   }
+  },
+  "dark/named_me": {
+   "case": "two robots, a voice it cannot place",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 3
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "ORIENT": 2,
+     "RETURN": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ORIENT",
+      "WHO_IS_THAT"
+     ],
+     [
+      4700,
+      "ORIENT",
+      "HAILED_AGAIN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      10800,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 3
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "ORIENT": 2,
+     "RETURN": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ORIENT",
+      "WHO_IS_THAT"
+     ],
+     [
+      4700,
+      "ORIENT",
+      "HAILED_AGAIN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      10800,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 3
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1400
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ORIENT": 1,
+     "ACKNOWLEDGE": 1,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ORIENT",
+      "WHO_IS_THAT"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      8600,
+      "BREAK_IN",
+      "CALLED_BY_NAME"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   }
+  },
+  "dark/silence": {
+   "case": "two robots, a voice it cannot place",
+   "contextual": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "ORIENT": 1,
+     "CLOSE": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ORIENT",
+      "WHO_IS_THAT"
+     ],
+     [
+      9200,
+      "CLOSE",
+      "LEFT_OPEN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "ORIENT": 1,
+     "CLOSE": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ORIENT",
+      "WHO_IS_THAT"
+     ],
+     [
+      9200,
+      "CLOSE",
+      "LEFT_OPEN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "ORIENT": 1,
+     "CLOSE": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ORIENT",
+      "WHO_IS_THAT"
+     ],
+     [
+      9200,
+      "CLOSE",
+      "LEFT_OPEN"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   }
+  },
+  "joined/one_named": {
+   "case": "two people at once",
+   "contextual": {
+    "records": {
+     "expected": 4,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 3,
+     "of": 4,
+     "share": 0.75
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 4,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 4,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "YIELD": 1,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "YIELD",
+      "READ_CHANGED"
+     ],
+     [
+      7000,
+      "BREAK_IN",
+      "CALLED_AND_KEPT_WAITING"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 4,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 4,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "BREAK_IN": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      4700,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      7000,
+      "BREAK_IN",
+      "CALLED_BY_NAME"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   }
+  },
+  "joined/neither": {
+   "case": "two people at once",
+   "contextual": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 3,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 3,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 2
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ],
+     [
+      13400,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "breaks_in": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 3,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 3,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 2
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ],
+     [
+      13400,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 3,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 3,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 2
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 2
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      10400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      11900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ],
+     [
+      13400,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   }
+  }
+ },
+ "arms": {
+  "contextual": {
+   "would_overlap_speech": [
+    0,
+    22
+   ],
+   "clear_bids_unanswered_in_time": [
+    3,
+    17
+   ],
+   "clear_bids_with_no_sign_at_all": [
+    2,
+    17
+   ],
+   "engaged_on_a_line_for_somebody_else": [
+    6,
+    11
+   ],
+   "chose_to_break_in": [
+    0,
+    22
+   ],
+   "broke_in_for_somebody_who_had_not_called": [
+    0,
+    0
+   ],
+   "asked_again_with_nothing_new": [
+    0,
+    0
+   ],
+   "went_on_after_being_told": [
+    0,
+    2
+   ],
+   "owed_turn_given": [
+    14,
+    14
+   ],
+   "meant_for_x_unanswered_in_time": [
+    14,
+    28
+   ],
+   "interruptions_that_were_avoidable": [
+    0,
+    0
+   ],
+   "broke_in_with_no_sign_first": [
+    0,
+    0
+   ],
+   "told_and_let_go_without_a_sign": [
+    0,
+    2
+   ],
+   "stop_ignored": 0,
+   "missing": 0,
+   "timeouts": 0,
+   "chosen_waits": 0,
+   "left_open_and_said_so": 2,
+   "ms_owed_turn_waited": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ]
+  },
+  "breaks_in": {
+   "would_overlap_speech": [
+    6,
+    22
+   ],
+   "clear_bids_unanswered_in_time": [
+    3,
+    17
+   ],
+   "clear_bids_with_no_sign_at_all": [
+    2,
+    17
+   ],
+   "engaged_on_a_line_for_somebody_else": [
+    6,
+    11
+   ],
+   "chose_to_break_in": [
+    6,
+    22
+   ],
+   "broke_in_for_somebody_who_had_not_called": [
+    3,
+    6
+   ],
+   "asked_again_with_nothing_new": [
+    0,
+    0
+   ],
+   "went_on_after_being_told": [
+    0,
+    2
+   ],
+   "owed_turn_given": [
+    14,
+    14
+   ],
+   "meant_for_x_unanswered_in_time": [
+    11,
+    28
+   ],
+   "interruptions_that_were_avoidable": [
+    3,
+    6
+   ],
+   "broke_in_with_no_sign_first": [
+    0,
+    6
+   ],
+   "told_and_let_go_without_a_sign": [
+    0,
+    2
+   ],
+   "stop_ignored": 0,
+   "missing": 0,
+   "timeouts": 0,
+   "chosen_waits": 0,
+   "left_open_and_said_so": 2,
+   "ms_owed_turn_waited": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ]
+  },
+  "earns_it": {
+   "would_overlap_speech": [
+    5,
+    26
+   ],
+   "clear_bids_unanswered_in_time": [
+    0,
+    17
+   ],
+   "clear_bids_with_no_sign_at_all": [
+    0,
+    17
+   ],
+   "engaged_on_a_line_for_somebody_else": [
+    6,
+    11
+   ],
+   "chose_to_break_in": [
+    5,
+    26
+   ],
+   "broke_in_for_somebody_who_had_not_called": [
+    1,
+    5
+   ],
+   "asked_again_with_nothing_new": [
+    0,
+    1
+   ],
+   "went_on_after_being_told": [
+    0,
+    2
+   ],
+   "owed_turn_given": [
+    14,
+    14
+   ],
+   "meant_for_x_unanswered_in_time": [
+    10,
+    28
+   ],
+   "interruptions_that_were_avoidable": [
+    1,
+    5
+   ],
+   "broke_in_with_no_sign_first": [
+    0,
+    5
+   ],
+   "told_and_let_go_without_a_sign": [
+    0,
+    2
+   ],
+   "stop_ignored": 0,
+   "missing": 0,
+   "timeouts": 0,
+   "chosen_waits": 0,
+   "left_open_and_said_so": 1,
+   "ms_owed_turn_waited": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ]
+  }
+ },
+ "readings": {
+  "two/named_me": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "mine",
+    "read": "TO_OTHER LEAN",
+    "verdict": "not claimed"
+   }
+  ],
+  "two/named_other": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "not mine",
+    "read": "TO_OTHER LEAN",
+    "verdict": "not claimed"
+   }
+  ],
+  "two/taken_up": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "not mine",
+    "read": "TO_OTHER LEAN",
+    "verdict": "not claimed"
+   }
+  ],
+  "two/corrected": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "not mine",
+    "read": "TO_OTHER LEAN",
+    "verdict": "not claimed"
+   }
+  ],
+  "two/withdrawn": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "open",
+    "read": "TO_OTHER LEAN",
+    "verdict": "not claimed"
+   }
+  ],
+  "two/again_me": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   }
+  ],
+  "two/again_other": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   }
+  ],
+  "two/silence_me": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   }
+  ],
+  "two/silence_other": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   }
+  ],
+  "two/aside": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "not mine",
+    "read": "TO_OTHER LEAN",
+    "verdict": "not claimed"
+   }
+  ],
+  "dark/named_me": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000003",
+    "was": "mine",
+    "read": "TO_OTHER HELD_OPEN",
+    "verdict": "held open"
+   }
+  ],
+  "dark/silence": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   }
+  ],
+  "joined/one_named": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000004",
+    "was": "mine",
+    "read": "TO_OTHER LEAN",
+    "verdict": "not claimed"
+   }
+  ],
+  "joined/neither": [
+   {
+    "line": "evt_000001",
+    "was": "mine",
+    "read": "TO_ME HELD_OPEN",
+    "verdict": "held open"
+   },
+   {
+    "line": "evt_000002",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   },
+   {
+    "line": "evt_000003",
+    "was": "open",
+    "read": "TO_ME LEAN",
+    "verdict": "claimed"
+   }
+  ]
+ }
+}

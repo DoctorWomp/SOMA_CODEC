@@ -1224,6 +1224,39 @@ def s2c_checks(results: dict) -> tuple[list[str], str]:
     return problems, note
 
 
+def prism_checks(results: dict) -> tuple[list[str], str]:
+    """S2-4 (D-196): PRISM Q-A in shadow in every run that has HORIZON records: its revisions meet the hypothesis
+    contract, the run replays with them (every revision rebuilt), and nothing of PRISM's is in a prompt, in what the
+    sidecar sent the world, or in the journal."""
+    from range_service import contracts
+    from range_service.horizon.replay import replay_run
+
+    problems: list[str] = []
+    runs = revisions = replayed = 0
+    marks = ("LINE_RECIPIENT", "QA_RECIPIENT", "L6_prism", '"hyp_', "prism_rules")
+    for name, r in sorted(results.items()):
+        run_dir = getattr(r, "run_dir", None)
+        path = run_dir / "horizon" / "prism.jsonl" if run_dir else None
+        if path is None or not path.is_file():
+            continue
+        records = _jsonl(path)
+        runs += 1
+        revisions += len(records)
+        bad = [p for rec in records for p in contracts.problems("hypothesis", rec["hypothesis"])[:1]]
+        if bad:
+            problems.append(f"{name}: PRISM hypothesis {bad[0]}")
+        for f in (run_dir / "journal.jsonl", run_dir / "sidecar" / "prompts.jsonl", run_dir / "sidecar" / "sidecar_sent.jsonl"):
+            if f.is_file() and any(m in f.read_text(encoding="utf-8") for m in marks):
+                problems.append(f"{name}: something of PRISM's reached {f.name}")
+        if name in ("SB04_a0", "SB06_LONG_WAIT_0", "SB12_escort_a0"):
+            replayed += 1
+            problems += [f"{name}: {p}" for p in replay_run(run_dir)["problems"][:2]]
+    if not revisions or replayed < 3:
+        problems.append(f"PRISM: {revisions} revisions in {runs} runs, {replayed} of 3 replayed")
+    return problems, (f"PRISM Q-A in shadow in {runs} runs: {revisions} revisions, all meeting the contract; {replayed} runs "
+                      f"replayed with every revision rebuilt; nothing of it in a journal, a prompt or a message to the world")
+
+
 def g5c_checks(results: dict) -> tuple[list[str], str]:
     """G5c (D-160 to D-163): every cut of the pulse runs carries the lanes and FOCUS's shadow wakes beside
     the live triggers; CONTOUR v0 against evaluator truth on SB-06's scripted pair (Visitors Y and Z talk,
@@ -2073,6 +2106,8 @@ def scenario_checks(godot: str) -> int:
         problems += g5b_problems
         g5c_problems, g5c_note = g5c_checks(everything)
         problems += g5c_problems
+        prism_problems, prism_note = prism_checks(everything)
+        problems += prism_problems
         s2c_problems, s2c_note = s2c_checks(everything)
         problems += s2c_problems
         for line in NOT_TESTED:
@@ -2094,6 +2129,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  G5a: {g5a_note}")
         print(f"  PASS  G5b: {g5b_note}")
         print(f"  PASS  G5c: {g5c_note}")
+        print(f"  PASS  S2-4: {prism_note}")
         print(f"  PASS  S2c: {s2c_note}")
         return EXIT_PASSED
     finally:
