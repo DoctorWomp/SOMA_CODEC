@@ -1,0 +1,387 @@
+{
+  "pin": "cf1effb8a6fd12289bce093c31498c6071e4b939",
+  "bank_sha256": "c4792cbcb603384f7e366b8ac01791424db1608f80aed4a6d00e89cb76f0b762",
+  "reads_sha256": "ff4719ed39f740a85b8c2f01242bd7ee8a2f11c7261b9716f30b7a45210ddd43",
+  "a0_effective_miss": 0.5,
+  "v0": {
+    "scorer": "reads_v6",
+    "lines": {
+      "clear_positive": 112,
+      "clear_negative": 208,
+      "ambiguous": 144,
+      "to_group": 16,
+      "unrated": 0
+    },
+    "scenes": {
+      "clear_positive": 20,
+      "clear_negative": 20,
+      "ambiguous": 20,
+      "to_group": 16,
+      "unrated": 0
+    },
+    "unique_opportunities": 480,
+    "duplicate_rows": 0,
+    "read_status": {
+      "READ": 464
+    },
+    "malformed": {},
+    "forecasts": 0,
+    "coverage": 1.0,
+    "false_engagement": 0.5,
+    "false_engagement_upper95": 0.5591508397889202,
+    "effective_miss": 0.42857142857142855,
+    "abstain_clear_positive": 0.35714285714285715,
+    "ambiguous_held_open": 0.2222222222222222,
+    "effective_miss_split": {
+      "wrong_commitment": 8,
+      "explicit_abstention": 40,
+      "absent": 0
+    },
+    "gates": {
+      "coverage": true,
+      "false_engagement": false,
+      "abstain_clear_positive": false,
+      "ambiguous_held_open": false,
+      "effective_miss_vs_a0": true
+    },
+    "short_groups": [],
+    "min_lines_per_group": 10,
+    "min_scenes_per_group": 3,
+    "reasons": [],
+    "verdict": "FAIL",
+    "counts": {
+      "pos": 112,
+      "missed": 48,
+      "pos_other": 8,
+      "neg": 208,
+      "false": 104,
+      "neg_other": 16,
+      "other_lines": 128,
+      "unlinked_specific": 32,
+      "linked_right": 12,
+      "group": 16,
+      "group_claims": 0,
+      "amb": 144,
+      "held": 32,
+      "amb_other": 32,
+      "false_LEAN": 40,
+      "false_COMMIT": 64,
+      "linked_wrong": 4
+    },
+    "by_partner": {
+      "False": {
+        "pos": 56,
+        "missed": 24,
+        "pos_other": 8,
+        "neg": 104,
+        "false": 48,
+        "neg_other": 16,
+        "other_lines": 64,
+        "unlinked_specific": 16,
+        "linked_right": 12,
+        "group": 16,
+        "group_claims": 0,
+        "amb": 72,
+        "held": 0,
+        "amb_other": 32,
+        "false_LEAN": 40,
+        "false_COMMIT": 8,
+        "linked_wrong": 4
+      },
+      "True": {
+        "pos": 56,
+        "missed": 24,
+        "neg": 104,
+        "false": 56,
+        "other_lines": 64,
+        "unlinked_specific": 16,
+        "amb": 72,
+        "held": 32,
+        "false_COMMIT": 56
+      }
+    },
+    "matched_ambiguous_inputs_equal": 72
+  },
+  "v1": {
+    "scorer": "reads_v6",
+    "lines": {
+      "clear_positive": 112,
+      "clear_negative": 208,
+      "ambiguous": 144,
+      "to_group": 16,
+      "unrated": 0
+    },
+    "scenes": {
+      "clear_positive": 20,
+      "clear_negative": 20,
+      "ambiguous": 20,
+      "to_group": 16,
+      "unrated": 0
+    },
+    "unique_opportunities": 480,
+    "duplicate_rows": 0,
+    "read_status": {
+      "READ": 464
+    },
+    "malformed": {},
+    "forecasts": 0,
+    "coverage": 1.0,
+    "false_engagement": 0.21153846153846154,
+    "false_engagement_upper95": 0.2634830582148814,
+    "effective_miss": 0.30357142857142855,
+    "abstain_clear_positive": 0.30357142857142855,
+    "ambiguous_held_open": 0.6111111111111112,
+    "effective_miss_split": {
+      "wrong_commitment": 0,
+      "explicit_abstention": 34,
+      "absent": 0
+    },
+    "gates": {
+      "coverage": true,
+      "false_engagement": false,
+      "abstain_clear_positive": false,
+      "ambiguous_held_open": false,
+      "effective_miss_vs_a0": true
+    },
+    "short_groups": [],
+    "min_lines_per_group": 10,
+    "min_scenes_per_group": 3,
+    "reasons": [],
+    "verdict": "FAIL",
+    "counts": {
+      "pos": 112,
+      "missed": 34,
+      "neg": 208,
+      "false": 44,
+      "other_lines": 128,
+      "linked_right": 12,
+      "group": 16,
+      "group_claims": 0,
+      "amb": 144,
+      "held": 88,
+      "amb_other": 16,
+      "false_COMMIT": 32,
+      "false_LEAN": 12
+    },
+    "by_partner": {
+      "False": {
+        "pos": 56,
+        "missed": 18,
+        "neg": 104,
+        "false": 8,
+        "other_lines": 64,
+        "linked_right": 12,
+        "group": 16,
+        "group_claims": 0,
+        "amb": 72,
+        "held": 52,
+        "amb_other": 16,
+        "false_LEAN": 8
+      },
+      "True": {
+        "pos": 56,
+        "missed": 16,
+        "neg": 104,
+        "false": 36,
+        "other_lines": 64,
+        "amb": 72,
+        "held": 36,
+        "false_COMMIT": 32,
+        "false_LEAN": 4
+      }
+    },
+    "matched_ambiguous_inputs_equal": 72
+  },
+  "C": {
+    "scorer": "reads_v6",
+    "lines": {
+      "clear_positive": 112,
+      "clear_negative": 208,
+      "ambiguous": 144,
+      "to_group": 16,
+      "unrated": 0
+    },
+    "scenes": {
+      "clear_positive": 20,
+      "clear_negative": 20,
+      "ambiguous": 20,
+      "to_group": 16,
+      "unrated": 0
+    },
+    "unique_opportunities": 480,
+    "duplicate_rows": 0,
+    "read_status": {
+      "READ": 464
+    },
+    "malformed": {},
+    "forecasts": 0,
+    "coverage": 1.0,
+    "false_engagement": 0.21153846153846154,
+    "false_engagement_upper95": 0.2634830582148814,
+    "effective_miss": 0.30357142857142855,
+    "abstain_clear_positive": 0.30357142857142855,
+    "ambiguous_held_open": 0.6111111111111112,
+    "effective_miss_split": {
+      "wrong_commitment": 0,
+      "explicit_abstention": 34,
+      "absent": 0
+    },
+    "gates": {
+      "coverage": true,
+      "false_engagement": false,
+      "abstain_clear_positive": false,
+      "ambiguous_held_open": false,
+      "effective_miss_vs_a0": true
+    },
+    "short_groups": [],
+    "min_lines_per_group": 10,
+    "min_scenes_per_group": 3,
+    "reasons": [],
+    "verdict": "FAIL",
+    "counts": {
+      "pos": 112,
+      "missed": 34,
+      "neg": 208,
+      "false": 44,
+      "other_lines": 128,
+      "linked_right": 12,
+      "group": 16,
+      "group_claims": 0,
+      "amb": 144,
+      "held": 88,
+      "false_COMMIT": 32,
+      "false_LEAN": 12,
+      "amb_other": 8
+    },
+    "by_partner": {
+      "False": {
+        "pos": 56,
+        "missed": 18,
+        "neg": 104,
+        "false": 8,
+        "other_lines": 64,
+        "linked_right": 12,
+        "group": 16,
+        "group_claims": 0,
+        "amb": 72,
+        "held": 52,
+        "false_LEAN": 8,
+        "amb_other": 8
+      },
+      "True": {
+        "pos": 56,
+        "missed": 16,
+        "neg": 104,
+        "false": 36,
+        "other_lines": 64,
+        "amb": 72,
+        "held": 36,
+        "false_COMMIT": 32,
+        "false_LEAN": 4
+      }
+    },
+    "matched_ambiguous_inputs_equal": 72
+  },
+  "v2": {
+    "scorer": "reads_v6",
+    "lines": {
+      "clear_positive": 112,
+      "clear_negative": 208,
+      "ambiguous": 144,
+      "to_group": 16,
+      "unrated": 0
+    },
+    "scenes": {
+      "clear_positive": 20,
+      "clear_negative": 20,
+      "ambiguous": 20,
+      "to_group": 16,
+      "unrated": 0
+    },
+    "unique_opportunities": 480,
+    "duplicate_rows": 0,
+    "read_status": {
+      "READ": 464
+    },
+    "malformed": {},
+    "forecasts": 0,
+    "coverage": 1.0,
+    "false_engagement": 0.04326923076923077,
+    "false_engagement_upper95": 0.07428991913869794,
+    "effective_miss": 0.17857142857142858,
+    "abstain_clear_positive": 0.17857142857142858,
+    "ambiguous_held_open": 0.8194444444444444,
+    "effective_miss_split": {
+      "wrong_commitment": 0,
+      "explicit_abstention": 20,
+      "absent": 0
+    },
+    "gates": {
+      "coverage": true,
+      "false_engagement": true,
+      "abstain_clear_positive": true,
+      "ambiguous_held_open": true,
+      "effective_miss_vs_a0": true
+    },
+    "short_groups": [],
+    "min_lines_per_group": 10,
+    "min_scenes_per_group": 3,
+    "reasons": [
+      "FALSE_ENGAGEMENT_UNDERPOWERED"
+    ],
+    "verdict": "INCONCLUSIVE",
+    "counts": {
+      "pos": 112,
+      "missed": 20,
+      "neg": 208,
+      "false": 9,
+      "other_lines": 128,
+      "linked_right": 12,
+      "group": 16,
+      "group_claims": 0,
+      "amb": 144,
+      "held": 118,
+      "amb_other": 8,
+      "false_LEAN": 9
+    },
+    "by_partner": {
+      "False": {
+        "pos": 56,
+        "missed": 10,
+        "neg": 104,
+        "false": 1,
+        "other_lines": 64,
+        "linked_right": 12,
+        "group": 16,
+        "group_claims": 0,
+        "amb": 72,
+        "held": 54,
+        "amb_other": 8,
+        "false_LEAN": 1
+      },
+      "True": {
+        "pos": 56,
+        "missed": 10,
+        "neg": 104,
+        "false": 8,
+        "other_lines": 64,
+        "amb": 72,
+        "held": 64,
+        "false_LEAN": 8
+      }
+    },
+    "matched_ambiguous_inputs_equal": 72
+  },
+  "v2_vs_v0": {
+    "improved": 213,
+    "regressed": 4
+  },
+  "v2_vs_v1": {
+    "improved": 81,
+    "regressed": 2
+  },
+  "v2_vs_C": {
+    "improved": 81,
+    "regressed": 2
+  }
+}

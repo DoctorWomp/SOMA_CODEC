@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "hypothesis_id": "hyp_robot_r_00003_r1",
+  "label": "LINE_RECIPIENT",
+  "subject_track_id": "anon_4f2a91c0",
+  "read": "HELD_OPEN",
+  "supporting_evidence": [
+    "obs_908"
+  ],
+  "alternatives": [],
+  "calibrated": false,
+  "probability": null,
+  "calibration_ref": null,
+  "formed_at_ms": 4300,
+  "expires_at_ms": 8200,
+  "question_id": "QA_RECIPIENT",
+  "candidate": "TO_ME",
+  "candidate_track_id": null,
+  "competing_candidates": [
+    "TO_OTHER"
+  ],
+  "contradicting_evidence": [
+    "obs_907"
+  ],
+  "evidence_time_ms": 4200,
+  "revises_hypothesis_id": "hyp_robot_r_00003_r0",
+  "revision_cause": "NEW_EVIDENCE",
+  "basis": [
+    "company",
+    "partner"
+  ],
+  "coverage": 0.8,
+  "unavailable_evidence": [
+    "TASK_CONTEXT",
+    "VOICE_TIMING"
+  ],
+  "would_resolve": [
+    "HEAR_WHO_ANSWERS",
+    "SEE_WHOM_THEY_FACE"
+  ],
+  "rules_version": "prism_rules_v0"
+}

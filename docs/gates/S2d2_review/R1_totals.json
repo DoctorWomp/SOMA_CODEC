@@ -1,0 +1,91 @@
+{
+  "v0": {
+    "scorer": "reads_v6",
+    "verdict": "FAIL",
+    "lines": {
+      "clear_positive": 24,
+      "clear_negative": 72,
+      "ambiguous": 24,
+      "to_group": 0,
+      "unrated": 0
+    },
+    "scenes": {
+      "clear_positive": 12,
+      "clear_negative": 12,
+      "ambiguous": 12,
+      "to_group": 0,
+      "unrated": 0
+    },
+    "unique_opportunities": 120,
+    "duplicate_rows": 0,
+    "read_status": {
+      "READ": 120
+    },
+    "coverage": 1.0,
+    "false_engagement": 0.3055555555555556,
+    "false_engagement_upper95": 0.4067838814741448,
+    "effective_miss": 0.4166666666666667,
+    "abstain_clear_positive": 0.4166666666666667,
+    "ambiguous_held_open": 0.3333333333333333,
+    "effective_miss_split": {
+      "wrong_commitment": 0,
+      "explicit_abstention": 10,
+      "absent": 0
+    },
+    "gates": {
+      "coverage": true,
+      "false_engagement": false,
+      "abstain_clear_positive": false,
+      "ambiguous_held_open": false,
+      "effective_miss_vs_a0": true
+    },
+    "reasons": []
+  },
+  "v1": {
+    "scorer": "reads_v6",
+    "verdict": "FAIL",
+    "lines": {
+      "clear_positive": 24,
+      "clear_negative": 72,
+      "ambiguous": 24,
+      "to_group": 0,
+      "unrated": 0
+    },
+    "scenes": {
+      "clear_positive": 12,
+      "clear_negative": 12,
+      "ambiguous": 12,
+      "to_group": 0,
+      "unrated": 0
+    },
+    "unique_opportunities": 120,
+    "duplicate_rows": 0,
+    "read_status": {
+      "READ": 120
+    },
+    "coverage": 1.0,
+    "false_engagement": 0.09722222222222222,
+    "false_engagement_upper95": 0.17486486737444146,
+    "effective_miss": 0.041666666666666664,
+    "abstain_clear_positive": 0.041666666666666664,
+    "ambiguous_held_open": 0.75,
+    "effective_miss_split": {
+      "wrong_commitment": 0,
+      "explicit_abstention": 1,
+      "absent": 0
+    },
+    "gates": {
+      "coverage": true,
+      "false_engagement": false,
+      "abstain_clear_positive": true,
+      "ambiguous_held_open": true,
+      "effective_miss_vs_a0": true
+    },
+    "reasons": []
+  },
+  "same_A0_effective_miss": 0.5833333333333334,
+  "R1_inputs_sha256": "54d6a760d47a936d789c6bf04ab757e72626807e5563d5f49c597522345acfe3",
+  "pin": "0812571536408a58947ac2e3fe8b00ad95533f74",
+  "public_summary_only": true,
+  "output_digest": "35ab7429f808c8546dc74a3707d341e2ef64e1ecb0abad1856d018925280db7a"
+}

@@ -1,0 +1,78 @@
+# The offline repair episodes (docs/gates/S2d2_REPAIR.md). On Windows, from the branch claude/repair-eval:
+#
+#   uv run python tools/review_run.py docs/gates/S2D2_REPAIR_RECHECK.yaml
+#
+# This head also contains the frozen v2 candidate, so its check covers both. PASS means reproduced; no behavioural gate is
+# claimed. Worth probing: a stop that is not from the partner; two hails from two people; a correction that names nobody;
+# somebody who starts again during X's own answer.
+checklist_id: S2D2_REPAIR
+title: "Conversational repair, offline: the instrument, its results, a recorded run"
+reviewed_sha: HEAD
+
+preconditions:
+  at_sha: {kind: git_contains, sha: 48dfe57}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  local_sockets:
+    kind: command_ok
+    what: "a local socket pair for asyncio"
+    command: ["uv", "run", "python", "tools/loopback_check.py", "--limit", "10"]
+    timeout_s: 20
+
+items:
+  - id: controls
+    kind: AUTO
+    title: "The instrument catches a leak, a missing record and hindsight; every arm is free of them"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/repair_report.py", "--controls"]
+    timeout_s: 600
+    accept: [{exit: 0}]
+
+  - id: results
+    kind: AUTO
+    title: "Every arm on every episode reproduces exactly, the first results unchanged within"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/repair_report.py", "--expect", "tests/fixtures/repair/results_v3.json"]
+    timeout_s: 600
+    accept: [{exit: 0}]
+
+  - id: series
+    kind: AUTO
+    title: "The matched two-robot series reproduces exactly (D-202)"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/repair_report.py", "--series", "--expect", "tests/fixtures/repair/series_v1.json"]
+    timeout_s: 600
+    accept: [{exit: 0}]
+
+  - id: tests
+    kind: AUTO
+    title: "The repair tests and the frozen v2 reader's"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_repair.py", "tests/test_repair_r2.py", "tests/test_prism_v2.py"]
+    timeout_s: 900
+    accept: [{exit: 0}]
+
+  - id: recorded
+    kind: AUTO
+    title: "A fresh SB-15 run on honest senses, replayed exactly, then read by every arm offline"
+    requires: [at_sha, godot, local_sockets]
+    run: true
+    command: ["uv", "run", "python", "tools/run_scenario.py", "SB15_ADDRESSEE_CASES", "--model", "fake", "--senses", "a0", "--out", "{run_dir}"]
+    then: [["uv", "run", "python", "tools/repair_report.py", "--run", "{run_dir}"]]
+    timeout_s: 1200
+    accept: [{exit: 0}, {path: integrity.valid, eq: true}]
+
+  - id: check
+    kind: AUTO
+    title: "Every check, for this branch and the v2 candidate it contains"
+    requires: [at_sha, clean, godot, local_sockets]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: owner
+    kind: OWNER
+    title: "The owner's reading"
+    look_for: >-
+      Run tools/repair_report.py --series, and --trace hey/A, long/called, long/other_robot, two/taken_up and two/again_other. Do the contextual moves look like the
+      robot you want? S2d2_REPAIR.md §7 has the questions. Nothing here approves a live behaviour.

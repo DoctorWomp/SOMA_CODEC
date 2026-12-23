@@ -7,5 +7,7 @@
   "negative_time": "minimum",
   "threat_label": "not",
   "uncalibrated_probability": "type",
-  "unknown_field": "additionalProperties"
+  "unknown_field": "additionalProperties",
+  "recipient_to_group": "enum",
+  "numeric_coverage": "enum"
 }

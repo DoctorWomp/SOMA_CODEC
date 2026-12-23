@@ -7,13 +7,26 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version", "hypothesis_id", "label", "subject_track_id", "read",
-    "supporting_evidence", "alternatives", "calibrated", "probability",
-    "calibration_ref", "formed_at_ms", "expires_at_ms"
+    "schema_version",
+    "hypothesis_id",
+    "label",
+    "subject_track_id",
+    "read",
+    "supporting_evidence",
+    "alternatives",
+    "calibrated",
+    "probability",
+    "calibration_ref",
+    "formed_at_ms",
+    "expires_at_ms"
   ],
   "properties": {
-    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
-    "hypothesis_id": { "$ref": "common.schema.json#/$defs/id" },
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "hypothesis_id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
     "label": {
       "description": "UPPER_SNAKE reading such as POSSIBLE_BID. Labels naming a banned person verdict (D-13) are rejected. This is a coarse guard, not a complete filter. Use physical terms such as COLLISION_RISK instead of DANGEROUS.",
       "type": "string",
@@ -23,47 +36,253 @@
       }
     },
     "subject_track_id": {
-      "oneOf": [{ "$ref": "common.schema.json#/$defs/track_id" }, { "type": "null" }]
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/track_id"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
-    "read": { "$ref": "common.schema.json#/$defs/read_label" },
+    "read": {
+      "$ref": "common.schema.json#/$defs/read_label"
+    },
     "supporting_evidence": {
       "description": "IDs of observations or delta features this reading rests on.",
       "type": "array",
       "maxItems": 32,
       "uniqueItems": true,
-      "items": { "$ref": "common.schema.json#/$defs/id" }
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
     },
     "alternatives": {
       "description": "IDs of competing hypotheses held at the same time.",
       "type": "array",
       "maxItems": 16,
       "uniqueItems": true,
-      "items": { "$ref": "common.schema.json#/$defs/id" }
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
     },
-    "calibrated": { "type": "boolean" },
+    "calibrated": {
+      "type": "boolean"
+    },
     "probability": {
       "description": "Allowed only when calibrated is true and calibration_ref names the validation data (D-10).",
-      "oneOf": [{ "$ref": "common.schema.json#/$defs/unit_interval" }, { "type": "null" }]
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/unit_interval"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "calibration_ref": {
-      "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 200 }, { "type": "null" }]
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
-    "formed_at_ms": { "$ref": "common.schema.json#/$defs/time_ms" },
-    "expires_at_ms": { "$ref": "common.schema.json#/$defs/time_ms" }
+    "formed_at_ms": {
+      "$ref": "common.schema.json#/$defs/time_ms"
+    },
+    "expires_at_ms": {
+      "$ref": "common.schema.json#/$defs/time_ms"
+    },
+    "question_id": {
+      "description": "S2-4 (D-196): the one question this hypothesis answers. QA_RECIPIENT: who is this line for?",
+      "enum": [
+        "QA_RECIPIENT"
+      ]
+    },
+    "candidate": {
+      "description": "The leading reading. A judgment about a line, never an action and never an observation.",
+      "enum": [
+        "TO_ME",
+        "TO_OTHER",
+        "NOT_A_BID",
+        "UNKNOWN"
+      ]
+    },
+    "candidate_track_id": {
+      "description": "For TO_OTHER: the observer's own track it may be for, or null when nobody it sees fits.",
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/track_id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recipient_tracks": {
+      "description": "S2-4 v1 (D-197): whom, apart from the reading itself. Each person the line may have been for, with their own evidence and their own read; a tie names nobody. candidate_track_id is set only when the reading and one person here are both LEAN or COMMIT.",
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "track_id",
+          "read",
+          "supporting_evidence",
+          "basis"
+        ],
+        "properties": {
+          "track_id": {
+            "$ref": "common.schema.json#/$defs/track_id"
+          },
+          "read": {
+            "$ref": "common.schema.json#/$defs/read_label"
+          },
+          "supporting_evidence": {
+            "description": "Observations of this person only.",
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "common.schema.json#/$defs/id"
+            }
+          },
+          "basis": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z_]{1,40}$"
+            }
+          }
+        }
+      }
+    },
+    "competing_candidates": {
+      "description": "The other readings that had support when this was published.",
+      "type": "array",
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "TO_ME",
+          "TO_OTHER",
+          "NOT_A_BID"
+        ]
+      }
+    },
+    "contradicting_evidence": {
+      "description": "IDs of observations that supported another reading.",
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
+    },
+    "evidence_time_ms": {
+      "description": "When the line first reached the observer (the evidence clock, D-191).",
+      "$ref": "common.schema.json#/$defs/time_ms"
+    },
+    "revises_hypothesis_id": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "revision_cause": {
+      "enum": [
+        "OPENED",
+        "NEW_EVIDENCE"
+      ]
+    },
+    "basis": {
+      "description": "The rules whose items counted.",
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z_]{1,40}$"
+      }
+    },
+    "coverage": {
+      "description": "Categorical (D-10): whether the observer could place the speaker.",
+      "enum": [
+        "PLACED_SPEAKER",
+        "VOICE_ONLY"
+      ]
+    },
+    "unavailable_evidence": {
+      "description": "Evidence families with nothing to go on. Lowers coverage; never counts against a reading.",
+      "type": "array",
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "DIALOGUE",
+          "BODY_SPACE",
+          "VOICE_TIMING",
+          "TASK_CONTEXT"
+        ]
+      }
+    },
+    "would_resolve": {
+      "description": "What further observation could settle an open read. A note, never a request.",
+      "type": "array",
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "SEE_THE_SPEAKER",
+          "SEE_WHOM_THEY_FACE",
+          "HEAR_WHO_ANSWERS"
+        ]
+      }
+    },
+    "rules_version": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,47}$"
+    }
   },
   "allOf": [
     {
-      "if": { "properties": { "calibrated": { "const": false } } },
+      "if": {
+        "properties": {
+          "calibrated": {
+            "const": false
+          }
+        }
+      },
       "then": {
         "properties": {
-          "probability": { "type": "null" },
-          "calibration_ref": { "type": "null" }
+          "probability": {
+            "type": "null"
+          },
+          "calibration_ref": {
+            "type": "null"
+          }
         }
       },
       "else": {
         "properties": {
-          "probability": { "type": "number" },
-          "calibration_ref": { "type": "string" }
+          "probability": {
+            "type": "number"
+          },
+          "calibration_ref": {
+            "type": "string"
+          }
         }
       }
     }
