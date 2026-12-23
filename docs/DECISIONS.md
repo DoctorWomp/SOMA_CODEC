@@ -209,6 +209,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-199 | Conversational repair, offline first: the reading and the response scored apart, proposals only | PROPOSED (2026-12-22); the offline evaluation authorised (owner, 2026-12-22) |
 | D-201 | The offline repair evaluator corrected: nothing from later, ties open, credit by line, labels for what a line does | PROPOSED (2026-12-23); the corrections authorised (owner, 2026-12-23) |
 | D-202 | A dearer move needs more evidence: an offline experiment, with a matched two-robot series | PROPOSED (2026-12-23); the offline exploration authorised (owner, 2026-12-23); no live behaviour |
+| D-203 | ANCHOR's own gestures: as accepted and run, for as long as the tempo makes them, expressions with a gesture included | PROPOSED (2026-12-23); the narrow fix authorised (owner, 2026-12-23) |
 
 ---
 
@@ -2347,3 +2348,15 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Not claimed:** that this arm is better in general. Its author wrote the series. On the first 34 episodes it interrupts for nobody wrong and answers three more requests late than the brief interruption does.
 - **FN-41:** v1 and v2 read the robot's own name as somebody else's. Recorded for a future candidate; the frozen readers are unchanged.
 - **Tests:** `tests/test_repair_r2.py`.
+
+## D-203 — ANCHOR's own gestures are the ones its body performed, for as long as they lasted
+**Status:** PROPOSED (2026-12-23). The owner authorised the two narrow fixes. Amends D-155 (a passive layer only). FN-42. D-196 to D-202 are on other drafts.
+
+- **Why:** ANCHOR gave every gesture 1.5 s. The world makes it 1 to 3 s by tempo (D-56), so at half tempo ANCHOR said a gesture had ended when it was half done. And it did not see a gesture made through an expression: a robot that nodded in "acknowledge" did not know it had.
+- **Duration:** from the accepted request, this body's limits and the one shared rule (`bodies.gesture_duration_ticks`), starting at the tick the result says it ran. No constant of ANCHOR's own.
+- **Expressions:** the catalog's gesture, with the request's tempo, else the catalog's: what the world does. An expression with no gesture claims none and does not end one under way.
+- **What counts:** accepted and executed. A refused gesture is not history. A new gesture ends the one before it. The world has no other way to cut a gesture short; if it gains one, it has to tell the body.
+- **Held to the world:** `horizon/replay.gestures_against_the_world` compares every gesture ANCHOR takes as its own with the world's `GESTURE_PERFORMED` record, in every scenario run of `tools/godot_check.py`. ANCHOR itself is given only its own requests and results.
+- **Unchanged:** contracts, journals, packets, prompts, defaults. Only `horizon/` records change, where a gesture's true end differs from 1.5 s or came with an expression. A run recorded before this replays differently in exactly those cuts.
+- **Found and left alone:** ANCHOR keeps naming an expression after its display has ended, since it never applies `hold_ms`. That is a third defect, outside the two authorised here.
+- **Tests:** `tests/test_anchor_gestures.py`, `tools/godot_check.py`.
