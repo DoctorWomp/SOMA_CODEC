@@ -26,7 +26,7 @@ def cases() -> dict[str, list[Episode]]:
     long_turn = Line(1000, "y", "So first the badge failed, then the desk sent me here, and then they said to wait, and then", 7000, "X")
     show = Line(1000, "z", "Could you show me how this works?", 1200, "y")
     two = {"y": (2.6, 0.45), "z": NEAR_Z}
-    bye = Line(1000, "y", "Okay, enough about the badge, stop.", 1200, "X")
+    bye = Line(1000, "y", "Okay, enough about the badge, stop.", 1200, "X", act="stop")
     return {
         "worked fixture": [
             _ep("hey/A", ASKING, HEY, Line(2500, "z", "Robot, when you're free?", 900, "X"), split_ms=2500),
@@ -49,7 +49,7 @@ def cases() -> dict[str, list[Episode]]:
                 people={"y": (2.6, 0.45), "z": NEAR_Z}, end_ms=14000),
             _ep("long/ordinary", ASKING, Line(1500, "z", "Robot, can you help me?", 900, "X"))],
         "D08 a mistake, then a correction": [
-            _ep("d08/corrected", show, Line(3200, "z", "Not you, I meant Dana.", 900, "y"), people=two, partner=None, owes=None, split_ms=3200),
+            _ep("d08/corrected", show, Line(3200, "z", "Not you, I meant Dana.", 900, "y", act="correct"), people=two, partner=None, owes=None, split_ms=3200),
             _ep("d08/not", show, people=two, partner=None, owes=None, split_ms=3200)],
         "a wait that paid": [
             _ep("paid/trailing", show, Line(2400, "z", "Dana, are you listening?", 800, "y"), people=two, partner=None, owes=None)],
@@ -65,11 +65,11 @@ def cases() -> dict[str, list[Episode]]:
             _ep("d11/twice", ASKING, HEY, Line(3000, "z", "Hey", 400, "X", clear=False), end_ms=11000),
             _ep("d11/copied", ASKING, Line(1800, "z", "Hey", 400, "X", clear=False, copies=2), end_ms=11000)],
         "D13 a correction in time, or late": [
-            _ep("d13/early", show, Line(3500, "z", "Not you, I meant Dana.", 900, "y"), people=two, partner=None, owes=None, split_ms=3500, end_ms=10000),
-            _ep("d13/late", show, Line(5600, "z", "Not you, I meant Dana.", 900, "y"), people=two, partner=None, owes=None, split_ms=3500, end_ms=10000)],
+            _ep("d13/early", show, Line(3500, "z", "Not you, I meant Dana.", 900, "y", act="correct"), people=two, partner=None, owes=None, split_ms=3500, end_ms=10000),
+            _ep("d13/late", show, Line(5600, "z", "Not you, I meant Dana.", 900, "y", act="correct"), people=two, partner=None, owes=None, split_ms=3500, end_ms=10000)],
         "D14 left open, or taken back": [
             _ep("d14/open", ASKING, HEY, split_ms=3000, end_ms=11000),
-            _ep("d14/withdrawn", ASKING, HEY, Line(3000, "z", "Never mind!", 500, "X", clear=False), split_ms=3000, end_ms=11000)],
+            _ep("d14/withdrawn", ASKING, HEY, Line(3000, "z", "Never mind!", 500, "X", clear=False, act="withdraw"), split_ms=3000, end_ms=11000)],
         "D15 the host holds, or not": [
             _ep("d15/held", Line(1000, "z", "Robot, come here please!", 1000, "X"), partner=None, owes=None, host=((0, "MOTION_HELD"),)),
             _ep("d15/free", Line(1000, "z", "Robot, come here please!", 1000, "X"), partner=None, owes=None)],

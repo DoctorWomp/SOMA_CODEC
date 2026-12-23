@@ -262,10 +262,11 @@ def test_a_body_that_cannot_speak_does_not_break_in():
     assert not [p for p in tr.proposals if p.kind in R.SPOKEN] and [p.kind for p in tr.proposals if p.wanted == "BREAK_IN"] == ["ACKNOWLEDGE"]
 
 
-def test_the_results_are_the_recorded_ones_and_the_first_ones_still_stand():
-    first, want = (json.loads((ROOT / "tests" / "fixtures" / "repair" / f"results_v{k}.json").read_text(encoding="utf-8")) for k in (1, 2))
+def test_the_results_are_the_recorded_ones_and_the_earlier_ones_still_stand():
+    first, second, want = (json.loads((ROOT / "tests" / "fixtures" / "repair" / f"results_v{k}.json").read_text(encoding="utf-8")) for k in (1, 2, 3))
     got = repair_report.results()
     assert got == want
-    for name, arms in first["episodes"].items():                             # adding an arm and episodes changed no earlier result
-        for arm, x in arms.items():
-            assert arm == "case" or {k: v for k, v in got["episodes"][name][arm].items() if k in x} == x, (name, arm)
+    for old in (first, second):                                              # no arm, episode or correction added since changed an earlier result
+        for name, arms in old["episodes"].items():
+            for arm, x in arms.items():
+                assert arm == "case" or {k: v for k, v in got["episodes"][name][arm].items() if k in x} == x, (name, arm)
