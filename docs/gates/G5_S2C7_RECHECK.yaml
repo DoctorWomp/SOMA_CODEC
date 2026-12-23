@@ -9,8 +9,8 @@
 #          only_old_packets INCONCLUSIVE, malformed_output_has_canary false, every scorer case INCONCLUSIVE
 #   extra  PASS: the S2c7 review's S2c7_Extra.py prints S2c7_after.json (a missing run with a list or mapping event id
 #          and list-wrapped scenes INCONCLUSIVE, damaged actions dropped, the cue's 150 ms bracket unchanged)
-# The full check and its scenarios need local (loopback) sockets. The S2c7 review's run stalled on Windows with error
-# 10013 on a local listener: run it where local connections are allowed (a firewall or security tool can block them).
+# The full check and its scenarios need local (loopback) sockets. The S2c7 review's run stalled for want of them, in the
+# reviewer's own execution environment. The cause is not known and says nothing about the owner's PC: change no settings.
 # Proposals stay proposals; nothing here approves anything or changes a default.
 checklist_id: G5_S2C7
 title: "G5 sprint 2c recheck 7: the cue bracketed at its firing tick, validated diagnostic proposals, scalar ids and scenes"

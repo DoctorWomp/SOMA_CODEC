@@ -20,19 +20,21 @@ from typing import Any
 from range_service.horizon.anchor import Anchor, zone_at
 from range_service.horizon.lanes import DEFAULTS as LANE_DEFAULTS
 from range_service.horizon.lanes import Lanes
+from range_service.horizon.prism import DEFAULTS as PRISM_DEFAULTS
+from range_service.horizon.prism_v2 import make_prism
 from range_service.horizon.trail import Trail
 
-DEFAULTS = {"trail": {"window_ms": 5000, "keep_revisions": 8}, "lanes": LANE_DEFAULTS}
+DEFAULTS = {"trail": {"window_ms": 5000, "keep_revisions": 8}, "lanes": LANE_DEFAULTS, "prism": PRISM_DEFAULTS}
 
 
 class HorizonObserver:
     def __init__(self, agent_id: str, body: dict[str, Any], zones: list[dict[str, Any]] | None = None,
-                 config: dict[str, Any] | None = None) -> None:
+                 config: dict[str, Any] | None = None, expressions: dict[str, Any] | None = None) -> None:
         cfg = config or DEFAULTS
         self.agent_id = agent_id
         self.config = cfg
         self.zones = list(zones or [])
-        self.anchor = Anchor(body)
+        self.anchor = Anchor(body, expressions)
         self.trail = Trail(cfg["trail"]["window_ms"], cfg["trail"]["keep_revisions"])
         self.inputs: list[dict[str, Any]] = []
         self.cuts: list[dict[str, Any]] = []
@@ -41,6 +43,8 @@ class HorizonObserver:
         self.wall_us: list[int] = []             # ... and its elapsed time on the high-resolution clock (D-170)
         self.sent: dict[str, dict[str, Any]] = {}
         self.lanes = Lanes(body, cfg.get("lanes") or LANE_DEFAULTS)   # G5c (D-160 to D-163): L1-L5, in shadow
+        prism_cfg = cfg.get("prism") or PRISM_DEFAULTS
+        self.prism = make_prism(agent_id, prism_cfg) if prism_cfg["mode"] == "SHADOW" else None   # S2-4 (D-196): L6 Q-A, in shadow
         self.now_ms = 0
 
     # ---------- inputs ----------
@@ -64,6 +68,8 @@ class HorizonObserver:
             self.trail.set_situation(self.now_ms, zone=zone)
         if self.lanes is not None:
             self.lanes.on_packet(packet, self)
+        if self.prism is not None:
+            self.prism.on_packet(packet, {"partner": self.trail.situation["partner"]})
 
     def on_sent(self, request: dict[str, Any]) -> None:
         self.sent[request["action_request_id"]] = request
@@ -111,6 +117,7 @@ class HorizonObserver:
         rec.update(self.trail.cut(t0))
         if self.lanes is not None:
             rec.update(self.lanes.cut(t0, self, rec, consume=True, triggers=list(triggers or [])))
+        self._add_prism(rec)
         self.cuts.append(rec)
         return rec
 
@@ -120,7 +127,12 @@ class HorizonObserver:
         rec.update(self.trail.cut(t0))
         if self.lanes is not None:
             rec.update(self.lanes.cut(t0, self, rec, consume=False))
+        self._add_prism(rec)
         return rec
+
+    def _add_prism(self, rec: dict[str, Any]) -> None:
+        if self.prism is not None:
+            rec.setdefault("layers", {})["L6_prism"] = self.prism.layer()
 
     # ---------- replay ----------
 

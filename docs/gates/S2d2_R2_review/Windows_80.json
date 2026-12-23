@@ -1,0 +1,138 @@
+{
+ "allow_load": false,
+ "checklist_id": "S2D2_REPAIR",
+ "counts": {
+  "BLOCKED": 0,
+  "FAIL": 0,
+  "INCONCLUSIVE": 0,
+  "NOT RUN": 1,
+  "PASS": 5
+ },
+ "head_sha": "bb054eefd1b2f2a2d0e4ea24b29ae9d41582854c",
+ "items": [
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "controls",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 2.1,
+   "status": "PASS",
+   "title": "The instrument catches a leak, a missing record and hindsight; every arm is free of them"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "results",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 1.1,
+   "status": "PASS",
+   "title": "Every arm on every episode reproduces exactly"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "tests",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 17.2,
+   "status": "PASS",
+   "title": "The repair tests and the frozen v2 reader's"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    },
+    {
+     "criterion": "integrity.valid eq True",
+     "holds": true,
+     "value": true
+    }
+   ],
+   "exit": 0,
+   "id": "recorded",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": "runs\\review_S2D2_REPAIR_recorded_20261222_143208",
+   "seconds": 23.7,
+   "status": "PASS",
+   "title": "A fresh SB-15 run on honest senses, replayed exactly, then read by every arm offline"
+  },
+  {
+   "checks": [
+    {
+     "criterion": "exit == 0",
+     "holds": true,
+     "value": 0
+    }
+   ],
+   "exit": 0,
+   "id": "check",
+   "kind": "AUTO",
+   "reason": "",
+   "report": {},
+   "run_dir": null,
+   "seconds": 1202.4,
+   "status": "PASS",
+   "title": "Every check, for this branch and the v2 candidate it contains"
+  },
+  {
+   "id": "owner",
+   "kind": "OWNER",
+   "look_for": "Run tools/repair_report.py --trace hey/A, hey/B, hey/C, long/called, long/other_robot and d08/corrected. Do the contextual moves look like the robot you want? S2d2_REPAIR.md \u00a77 has the questions. Nothing here approves a live behaviour.",
+   "reason": "for the owner",
+   "status": "NOT RUN",
+   "title": "The owner's reading"
+  }
+ ],
+ "preconditions": {
+  "at_sha": {
+   "ok": true,
+   "why": ""
+  },
+  "clean": {
+   "ok": true,
+   "why": ""
+  },
+  "godot": {
+   "ok": true,
+   "why": ""
+  },
+  "local_sockets": {
+   "ok": true,
+   "why": ""
+  }
+ },
+ "reviewed_sha": "HEAD",
+ "stamp": "20261222_143208",
+ "title": "Conversational repair, offline: the instrument, its results, a recorded run"
+}

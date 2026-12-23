@@ -1,0 +1,30 @@
+{
+ "set": "prism_pairs_v1",
+ "committed": "before any arm was run on it (2026-12-22)",
+ "fingerprint": "de7afa5b367dd5a73438d128bfb2b903708f35fcec332f737536818bf2a151ab",
+ "selection": {
+  "arms": [
+   "C",
+   "P-",
+   "Pctx"
+  ],
+  "must": {
+   "abstain_clear_positive_max": 0.2,
+   "ambiguous_held_min": 0.7,
+   "effective_miss": "no worse than A0",
+   "old_development_scenes": "no gate lost on prism_dev_v2 and the frozen dev split"
+  },
+  "then": [
+   "lowest false engagement on clear negatives",
+   "then fewest clear bids missed",
+   "then the simpler arm (C, P-, Pctx)"
+  ],
+  "if_none_meets_must": "keep C, and say so",
+  "report_always": [
+   "counts by kind, layout and status",
+   "paired gains and regressions against C",
+   "who was named",
+   "group lines apart (reads_v6 does not score them)"
+  ]
+ }
+}

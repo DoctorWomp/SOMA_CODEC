@@ -1,0 +1,48 @@
+{
+ "from": "results_v2.json (bb054ee)",
+ "to": "results_v3.json",
+ "steps": [
+  {
+   "correction": "nothing from later",
+   "why": "X's own acts are filtered by time before the latest is taken; the prefix check cuts every input that varies with time",
+   "changed": {},
+   "totals": {}
+  },
+  {
+   "correction": "people who speak at once",
+   "why": "one order from what was heard, one visible move for all who called in the same moment, no interruption for either of a tie, unplaced voices told apart by where they came from",
+   "changed": {},
+   "totals": {}
+  },
+  {
+   "correction": "credit by line",
+   "why": "an answer counts for the line it is about, and for others only when the arm says it covers them",
+   "changed": {},
+   "totals": {}
+  },
+  {
+   "correction": "what a line does is a label",
+   "why": "scoring reads the evaluator's label; the arm's word rule needs a request, not the word",
+   "changed": {},
+   "totals": {}
+  },
+  {
+   "correction": "a line taken back",
+   "why": "its obligation goes with it, and leaves the denominator",
+   "changed": {},
+   "totals": {}
+  },
+  {
+   "correction": "one fault is one fault",
+   "why": "a timeout on one line no longer skips the others in its packet",
+   "changed": {},
+   "totals": {}
+  },
+  {
+   "correction": "said plainly",
+   "why": "a stop obeyed in silence is not a stop ignored; interruptions say whether a sign came first; overlaps say who began and how long",
+   "changed": {},
+   "totals": {}
+  }
+ ]
+}
