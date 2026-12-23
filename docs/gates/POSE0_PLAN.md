@@ -2,7 +2,7 @@
 
 **2026-12-22 · PROPOSED · nothing built.** It approves nothing and changes no code, contract, sensor, rig or decision number.
 Checked against main `2903260`. It joins E2 and E3 ([G5_SPRINT2_PLAN](G5_SPRINT2_PLAN.md) §6, §10.3), [VIS0_PLAN](VIS0_PLAN.md), SB-16 and
-the temporal plan (#76). It works inside D-54 (pose is presentation), D-56 and D-72 (the head is world state).
+the temporal plan (#76). **Level P0, head and torso, is worked out in [POSE0_P0_HEAD_TORSO.md](POSE0_P0_HEAD_TORSO.md)** (2026-12-23). It works inside D-54 (pose is presentation), D-56 and D-72 (the head is world state).
 
 ## 1. In one paragraph
 
@@ -123,8 +123,8 @@ with whatever effector the body has, so an articulated hand becomes one more opt
 
 ## 8. Order, each a separate approval
 
-1. Fix ANCHOR's gesture timing (two small bugs; passive layer).
-2. A scene whose staged turn holds, with a check from the speaker's own pose.
+1. Fix ANCHOR's gesture timing (two small bugs; passive layer). *Draft open, D-203.*
+2. A scene whose staged turn holds, with a check from the speaker's own pose. *Draft open, D-204 (SB-17).*
 3. The kinematic function for every body, with its evaluator record. No sensor.
 4. **P0 as an observation**, behind an opt-in condition: heading with an uncertainty that grows with distance and occlusion. This is the
    facing evidence whose design was approved.
