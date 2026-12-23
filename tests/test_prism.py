@@ -130,7 +130,8 @@ def test_nothing_outside_horizon_and_the_evaluator_reads_prism():
     allowed = {"range_service/horizon/observer.py", "range_service/horizon/prism.py", "range_service/horizon/replay.py",
                "range_service/eval/prism_corpus.py", "range_service/eval/prism_eval.py",
                "range_service/horizon/prism_v1.py", "range_service/eval/prism_dev.py", "range_service/eval/prism_pairs.py",
-               "range_service/horizon/prism_v2.py"}      # D-197, D-198
+               "range_service/horizon/prism_v2.py",      # D-197, D-198
+               "range_service/eval/repair.py"}           # D-199: evaluator-only; tests/test_repair.py shows no run imports it
     for path in (ROOT / "range_service").rglob("*.py"):
         rel = path.relative_to(ROOT).as_posix()
         if rel in allowed:
