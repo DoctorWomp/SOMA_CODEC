@@ -82,7 +82,17 @@ Four things are kept apart: the speaker's private plan, the sound that was made,
 - **Quiet has to be heard.** A lost or unusable sample ends the count. Holding the world adds nothing.
 - **Words may be corrected** (append, replace, retract, by span and revision). Repeats are harmless, conflicting copies are refused in any order, early revisions wait, and what was known earlier never changes.
 - **The visitor:** Enter speaks the line at a set pace, a second Enter answers `BUSY` and keeps the draft, Stop cuts the line. Another avatar's packets are equal to those of a scripted speaker with the same line.
-- **Which key:** I propose **F5**. It is free in the game window, types nothing and moves no caret. F9 is also free, but some input methods use F6 to F10. It should be remappable and also a button. Not built: no live change in this draft.
+- **Which key: Esc** (the owner, 2026-12-23): one key that puts you back to a clean start, needs no F keys, and is the one a person reaches for. One press leaves the chat box *and* cuts the line being said. Not built: no live change in this draft.
+
+  | When you press Esc | Today | With this decision |
+  |---|---|---|
+  | your avatar is speaking | nothing to do with speech | stops the line, leaves the chat box, closes the gesture menu; the mouse goes on looking |
+  | in the chat box, not speaking | leaves it | the same |
+  | gesture menu open, not speaking | closes it | the same |
+  | walking, not speaking | frees the cursor | the same |
+
+  **Proposed, to settle the one clash:** while you speak, Esc does not also free the cursor, or cutting a line would take your view away in the middle of a conversation. Tab frees it at any time. An unsent draft is kept. If an input method is composing a word, its own Esc comes first. A Stop button stays on screen beside the key.
+- **Key settings (the owner's wish, for later):** an options menu for choosing keys, with this as the default. Several keys are written into the code today (Enter, G, Tab, Esc) and would first have to move to Godot's input map.
 
 ### Stopping while speaking
 
@@ -120,5 +130,7 @@ See it: `uv run python tools/speech_replay.py --replay --html replay.html`, then
 **To decide before the private run:** require timing-only, and STREAM better than it (points 4 and 8)? What to do if few cuts differ (point 2)?
 
 ## 7. Next, if the owner agrees
+
+**The owner has seen both replay pages and finds them good (2026-12-23).** That approves how they look, no live behaviour.
 
 The private GC-01 pilot on this frozen protocol; then an opt-in world condition. **Nothing after this draft is started.**

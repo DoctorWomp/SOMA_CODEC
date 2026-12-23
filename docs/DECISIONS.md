@@ -204,7 +204,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
 | D-205 | CT-0A: a read-only timeline of one observer's recording, with whole-text delivery and estimated ends named | PROPOSED (2026-12-23) |
-| D-206 | SPEECH-0: speech unfolds in time, offline: plan, sound, evidence and notes kept apart; a possible stop is held, then settled | PROPOSED (2026-12-23); the visitor's Enter and Stop decided (owner, 2026-12-23) |
+| D-206 | SPEECH-0: speech unfolds in time, offline: plan, sound, evidence and notes kept apart; a possible stop is held, then settled | PROPOSED (2026-12-23); the visitor's Enter and Esc decided (owner, 2026-12-23) |
 | D-207 | GC-01: words as they are said against the same words in batches, frozen before any reader | PROPOSED (2026-12-23) |
 
 ---
@@ -2281,14 +2281,15 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Tests:** `tests/test_speech_timeline.py`.
 
 ## D-206 — SPEECH-0: speech unfolds in time (offline)
-**Status:** PROPOSED (2026-12-23); one part decided by the owner (2026-12-23): after Enter a visitor's typed line plays at a natural pace, and a key cuts it short; typing stays private. [§4](gates/G5_CT0A_SPEECH0.md).
+**Status:** PROPOSED (2026-12-23); one part decided by the owner (2026-12-23): after Enter a visitor's typed line plays at a natural pace, and a key (Esc) cuts it short; typing stays private. [§4](gates/G5_CT0A_SPEECH0.md).
 
 - **Kept apart:** the private plan, the sound made, one listener's evidence, the evaluator's notes. A listener's packet never says that a line finished, paused, was cut off or will go on, and carries no punctuation, length or word count. A cut and an ending with the same words are equal packets.
 - **Quiet** is counted from valid samples only. A lost or unusable sample ends the count.
 - **Corrections** by span and revision: append, replace, retract; repeats harmless, conflicts refused in any order, early revisions wait, earlier views never change.
 - **Stopping:** a fast rule without a language model. A possible stop is a reversible hold at once (the end of the word, at most 200 ms) and becomes a stop when quiet follows. Orders name the utterance they are for, so a late one cannot revive a cut line.
 - **The log** keeps only what was said, with the real stop time; a broken-off word is never completed.
-- **Not built:** any live change. F5 is proposed for Stop.
+- **The key is Esc** (owner, 2026-12-23): one press leaves the chat box and cuts the line being said. Proposed with it: while the avatar speaks, Esc does not also free the cursor (Tab does); an unsent draft is kept. Otherwise Esc does what it does today. An options menu for keys is wanted later.
+- **Not built:** any live change.
 - **Tests:** `tests/test_speech0.py`; results `tests/fixtures/speech/results_v1.json`.
 
 ## D-207 — GC-01: does getting words as they are said help to foresee that a pause is not the end?
