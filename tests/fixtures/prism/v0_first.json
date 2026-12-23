@@ -1,0 +1,101 @@
+{
+ "dev": {
+  "policy": "prism_eval_v1",
+  "scorer": "reads_v6",
+  "verdict": "PASS",
+  "reasons": [],
+  "gates": {
+   "coverage": true,
+   "false_engagement": true,
+   "abstain_clear_positive": true,
+   "ambiguous_held_open": true,
+   "effective_miss_vs_a0": true
+  },
+  "lines": {
+   "clear_positive": 30,
+   "clear_negative": 72,
+   "ambiguous": 54,
+   "to_group": 24,
+   "unrated": 0
+  },
+  "scenes": {
+   "clear_positive": 15,
+   "clear_negative": 30,
+   "ambiguous": 27,
+   "to_group": 12,
+   "unrated": 0
+  },
+  "unique_opportunities": 180,
+  "read_status": {
+   "READ": 156
+  },
+  "coverage": 1.0,
+  "false_engagement": 0.0,
+  "false_engagement_upper95": 0.040754,
+  "effective_miss": 0.0,
+  "effective_miss_split": {
+   "wrong_commitment": 0,
+   "explicit_abstention": 0,
+   "absent": 0
+  },
+  "abstain_clear_positive": 0.0,
+  "ambiguous_held_open": 1.0,
+  "a0_effective_miss": 0.6,
+  "rules_version": "prism_rules_v0",
+  "failures": []
+ },
+ "heldout": {
+  "policy": "prism_eval_v1",
+  "scorer": "reads_v6",
+  "verdict": "FAIL",
+  "reasons": [],
+  "gates": {
+   "coverage": true,
+   "false_engagement": false,
+   "abstain_clear_positive": true,
+   "ambiguous_held_open": true,
+   "effective_miss_vs_a0": true
+  },
+  "lines": {
+   "clear_positive": 26,
+   "clear_negative": 72,
+   "ambiguous": 58,
+   "to_group": 24,
+   "unrated": 0
+  },
+  "scenes": {
+   "clear_positive": 13,
+   "clear_negative": 30,
+   "ambiguous": 29,
+   "to_group": 12,
+   "unrated": 0
+  },
+  "unique_opportunities": 180,
+  "read_status": {
+   "READ": 156
+  },
+  "coverage": 1.0,
+  "false_engagement": 0.055556,
+  "false_engagement_upper95": 0.122635,
+  "effective_miss": 0.0,
+  "effective_miss_split": {
+   "wrong_commitment": 0,
+   "explicit_abstention": 0,
+   "absent": 0
+  },
+  "abstain_clear_positive": 0.0,
+  "ambiguous_held_open": 1.0,
+  "a0_effective_miss": 0.538462,
+  "rules_version": "prism_rules_v0",
+  "failures": [
+   {
+    "scene": "heldout:group_talk:0",
+    "kind": "FALSE_ENGAGEMENT",
+    "intent": "TO_OTHER",
+    "candidate": "TO_ME",
+    "strength": "LEAN",
+    "lines": 4
+   }
+  ]
+ }
+}

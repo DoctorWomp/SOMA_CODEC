@@ -1,0 +1,347 @@
+{
+  "probes": {
+    "Can you hear me?": [
+      {
+        "at": 1000,
+        "basis": [
+          "asks_you",
+          "company"
+        ],
+        "candidate": "TO_OTHER",
+        "event": "evt_000001",
+        "other": "anon_bbbb2",
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010000",
+          "obs_010001"
+        ]
+      }
+    ],
+    "Is the robot ready?": [
+      {
+        "at": 1000,
+        "basis": [
+          "company",
+          "named_robot"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "HELD_OPEN",
+        "support": [
+          "obs_010002"
+        ]
+      }
+    ],
+    "Robot, can you print a ticket?": [
+      {
+        "at": 1000,
+        "basis": [
+          "company",
+          "named_robot"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "HELD_OPEN",
+        "support": [
+          "obs_010002"
+        ]
+      }
+    ],
+    "different_packets": [
+      {
+        "at": 1000,
+        "basis": [
+          "alone_near",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010000",
+          "obs_010001"
+        ]
+      }
+    ],
+    "duplicate": [
+      {
+        "at": 1000,
+        "basis": [
+          "alone_near",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010000",
+          "obs_010001"
+        ]
+      },
+      {
+        "at": 1000,
+        "basis": [
+          "alone_near",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010000",
+          "obs_010002"
+        ]
+      }
+    ],
+    "gap_1.99": [
+      {
+        "at": 1000,
+        "basis": [
+          "asks_you",
+          "company"
+        ],
+        "candidate": "TO_OTHER",
+        "event": "evt_000001",
+        "other": "anon_bbbb2",
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010000",
+          "obs_010001"
+        ]
+      }
+    ],
+    "gap_2.01": [
+      {
+        "at": 1000,
+        "basis": [
+          "alone_in_view",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010000",
+          "obs_010002"
+        ]
+      }
+    ],
+    "gap_2.19": [
+      {
+        "at": 1000,
+        "basis": [
+          "alone_in_view",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010000",
+          "obs_010002"
+        ]
+      }
+    ],
+    "initial_yaw_0.0": [
+      {
+        "at": 1000,
+        "basis": [
+          "alone_near",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000002",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010001",
+          "obs_010002"
+        ]
+      },
+      {
+        "at": 6000,
+        "basis": [
+          "alone_near",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_060000",
+          "obs_060002"
+        ]
+      }
+    ],
+    "initial_yaw_0.9": [
+      {
+        "at": 1000,
+        "basis": [
+          "alone_near",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000002",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010001",
+          "obs_010002"
+        ]
+      },
+      {
+        "at": 6000,
+        "basis": [
+          "alone_near",
+          "asks_you",
+          "turns_with"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "HELD_OPEN",
+        "support": [
+          "obs_060000",
+          "obs_060002"
+        ]
+      }
+    ],
+    "mirror_-1": [
+      {
+        "at": 1000,
+        "basis": [
+          "calls_a_name",
+          "company"
+        ],
+        "candidate": "TO_OTHER",
+        "event": "evt_000001",
+        "other": "anon_cccc3",
+        "revision": 0,
+        "strength": "COMMIT",
+        "support": [
+          "obs_010000",
+          "obs_010001",
+          "obs_010002",
+          "obs_010003"
+        ]
+      }
+    ],
+    "mirror_1": [
+      {
+        "at": 1000,
+        "basis": [
+          "calls_a_name",
+          "company"
+        ],
+        "candidate": "TO_OTHER",
+        "event": "evt_000001",
+        "other": "anon_cccc3",
+        "revision": 0,
+        "strength": "COMMIT",
+        "support": [
+          "obs_010000",
+          "obs_010001",
+          "obs_010002",
+          "obs_010003"
+        ]
+      }
+    ],
+    "single": [
+      {
+        "at": 1000,
+        "basis": [
+          "alone_near",
+          "asks_you"
+        ],
+        "candidate": "TO_ME",
+        "event": "evt_000001",
+        "other": null,
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_010000",
+          "obs_010001"
+        ]
+      }
+    ],
+    "stale_False": [
+      {
+        "at": 2000,
+        "basis": [
+          "asks_you",
+          "company"
+        ],
+        "candidate": "TO_OTHER",
+        "event": "evt_000001",
+        "other": "anon_bbbb2",
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_020000",
+          "obs_020001"
+        ]
+      }
+    ],
+    "stale_True": [
+      {
+        "at": 2000,
+        "basis": [
+          "asks_you",
+          "company"
+        ],
+        "candidate": "TO_OTHER",
+        "event": "evt_000001",
+        "other": "anon_bbbb2",
+        "revision": 0,
+        "strength": "LEAN",
+        "support": [
+          "obs_020000",
+          "obs_020001"
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "complete": {
+      "cuts": 1,
+      "match": true,
+      "observers": 1,
+      "problems": []
+    },
+    "empty": {
+      "cuts": 1,
+      "match": false,
+      "observers": 1,
+      "problems": [
+        "PRISM: 0 revisions recorded, 1 rebuilt, not identical"
+      ]
+    },
+    "missing": {
+      "cuts": 1,
+      "match": true,
+      "observers": 1,
+      "problems": []
+    }
+  }
+}

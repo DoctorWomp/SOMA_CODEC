@@ -1,0 +1,839 @@
+{
+  "original": {
+    "gap_ms": 300,
+    "review_ms": 2000,
+    "expire_ms": 6000,
+    "due_ms": 4000,
+    "own_ms": 1500,
+    "long_turn_ms": 5000,
+    "break_after_ms": 3000
+  },
+  "control": {
+    "arm": "contextual",
+    "n_episodes": 34,
+    "late": 5,
+    "bids": 42,
+    "spoken": 55,
+    "starts_during": 0,
+    "any_overlap": 2,
+    "intentional": 0,
+    "wrong": 0,
+    "return": 24,
+    "owed": 24,
+    "episodes_with_overlap": {
+      "d08/corrected": [
+        [
+          2600,
+          "ANSWER",
+          900
+        ]
+      ],
+      "d13/early": [
+        [
+          2600,
+          "ANSWER",
+          600
+        ]
+      ]
+    }
+  },
+  "grid": [
+    {
+      "floor_ms": 4000,
+      "wait_ms": 2000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            6000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/called": [
+          [
+            6000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/twice": [
+          [
+            6000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            6000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 4000,
+      "wait_ms": 3000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "long/called": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "long/twice": [
+          [
+            7000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 4000,
+      "wait_ms": 3500,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "long/called": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "long/twice": [
+          [
+            7500,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 4000,
+      "wait_ms": 4000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 5,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 1,
+      "any_overlap": 3,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "long/twice": [
+          [
+            8000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 5000,
+      "wait_ms": 2000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            6000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/called": [
+          [
+            6000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/twice": [
+          [
+            6000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            6000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 5000,
+      "wait_ms": 3000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "long/called": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "long/twice": [
+          [
+            7000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 5000,
+      "wait_ms": 3500,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "long/called": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "long/twice": [
+          [
+            7500,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 5000,
+      "wait_ms": 4000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 5,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 1,
+      "any_overlap": 3,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "long/twice": [
+          [
+            8000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 6000,
+      "wait_ms": 2000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "long/called": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "long/twice": [
+          [
+            7000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 6000,
+      "wait_ms": 3000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "long/called": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "long/twice": [
+          [
+            7000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            7000,
+            "BREAK_IN",
+            1000
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 6000,
+      "wait_ms": 3500,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 2,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 4,
+      "any_overlap": 6,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "d07/named": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "long/called": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "long/twice": [
+          [
+            7500,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "long/other_robot": [
+          [
+            7500,
+            "BREAK_IN",
+            500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 6000,
+      "wait_ms": 4000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 5,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 1,
+      "any_overlap": 3,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "long/twice": [
+          [
+            8000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 7000,
+      "wait_ms": 2000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 5,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 1,
+      "any_overlap": 3,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "long/twice": [
+          [
+            8000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 7000,
+      "wait_ms": 3000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 5,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 1,
+      "any_overlap": 3,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "long/twice": [
+          [
+            8000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 7000,
+      "wait_ms": 3500,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 5,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 1,
+      "any_overlap": 3,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "long/twice": [
+          [
+            8000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    },
+    {
+      "floor_ms": 7000,
+      "wait_ms": 4000,
+      "arm": "breaks_in",
+      "n_episodes": 34,
+      "late": 5,
+      "bids": 42,
+      "spoken": 56,
+      "starts_during": 1,
+      "any_overlap": 3,
+      "intentional": 4,
+      "wrong": 1,
+      "return": 24,
+      "owed": 24,
+      "episodes_with_overlap": {
+        "long/twice": [
+          [
+            8000,
+            "BREAK_IN",
+            1500
+          ]
+        ],
+        "d08/corrected": [
+          [
+            2600,
+            "ANSWER",
+            900
+          ]
+        ],
+        "d13/early": [
+          [
+            2600,
+            "ANSWER",
+            600
+          ]
+        ]
+      }
+    }
+  ]
+}

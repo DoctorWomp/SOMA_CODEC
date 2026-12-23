@@ -57,8 +57,10 @@ import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -226,6 +228,48 @@ def llama_missing(labels: list[str]) -> str | None:
     return None
 
 
+def _end_tree(p: subprocess.Popen) -> None:
+    """End a command and everything it started (``uv run python`` is two processes)."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        p.kill()
+        p.wait(timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def run_bounded(cmd: list[str], timeout_s: int) -> tuple[int | None, str]:
+    """(exit code, output); the code is None when it could not start or ran past its limit (the output says which).
+
+    The limit holds for the whole command (FN-34). ``subprocess.run`` ends only the direct child and then, on Windows,
+    reads its pipe with no limit until a grandchild that still holds it exits. So: output to a file, never a pipe, and
+    at the limit the whole tree ends."""
+    with tempfile.TemporaryFile() as log:
+        try:
+            p = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                 start_new_session=os.name != "nt")
+        except OSError as exc:
+            return None, f"could not start: {exc}\n"
+        note, code = "", None
+        try:
+            code = p.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            _end_tree(p)
+            note = f"timed out after {timeout_s} s\n"
+        except BaseException:                     # Ctrl+C: leave nothing running
+            _end_tree(p)
+            raise
+        log.seek(0)
+        return code, log.read().decode("utf-8", "replace").replace("\r\n", "\n") + note
+
+
 def check_precondition(name: str, p: dict[str, Any], allow_load: bool, cache: dict[str, Any]) -> dict[str, Any]:
     """{"ok": bool, "why": str, "load": bool} for one precondition (cached per run of the checklist)."""
     if name in cache:
@@ -248,12 +292,9 @@ def check_precondition(name: str, p: dict[str, Any], allow_load: bool, cache: di
         res = {"ok": ok, "why": "" if ok else "no display: a windowed item cannot run here", "load": False}
     elif kind == "command_ok":
         cmd = [_fill(str(x), {}) for x in p.get("command") or []]
-        try:
-            code = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=int(p.get("timeout_s", 300))).returncode
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            code, cmd = -1, [str(exc)]
-        res = {"ok": code == 0, "why": "" if code == 0 else f"{p.get('what', ' '.join(cmd))} failed (exit {code})",
-               "load": False}
+        code, out = run_bounded(cmd, int(p.get("timeout_s", 300)))
+        how = f"exit {code}" if code is not None else out.strip().splitlines()[-1]
+        res = {"ok": code == 0, "why": "" if code == 0 else f"{p.get('what', ' '.join(cmd))} failed ({how})", "load": False}
     elif kind == "llama_ready":
         why = llama_missing([str(x) for x in p.get("models") or ["F3", "N3"]])
         res = {"ok": not why, "why": why or "", "load": False}
@@ -471,14 +512,7 @@ def run_item(it: dict[str, Any], values: dict[str, str], evidence: Path, local: 
     # folder, say); the item's exit is the first non-zero one, and a failed step stops the rest.
     code, out = 0, ""
     for step in [cmd] + [[_fill(str(x), values) for x in c] for c in (it.get("then") or [])]:
-        try:
-            p = subprocess.run(step, cwd=REPO, capture_output=True, text=True, timeout=int(it.get("timeout_s", 1800)),
-                               encoding="utf-8", errors="replace")
-            step_code, step_out = p.returncode, (p.stdout or "") + (p.stderr or "")
-        except subprocess.TimeoutExpired as exc:
-            step_code, step_out = None, f"timed out after {exc.timeout} s"
-        except OSError as exc:
-            step_code, step_out = None, f"could not start: {exc}"
+        step_code, step_out = run_bounded(step, int(it.get("timeout_s", 1800)))
         out += step_out
         if step_code != 0:
             code = step_code
