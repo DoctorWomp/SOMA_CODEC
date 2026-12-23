@@ -1,0 +1,8 @@
+# SB-04 with P4 possession, released on evidence (D-200). Until 34.0 s it is sb04_possess.jsonl, step for step, which
+# stays as the fixed-time control. The body is handed back from 34.0 s once Robot R has answered the person's question,
+# and at 37.0 s at the latest, before the tape's "Great, thanks. Bye!" at 38 s. No answer by then fails the check.
+{"at_s": 27.0, "console": "possess visitor_x"}
+{"at_s": 27.5, "drive": {"op": "look_at_avatar", "avatar": "robot_r"}}
+{"at_s": 28.5, "console": "speak Sorry, one more thing: where is the cafe?"}
+{"at_s": 31.0, "console": "gesture WAVE"}
+{"at_s": 34.0, "console": "release", "after_reply": "robot_r", "no_later_than_s": 37.0}

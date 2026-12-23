@@ -510,6 +510,8 @@ func _on_possession_changed(avatar_id: String) -> void:
 
 ## Tests (D-127): a Director's session from a file, one JSON object per line: {"at_s", "console": LINE}
 ## types a console line; {"at_s", "drive": {op...}} drives the possessed body with a participant-script step.
+## D-200: a step with "after_reply": AVATAR and "no_later_than_s" waits, from its at_s, until AVATAR has answered the
+## possessed body's last line, and at the latest until no_later_than_s. The steps after it wait with it.
 func _load_director_script(path: String) -> void:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
@@ -531,7 +533,11 @@ func _play_director_script() -> void:
 		return
 	var now_ms := SimClock.ms_at(world.clock.tick - scenario_player.start_tick)
 	while not _director_script.is_empty() and now_ms >= int(float(_director_script[0]["at_s"]) * 1000.0):
-		var step: Dictionary = _director_script.pop_front()
+		var step: Dictionary = _director_script[0]
+		if step.has("after_reply") and not world.director.has_replied(String(step["after_reply"])) \
+				and now_ms < int(float(step.get("no_later_than_s", step["at_s"])) * 1000.0):
+			return
+		_director_script.pop_front()
 		if step.has("console") and director_panel != null:
 			director_panel.say(director_panel.run(String(step["console"])))
 		elif step.has("drive") and possession_driver != null:

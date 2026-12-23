@@ -430,7 +430,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  {scripts} GDScript files compiled with no errors or warnings")
 
     repeat = _int_option(args, "--repeat", 1)
-    load_procs = _start_cpu_load(_int_option(args, "--cpu-load", 0))
+    global DELIBERATE_LOAD
+    DELIBERATE_LOAD = _int_option(args, "--cpu-load", 0)
+    load_procs = _start_cpu_load(DELIBERATE_LOAD)
     try:
         for attempt in range(1, repeat + 1):
             if repeat > 1:
@@ -904,9 +906,9 @@ def g4c2_specs() -> tuple[dict[str, dict], dict[str, dict]]:
                         "participant": {"as": "visitor_x", "entry": "INCOGNITO", "script": "sb12_join_reveal.jsonl",
                                         "join_at": 8}}
     # D-127: the Director possesses Visitor X after it talked with Robot R, asks a question in its body, waves,
-    # and hands it back.
+    # and hands it back once Robot R has answered (D-200; sb04_possess.jsonl is the fixed-time original).
     first["SB04_possess"] = {"scenario": "SB04_POLITE_BID", "model": "fake", "mode": "LIVE", "weight": 3,
-                             "viewer": "closed", "director": "sb04_possess.jsonl"}
+                             "viewer": "closed", "director": "sb04_possess_reply.jsonl"}
     # D-128: the committed tape (captured from a scripted SB-12 run) replayed in SB-04, stepped, twice.
     for name in ("SB04_tape_a", "SB04_tape_b"):
         first[name] = {"scenario": "SB04_POLITE_BID", "model": "fake", "tape": {"id": "sb12_scripted_visit", "as": "visitor_x"}}
@@ -962,6 +964,16 @@ def g4c2_checks(results: dict) -> tuple[list[str], str]:
     problems += p3_problems
     notes.append(p3_note)
     p4_problems, p4_note = possession_checks(results["SB04_possess"])
+    if p4_problems:
+        # D-200: CI once lost the run folder of a failed possession; its typed chain is printed and kept.
+        try:
+            from range_service.eval.possession import read_run
+            chain = read_run(results["SB04_possess"].run_dir, "visitor_x", expected="cafe")
+            for line in possession_timeline(chain):
+                print(f"        SB04_possess  {line}")
+            p4_problems.append(f"SB04_possess: diagnostic kept in {keep_diagnostic('SB04_possess', chain).relative_to(REPO).as_posix()}")
+        except Exception as exc:                          # the diagnostic never hides the failure itself
+            p4_problems.append(f"SB04_possess: no diagnostic ({type(exc).__name__}: {exc})")
     problems += p4_problems
     notes.append(p4_note)
     p5_problems, p5_note = tape_checks(results)
@@ -1534,10 +1546,72 @@ def tape_checks(results: dict) -> tuple[list[str], str]:
                       f"{(a.journal_sha256 or '')[:12]} x2, lines journaled REPLAY_TAPE, no agent metrics for it")
 
 
+# Set by --cpu-load: a run slowed on purpose reports a late answer, a run that is not fails on one (D-200).
+DELIBERATE_LOAD = 0
+# What a passing suite could not test this time. Printed with the results: never a pass, never hidden (D-200).
+NOT_TESTED: list[str] = []
+
+
+def possession_chain(chain: dict, loaded: bool) -> tuple[list[str], str]:
+    """D-200: the answer, the agent's own memory and the later prompts, each on its own evidence (eval/possession.py).
+    No answer while the body is possessed, a line lost at the handover, a line missing from a prompt that should show it
+    and a missing record always fail. An answer after the original fixed release (34 s) or no eligible later decision fails
+    too, unless the machine was slowed on purpose: then it is said, and the prompt question is left NOT TESTED."""
+    problems: list[str] = []
+    if "error" in chain:
+        return [f"no possession to read: {chain['error']}"], chain["error"]
+    rep, got, inc = chain["reply"], chain.get("acquired"), chain.get("inclusion")
+    if rep["verdict"] == "NOT_ANSWERED":
+        why = [c["why"] for c in rep["candidates"]] or ["no line at all"]
+        problems.append(f"Robot R did not answer the person's question while the body was possessed (its later lines: {why[:4]})")
+    late = rep["verdict"] == "ANSWERED_LATE"
+    said = f"Robot R's answer {rep['verdict'].replace('_', ' ')} at {rep['reply_ms']} ms (asked {(rep['question'] or {}).get('at_ms')}, " \
+           f"delivered {(rep['delivered'] or {}).get('at_ms')}, the original release {rep['fixed_release_ms']})"
+    if late and not loaded:
+        problems.append(f"{said}: a latency regression, this machine was not slowed on purpose")
+    if chain["wave_ms"] is None or (chain["next_own_line_ms"] or 10**9) <= rep["release_ms"]:
+        problems.append(f"the order broke: wave {chain['wave_ms']}, release {rep['release_ms']}, the tape's goodbye {chain['next_own_line_ms']}")
+    if got is None or inc is None:
+        return problems + ["the person's question was never said"], said
+    if not got["handed_over"] or not got["remembered"]:
+        problems.append(f"the line its body said was lost at the handover: {got}")
+    if inc["status"] in ("MISSING", "INTEGRITY"):
+        problems.append(f"the line in Visitor X's later prompts: {inc['status']} "
+                        f"{[(d['at_ms'], d['tier'], d['why'], d['line']) for d in inc['decisions']][:4]}")
+    if inc["status"] == "NOT_TESTED":
+        what = (f"SB04_possess: whether a later prompt shows the line: no eligible decision "
+                f"{[(d['at_ms'], d['tier'], d['why']) for d in inc['decisions']][:4]}; covered without a run by tests/test_possession_chain.py")
+        if loaded:
+            NOT_TESTED.append(what)
+        else:
+            problems.append(what.removeprefix("SB04_possess: "))
+    if late and loaded:
+        NOT_TESTED.append(f"SB04_possess: LATE under load: {said}")
+    return problems, f"{said}; its own memory holds the line; later prompts that should show it: {inc['status']} ({inc['eligible']} eligible)"
+
+
+def possession_timeline(chain: dict) -> list[str]:
+    """The diagnostic as lines for a CI log: times, ids and codes, no words."""
+    rep = chain.get("reply")
+    if rep is None:
+        return [str(chain)]
+    rows = [(rep["takeover_ms"], "taken over"), (rep["fixed_release_ms"], "the original release would be here"), (rep["release_ms"], "released")]
+    rows += [((rep["question"] or {}).get("at_ms"), "the question is said"), ((rep["delivered"] or {}).get("at_ms"), "delivered to Robot R"),
+             (chain["wave_ms"], "the wave"), (chain["next_own_line_ms"], "Visitor X's next line")]
+    rows += [(c["resolved_tick"] * 1000 // 60, f"{c['request_id']} {c['why']}, evidence {c['evidence_age_ticks']} ticks old") for c in rep["candidates"]]
+    rows += [(d["at_ms"], f"{d['decision_id']} fallback {d['fallback']}, calls {[(c['outcome'], c['queue_ms'], c['total_ms']) for c in d['calls']]}")
+             for d in chain["robot_decisions"]]
+    rows += [(d["at_ms"], f"{d['decision_id']} {d['tier']} {d['why']} {d['line'] or ''}".rstrip()) for d in (chain.get("inclusion") or {}).get("decisions", [])]
+    ages = {a: (x or {}).get("p95") for a, x in chain["packet_age_ms"].items()}
+    return [f"{t} ms  {what}" for t, what in sorted((x for x in rows if x[0] is not None), key=lambda x: x[0])] \
+        + [f"packet age on arrival, p95 ms: {ages}; the run's integrity valid: {chain['integrity_valid']}"]
+
+
 def possession_checks(r) -> tuple[list[str], str]:
     """D-127 (P4) on SB-04 with a scripted Director session."""
     from range_service import contracts
     from range_service.eval.participant import POSSESSION_WORDS, prompt_leaks
+    from range_service.eval.possession import read_run
     from range_service.eval.runner import read_journal
 
     sys.path.insert(0, str(REPO / "tools"))
@@ -1573,8 +1647,9 @@ def possession_checks(r) -> tuple[list[str], str]:
     rep = (s.get("report") or {}).get("visitor_x", {})
     if not rep.get("possessed_spans"):
         problems.append("SB04_possess: the run report does not say Visitor X was possessed")
-    if not pos["robot_lines"]["during"]:
-        problems.append(f"SB04_possess: Robot R said nothing to the possessed body: {pos['robot_lines']}")
+    chain = read_run(r.run_dir, "visitor_x", expected="cafe")       # the scripted responder's answer names the cafe
+    chain_problems, chain_note = possession_chain(chain, DELIBERATE_LOAD > 0)
+    problems += [f"SB04_possess: {p}" for p in chain_problems]
     leaks = prompt_leaks(r.run_dir, "visitor_x", extra_words=POSSESSION_WORDS, ids=("possession_driver",))
     if leaks:
         problems.append(f"SB04_possess: a trace of the switch in Robot R's prompts: {leaks[:2]}")
@@ -1582,18 +1657,15 @@ def possession_checks(r) -> tuple[list[str], str]:
                  if x.strip() and json.loads(x)["decision_id"].startswith("dec_visitor_x_")]
     rec_ms = {x["decision_id"]: x["based_on_tick_id"] * 1000 // 60 for x in records}
     later = [p for p in npc_after if rec_ms.get(p["decision_id"], 0) > end]
-    remembered = [p for p in later if "Sorry, one more thing: where is the cafe?" in p["prompt"]]
     npc_leaks = [w for p in later for w in POSSESSION_WORDS + ("human", "participant", "tester")
                  if f" {w} " in f" {p['prompt'].lower()} "]
-    if later and not remembered:
-        problems.append("SB04_possess: Visitor X's agent does not remember the line its body said meanwhile")
     if npc_leaks:
         problems.append(f"SB04_possess: Visitor X's prompts mention the switch: {sorted(set(npc_leaks))}")
     text = "\n".join(transcript.build(r.run_dir))
     if "## Possession: visitor_x" not in text:
         problems.append("SB04_possess: transcript.py does not tell the possession")
     return problems, (f"P4 possession {start}-{end} ms: the person's line journaled TEXT_TYPED, Visitor X's agent made no "
-                      f"call meanwhile ({len(later)} later decisions, the line remembered in {len(remembered)}), Robot R's "
+                      f"call meanwhile ({len(later)} later decisions); {chain_note}; Robot R's "
                       f"lines to the body before/during/after {pos['robot_lines']}, {pos['read_like_accusation']} read like an "
                       f"accusation, no trace of the switch in any Robot R prompt; the run tainted")
 
@@ -2038,6 +2110,9 @@ def scenario_checks(godot: str) -> int:
         problems += prism_problems
         s2c_problems, s2c_note = s2c_checks(everything)
         problems += s2c_problems
+        for line in NOT_TESTED:
+            print(f"  INCONCLUSIVE  {line}")
+        NOT_TESTED.clear()
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
