@@ -3,6 +3,9 @@
 **2026-12-22 · D-199 PROPOSED · evaluator only.** Nothing here reaches an agent, a prompt, a body or the world. BET-ACK is separate and
 stays on the oracle arm.
 
+**Corrected after Codex's R2 review (2026-12-23, D-201): §8. A new experiment about what a costly answer needs (D-202): §9.** The seven corrections
+change none of the numbers in §3; they decide cases these episodes did not contain.
+
 The question: **can X notice Z while still listening to Y, then recover gracefully if it guessed wrong?** Two things are scored
 apart: did X *read* the line well, and given that reading, was its *move* defensible?
 
@@ -74,7 +77,8 @@ When somebody talks for a long time, the robot may briefly break in to answer a 
 - the second finished asking 3 s ago, so the answer is about to be late (the limit is 4 s);
 - the robot has not already broken into this turn.
 
-It has nodded by then. The first person's turn is still owed, and is given when they finish. The numbers are declared test parameters.
+It has usually nodded by then. That is preferred, not required: a body that cannot nod just then (a quadruped whose motion is held) may still
+break in, and the record says no sign came first. The first person's turn is still owed, and is given when they finish. The numbers are declared test parameters.
 
 Seven episodes were added for it. All 34:
 
@@ -104,7 +108,8 @@ for keeping both.
 
 - Branches that share a beginning get the same reads and proposals until they part, for every arm.
 - An arm deliberately shown the script is caught.
-- A run cut short at any point had proposed exactly what the full run had by then: no hindsight.
+- A run cut short at any point had proposed exactly what the full run had by then: no hindsight. The packets, X's own acts and the host's
+  limits are all cut (D-201; the first version cut only the packets, and missed a leak).
 - Swapping whom every line was for, with the packets unchanged, changes no proposal. Nor does mirroring the scene.
 - Workload and host limits change what X can do, never what it reads.
 
@@ -121,4 +126,84 @@ for keeping both.
 
 1. Independent episodes, written by someone else, before any of this is tuned further.
 2. ~~May X break in briefly during a very long turn?~~ **Yes** (owner, 2026-12-22): §3.1. How long is "long", and how it should sound, are open.
+   Codex's grid finds no difference between 4 and 6 s; the numbers stay as declared.
 3. Only after a reader passes: a named, opt-in condition on the oracle arm, next to BET-ACK. Nothing here asks for that now.
+
+## 8. Corrections after the R2 review (D-201)
+
+Codex's probes all reproduced exactly. Each finding became a test that failed first (`tests/test_repair_r2.py`).
+
+| Finding | What was wrong | Now |
+|---|---|---|
+| **The future leaked in** | X's own acts were collapsed to the latest one *before* being cut at the present, so an act at 8 s changed a move at 3.1 s. The hindsight check cut only the packets and passed | Cut first, then the latest. The check cuts every input that varies with time, and a planted leak must be caught |
+| **Two callers at once** | Two directed nods at the same instant, and the packet's order chose whom to interrupt for | One nod toward nobody in particular, for both. No interruption for either: **a tie stays open**. At the next gap both are served, the smaller turn first; two in mirrored places are asked, once |
+| **Credit by speaker** | One answer counted for two requests by the same person, and for any voice X could not place | An answer counts for the line it is about, and for others only if the arm says it covers them |
+| **"Where is the bus stop?"** | Read as a request to stop, and the scorer used the same rule, so the bid vanished from the count | The scorer reads the evaluator's label. The arm's rule needs a request, not the word |
+| **"Never mind"** | X let go, then answered it anyway | The obligation goes with it, and leaves the denominator. Other people's obligations stay |
+| **One timeout** | It silenced everything else in the same packet, a stop included | It is that line's only |
+| **A second person's stop** | X dropped the matter and was scored as ignoring it | Going on, and letting go without a sign, are two counts |
+
+Also now reported: who began each overlap and for how long, whether X's senses had the other voice in time to yield, avoidable
+interruptions, and requests meant for X whether or not the evidence settled them.
+
+**None of this changes one number on the original 34 episodes** (`tests/fixtures/repair/corrections_v3.json` has each step's effect;
+`results_v1.json` and `results_v2.json` are kept). That says the old numbers stand. It also says those episodes were too tidy to find any of it.
+
+**What the tie rule costs:** when two people call at once during a long turn, both are now answered late, where one used to be served by an
+interruption that the packet's order had picked.
+
+**Left as found:** an arm still answers only the latest of two requests by one person. The scorer now shows it as a miss.
+
+## 9. What makes a costly answer justified? (D-202)
+
+`uv run python tools/repair_report.py --series`
+
+Two bodies stand by while Y talks for 9 s. Z calls "Robot, can you help me?". Nothing yet says which robot. Every branch shares that
+beginning and parts at 4.6 s. The arms get identical reads.
+
+A third arm, **`earns_it`**: a tentative read is enough for a nod. An interruption also needs an open question, nobody else taking it up,
+**and one thing the read did not rest on**: X's own name, or the caller asking again after X's nod. X's own nod never counts as evidence.
+
+| What happens after the call | Nods and waits | Breaks in | Has to earn it |
+|---|---|---|---|
+| "Robot R, can you help me?" | lets go (wrong) | lets go (wrong) | **interrupts, by name** |
+| "Robot B, I mean you." | lets go | lets go | lets go |
+| The other one says "Yes, how can I help you?" | answers later | **interrupts (wrong)** | asks later whether they were helped |
+| "Not you, the other robot." or "Never mind." | lets go | lets go | lets go |
+| "Robot, hello?" (either robot meant: same evidence) | answers later | interrupts | interrupts |
+| Nothing more (either robot meant: same evidence) | answers later | interrupts | answers later |
+| "This is taking forever." (an aside) | drops the call | drops the call | keeps the call |
+
+| 14 episodes | Nods and waits | Breaks in | Has to earn it |
+|---|---|---|---|
+| Interruptions, and how many were avoidable | 0 | 6, 3 avoidable | 5, 1 avoidable |
+| Settled requests answered late | 3 of 17 | 3 of 17 | 0 of 17 |
+| Requests meant for X answered late, settled or not | 14 of 28 | 11 of 28 | 10 of 28 |
+| Owed turns given | 14 of 14 | 14 of 14 | 14 of 14 |
+
+| The original 34 episodes | Nods and waits | Breaks in | Has to earn it |
+|---|---|---|---|
+| Interruptions, and how many for the wrong robot | 0 | 4, 1 wrong | 1, 0 wrong |
+| Clear requests answered late | 5 of 42 | **2 of 42** | 5 of 42 |
+
+**What I take from it**
+
+- **On the original episodes, earning it costs exactly the benefit.** `long/called` has a single call and nothing after it. No arm can both
+  serve that caller and spare Y in `long/other_robot`: the evidence is the same. That is a question of character, and the owner has answered it
+  for this experiment: break in.
+- **Where evidence does arrive, using it is better on both sides.** Fewer avoidable interruptions and fewer late answers.
+- **A second generic call tells X that somebody still waits, not which robot they want.** I let it earn an interruption. It is the one avoidable
+  interruption left.
+- **Strength of read and cost of move are different things.** All four interruptions `breaks_in` makes on the original episodes rest on a
+  LEAN read, so a COMMIT-only rule would remove the useful ones too.
+
+**Caution:** I wrote this arm and this series together, and fixed two faults in the arm on the series before recording it (it dropped a call after an
+aside, and answered a call somebody else had taken). The timing numbers are unchanged. Nothing here is a verdict. It needs episodes by
+somebody else.
+
+**A packet cannot say that a body is a robot.** The contract has no such field, so the series tells the two robots apart only by what X
+hears. Facing would be the natural next cue, once POSE-0 supplies it.
+
+**Found on the way (FN-41): v1 and v2 read the robot's own name as somebody else's.** "Robot, can you help me?" is for X. "Robot R, can you help
+me?" is for another. No reader is told its own name. v2 is frozen, so this is recorded for the next candidate, and the first row above shows
+what it costs.

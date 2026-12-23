@@ -235,3 +235,84 @@ def test_the_first_results_are_kept_and_every_difference_is_accounted_for():
     changed = {f"{name}/{arm}" for name, arms in v2["episodes"].items() for arm, x in arms.items()
                if arm != "case" and any(v3["episodes"][name][arm].get(k) != v for k, v in x.items())}
     assert changed == {c for step in why["steps"] for c in step["changed"]}
+
+
+# ---------- the matched two-robot series (D-202) ----------
+
+SERIES = {e.id: e for es in C.two_robots().values() for e in es}
+THREE_ARMS = repair_report.SERIES_ARMS
+
+
+def test_every_branch_shares_its_evidence_and_every_proposal_until_it_parts():
+    for es in C.two_robots().values():
+        early = {json.dumps([p for p in R.packets(e) if p["sim_time_ms"] <= e.split_ms]) for e in es}
+        assert len(early) == 1
+        for arm in THREE_ARMS:
+            assert R.leaks(es, lambda _e, a=arm: a) == []
+    for e in SERIES.values():
+        assert R.rewritten(e, "earns_it") == [] and moves(e, "earns_it") == moves(C.swapped(e), "earns_it")
+
+
+@pytest.mark.parametrize("a,b", [("two/again_me", "two/again_other"), ("two/silence_me", "two/silence_other")])
+def test_twins_with_the_same_evidence_get_the_same_proposals(a, b):
+    """The hidden intent differs and nothing X can hear does. Equal behaviour is right; what it costs is counted, for each arm."""
+    assert R.packets(SERIES[a]) == R.packets(SERIES[b])
+    for arm in THREE_ARMS:
+        assert R.run(SERIES[a], arm).proposals == R.run(SERIES[b], arm).proposals
+
+
+def _interrupts(name, arm="earns_it"):
+    e = SERIES.get(name) or ALL[name]
+    return [(p.why, {v: k for k, v in R.tracks(e).items()}.get(p.toward)) for p in R.run(e, arm).proposals if p.kind == "BREAK_IN"]
+
+
+def test_an_interruption_has_to_be_earned():
+    assert _interrupts("two/named_me") == [("CALLED_BY_NAME", "z")] and _interrupts("joined/one_named") == [("CALLED_BY_NAME", "w")]
+    assert _interrupts("two/again_me") == [("ASKED_AGAIN", "z")]
+    for name in ("two/named_other", "two/taken_up", "two/corrected", "two/withdrawn", "two/silence_me", "two/aside", "joined/neither",
+                 "long/called", "d07/named", "long/other_robot"):                    # the last three: the price, two useful ones and a wrong one
+        assert _interrupts(name) == [], name
+    held = {w for _, _, w in R.run(SERIES["two/taken_up"], "earns_it").withheld} | {w for _, _, w in R.run(SERIES["two/silence_me"], "earns_it").withheld}
+    assert held == {"SOMEBODY_ELSE_SPOKE_UP", "ONLY_THE_FIRST_READ"}
+
+
+def test_its_own_nod_is_no_evidence_that_it_was_called():
+    """Nodding more often, or sooner, earns nothing: only what somebody else did after the call does."""
+    e = SERIES["two/silence_me"]
+
+    class Nods(R.EarnsIt):
+        def step(self, v):
+            super().step(v)
+            if v.now_ms in (4000, 5000):
+                self.propose(v, "ACKNOWLEDGE", v.lines["evt_000002"], "NODS_AGAIN")
+    tr = R.run(e, Nods())
+    assert "BREAK_IN" not in [p.kind for p in tr.proposals] and R.score(e, tr)["nodded_again_to_the_same_person"] == 2
+
+
+def test_an_aside_does_not_take_a_call_back_and_a_taken_call_is_asked_about():
+    aside, taken = (R.run(SERIES[f"two/{k}"], "earns_it").proposals for k in ("aside", "taken_up"))
+    assert [p.about for p in aside if p.kind == "ANSWER"] == ["evt_000002"]
+    assert [p.kind for p in taken if p.at_ms > 5000] == ["RETURN", "CLARIFY"]
+
+
+def test_fn41_the_frozen_readers_take_the_robots_own_name_for_somebody_elses():
+    """Recorded, not repaired: v2 is frozen. "Robot, ..." reads as X's; "Robot R, ..." reads as another's. A future candidate has to be
+    told its own name. Until then only the arm's plain-words rule sees it, and the arms that rest on the read alone let go."""
+    e = SERIES["two/named_me"]
+    reads = R.run(e, "contextual").reads
+    assert reads["evt_000002"][-1]["candidate"] == "TO_ME" and reads["evt_000003"][-1]["candidate"] == "TO_OTHER"
+    late = {arm: R.score(e, R.run(e, arm))["clear_bids_unanswered_in_time"]["n"] for arm in THREE_ARMS}
+    assert late == {"contextual": 1, "breaks_in": 1, "earns_it": 0}
+
+
+@pytest.mark.parametrize("words,me,another", [("Robot R, can you help?", True, False), ("Hey Robot R, hello?", True, False), ("Can you help, Robot R?", True, False),
+                                              ("Robot, can you help?", False, False), ("Robot B, I mean you.", False, True), ("Dana, over here!", False, True),
+                                              ("Robot Rental is over there.", False, False), ("Yes, how can I help you?", False, False)])
+def test_a_name_is_a_name_and_robot_alone_is_not(words, me, another):
+    assert R.names_me(words, "Robot R") is me and R.names_another(words, "Robot R") is another and not R.names_me(words, None)
+
+
+def test_the_series_is_the_recorded_one():
+    from pathlib import Path   # noqa: PLC0415
+    want = json.loads((Path(__file__).parent / "fixtures" / "repair" / "series_v1.json").read_text(encoding="utf-8"))
+    assert repair_report.results(C.two_robots(), THREE_ARMS) == want

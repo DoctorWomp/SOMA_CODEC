@@ -88,7 +88,7 @@ def test_nothing_in_a_run_imports_it_and_no_arm_is_given_the_script():
         for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             assert not (isinstance(n, ast.ImportFrom) and "repair" in (n.module or "")), path
     tree = ast.parse((ROOT / "range_service" / "eval" / "repair.py").read_text(encoding="utf-8"))
-    for cls in [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name in ("Arm", "Immediate", "AlwaysClarify", "Contextual", "View", "Heard")]:
+    for cls in [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name in ("Arm", "Immediate", "AlwaysClarify", "Contextual", "BreaksIn", "EarnsIt", "View", "Heard")]:
         used = {n.attr for n in ast.walk(cls) if isinstance(n, ast.Attribute)} | {n.id for n in ast.walk(cls) if isinstance(n, ast.Name)}
         assert not used & {"Episode", "Line", "to", "clear", "split_ms", "ep"}, cls.name
 

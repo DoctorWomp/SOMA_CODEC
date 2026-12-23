@@ -204,9 +204,11 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
 | D-196 | PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first | PROPOSED (2026-12-22); S2-4 APPROVED (owner, 2026-12-22, shadow only) |
-| D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
+| D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only); R2 INCONCLUSIVE |
 | D-198 | PRISM Q-A after R1 (`prism_rules_v2`): copies reconciled, ties kept, "alone" means nobody in reach, a partner is context for a line | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
 | D-199 | Conversational repair, offline first: the reading and the response scored apart, proposals only | PROPOSED (2026-12-22); the offline evaluation authorised (owner, 2026-12-22) |
+| D-201 | The offline repair evaluator corrected: nothing from later, ties open, credit by line, labels for what a line does | PROPOSED (2026-12-23); the corrections authorised (owner, 2026-12-23) |
+| D-202 | A dearer move needs more evidence: an offline experiment, with a matched two-robot series | PROPOSED (2026-12-23); the offline exploration authorised (owner, 2026-12-23); no live behaviour |
 
 ---
 
@@ -2309,6 +2311,7 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Labels must be identifiable:** a line whose whole evidence also appears under another label is not a clear bid for scoring development arms. The frozen sets, `reads_v6` and the gates are unchanged.
 - **Not decided here:** any new shadow default, SB-15's labels, facing, PRISM in a prompt.
 - **Tests:** `tests/test_prism_v2.py`, `tests/test_prism_pairs.py`.
+- **Independent verdict (R2, 2026-12-22, Codex's private bank, run once on `cf1effb`):** v2 **INCONCLUSIVE**, reason `FALSE_ENGAGEMENT_UNDERPOWERED`: 9 of 208 false claims (4.33%), 95% upper bound 7.43% against the 5% limit; every other gate passes. v0, v1 and arm C FAIL on the same bank. R1's FAIL for v1 stands, unpooled. No default changes. Record: [S2d2_R2_review/](gates/S2d2_R2_review/HANDOFF.md), held to the results document by `tests/test_r2_record.py`.
 
 ## D-199 — Conversational repair, offline first: the reading and the response are scored apart
 **Status:** PROPOSED (2026-12-22). The owner authorised the offline evaluation. [S2d2_REPAIR.md](gates/S2d2_REPAIR.md).
@@ -2322,3 +2325,25 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Owner, 2026-12-22: the robot may briefly break into a long turn to answer a second person.** Built offline as the arm `breaks_in`: only for a line read as its own, once per turn, with the first person's turn still owed. It is counted as an interruption. This is a choice of character, not an approval of live behaviour.
 - **Not decided here:** any live or opt-in behaviour, the timings as etiquette, BET-ACK (oracle arm only).
 - **Tests:** `tests/test_repair.py`; `tools/repair_report.py --controls`.
+
+## D-201 — The offline repair evaluator, corrected after the R2 review
+**Status:** PROPOSED (2026-12-23). Amends D-199. Evaluator only. [S2d2_REPAIR.md §8](gates/S2d2_REPAIR.md). D-200 (the possession check), D-203 and D-204 are on drafts against main.
+
+- **Time:** every input that varies with time is cut at the present before anything is taken from it, in the runs and in the check for hindsight.
+- **At once:** what arrives together is put in one order from what was heard (when it began, then the smaller turn, then the nearer), never the packet's order or an id. One visible move per moment. Two who began together are a tie: one nod for both, no interruption for either.
+- **Credit:** an answer counts for the line it is about, and for others only when the arm says it covers them. Voices that cannot be placed are told apart by where they came from.
+- **What a line does** (stop, withdraw, correct) is the evaluator's label. The scorer never reads the words.
+- **Withdrawn, stopped or corrected** turns are no longer owed, and leave the denominator.
+- **Faults:** a timeout belongs to one line.
+- **Words for two things:** a stop obeyed in silence is not a stop ignored; a sign before an interruption is preferred, not required, and recorded.
+- **Earlier results stand:** no correction changes a number on the first 34 episodes. `results_v1.json` and `results_v2.json` are kept.
+- **Tests:** `tests/test_repair_r2.py`, `tests/test_repair.py`.
+
+## D-202 — The dearer a move is for somebody else, the more must speak for it (offline experiment)
+**Status:** PROPOSED (2026-12-23), offline only. It does not replace the owner's choice of a brief interruption (D-199), which stays the reference arm. [S2d2_REPAIR.md §9](gates/S2d2_REPAIR.md).
+
+- **Arm `earns_it`:** a tentative read is enough for a look, a nod, or an answer at a free gap. An interruption also needs a question still open, nobody else taking it up, and one thing the read did not rest on: X's own name, or the caller asking again after X's nod. X's own nod is never evidence. What it withheld, and what was lacking, is on the record.
+- **Series:** 14 episodes, three families that share everything until 4.6 s. Twins with equal evidence and different intent must get equal proposals; the cost is reported.
+- **Not claimed:** that this arm is better in general. Its author wrote the series. On the first 34 episodes it interrupts for nobody wrong and answers three more requests late than the brief interruption does.
+- **FN-41:** v1 and v2 read the robot's own name as somebody else's. Recorded for a future candidate; the frozen readers are unchanged.
+- **Tests:** `tests/test_repair_r2.py`.

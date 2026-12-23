@@ -30,9 +30,17 @@ items:
 
   - id: results
     kind: AUTO
-    title: "Every arm on every episode reproduces exactly"
+    title: "Every arm on every episode reproduces exactly, the first results unchanged within"
     requires: [at_sha]
-    command: ["uv", "run", "python", "tools/repair_report.py", "--expect", "tests/fixtures/repair/results_v2.json"]
+    command: ["uv", "run", "python", "tools/repair_report.py", "--expect", "tests/fixtures/repair/results_v3.json"]
+    timeout_s: 600
+    accept: [{exit: 0}]
+
+  - id: series
+    kind: AUTO
+    title: "The matched two-robot series reproduces exactly (D-202)"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/repair_report.py", "--series", "--expect", "tests/fixtures/repair/series_v1.json"]
     timeout_s: 600
     accept: [{exit: 0}]
 
@@ -40,7 +48,7 @@ items:
     kind: AUTO
     title: "The repair tests and the frozen v2 reader's"
     requires: [at_sha]
-    command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_repair.py", "tests/test_prism_v2.py"]
+    command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_repair.py", "tests/test_repair_r2.py", "tests/test_prism_v2.py"]
     timeout_s: 900
     accept: [{exit: 0}]
 
@@ -66,5 +74,5 @@ items:
     kind: OWNER
     title: "The owner's reading"
     look_for: >-
-      Run tools/repair_report.py --trace hey/A, hey/B, hey/C, long/called, long/other_robot and d08/corrected. Do the contextual moves look like the
+      Run tools/repair_report.py --series, and --trace hey/A, long/called, long/other_robot, two/taken_up and two/again_other. Do the contextual moves look like the
       robot you want? S2d2_REPAIR.md §7 has the questions. Nothing here approves a live behaviour.

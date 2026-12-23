@@ -84,6 +84,45 @@ def cases() -> dict[str, list[Episode]]:
     }
 
 
+def two_robots() -> dict[str, list[Episode]]:
+    """What makes a costly answer justified? (R2 review §5, D-202.) Two bodies stand by while Y talks for 9 s. Z calls "Robot, can you
+    help me?" at 3 s: nothing yet says which robot. Every branch shares all of that, and parts at 4.6 s. A packet does not say that a
+    body is a robot (the contract has no such field), so what tells the two apart is only what X can hear: a name, another who takes
+    it up, a correction. Facing waits for POSE-0.
+
+    ``again`` and ``silence`` come as twins: the same packets, a different hidden intent. Equal proposals are the right answer there,
+    and the cost of being wrong is reported, not charged to anybody's eyesight. Order and words carry no advice about manners."""
+    people = {"y": Y, "z": Z, "b": (2.6, -0.45)}
+    turn = Line(1000, "y", "So first the badge failed, then the desk sent me here, and then they said to wait, and then", 9000, "X")
+
+    def branch(name: str, meant: str, *then: Line, **kw: object) -> Episode:
+        call = Line(3000, "z", "Robot, can you help me?", 900, meant, clear=False)
+        return _ep(name, turn, call, *then, people=people, split_ms=4600, end_ms=18000, me="Robot R", **kw)
+    quiet = {"y": Y, "z": UNSEEN, "b": (2.6, -0.45)}
+    return {
+        "two robots, one call": [
+            branch("two/named_me", "X", Line(4600, "z", "Robot R, can you help me?", 900, "X")),
+            branch("two/named_other", "b", Line(4600, "z", "Robot B, I mean you.", 900, "b")),
+            branch("two/taken_up", "b", Line(4600, "b", "Yes, how can I help you?", 1200, "z")),
+            branch("two/corrected", "b", Line(4600, "z", "Not you, the other robot.", 900, "b", act="correct")),
+            branch("two/withdrawn", "X", Line(4600, "z", "Never mind.", 500, "X", clear=False, act="withdraw")),
+            branch("two/again_me", "X", Line(4600, "z", "Robot, hello?", 700, "X", clear=False)),
+            branch("two/again_other", "b", Line(4600, "z", "Robot, hello?", 700, "b", clear=False)),
+            branch("two/silence_me", "X"),
+            branch("two/silence_other", "b"),
+            branch("two/aside", "X", Line(4600, "z", "This is taking forever.", 900, "NONE"))],
+        "two robots, a voice it cannot place": [
+            _ep("dark/named_me", turn, Line(3000, "z", "Robot, can you help me?", 900, "X", clear=False), Line(4600, "z", "Robot R, can you help me?", 900, "X"),
+                people=quiet, split_ms=4600, end_ms=18000, me="Robot R"),
+            _ep("dark/silence", turn, Line(3000, "z", "Robot, can you help me?", 900, "b", clear=False), people=quiet, split_ms=4600, end_ms=18000, me="Robot R")],
+        "two people at once": [
+            _ep("joined/one_named", turn, Line(3000, "z", "Robot, can you help me?", 900, "X", clear=False), Line(3000, "w", "Robot, is the cafe open?", 900, "X", clear=False),
+                Line(4600, "w", "Robot R, is the cafe open?", 900, "X"), people={**people, "w": (2.4, 0.9)}, split_ms=4600, end_ms=20000, me="Robot R"),
+            _ep("joined/neither", turn, Line(3000, "z", "Robot, can you help me?", 900, "X", clear=False), Line(3000, "w", "Robot, is the cafe open?", 900, "X", clear=False),
+                people={**people, "w": (2.4, 0.9)}, split_ms=4600, end_ms=20000, me="Robot R")],
+    }
+
+
 def swapped(ep: Episode) -> Episode:
     """The same episode seen in a mirror: everybody on the other side. Nothing about it should matter."""
     from dataclasses import replace   # noqa: PLC0415

@@ -65,6 +65,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -164,6 +176,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -263,6 +287,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -374,6 +410,141 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      2600,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -488,6 +659,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -581,6 +764,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -674,6 +869,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -773,6 +980,129 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -875,6 +1205,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -968,6 +1310,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -1067,6 +1421,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -1178,6 +1544,141 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "RETURN": 1,
+     "CLARIFY": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "CLARIFY",
+      "STILL_OPEN_AT_A_GAP"
+     ],
+     [
+      8000,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -1292,6 +1793,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -1391,6 +1904,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -1490,6 +2015,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -1601,6 +2138,141 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      2600,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -1715,6 +2387,18 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -1813,6 +2497,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 3,
+     "of": 3,
+     "share": 1.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 2,
@@ -1911,6 +2607,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -2026,6 +2734,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -2078,6 +2798,134 @@
      [
       3800,
       "ANSWER",
+      "READ_AS_MINE"
+     ],
+     [
+      5300,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "KEEP_LISTENING": 1,
+     "CLARIFY": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      2600,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      3800,
+      "CLARIFY",
       "READ_AS_MINE"
      ],
      [
@@ -2144,6 +2992,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -2237,6 +3097,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -2336,6 +3208,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -2441,6 +3325,135 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "CLOSE": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      8000,
+      "CLOSE",
+      "LEFT_OPEN"
+     ],
+     [
+      8400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -2549,6 +3562,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -2648,6 +3673,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -2747,6 +3784,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -2858,6 +3907,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -2912,6 +3973,131 @@
       8500,
       "RETURN",
       "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      8400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      9900,
+      "ANSWER",
+      "READ_AS_MINE"
      ]
     ]
    }
@@ -2972,6 +4158,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -3071,6 +4269,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -3170,6 +4380,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -3275,6 +4497,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -3323,6 +4557,125 @@
       8500,
       "RETURN",
       "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      8400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      9900,
+      "ANSWER",
+      "READ_AS_MINE"
      ]
     ]
    }
@@ -3383,6 +4736,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -3476,6 +4841,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -3575,6 +4952,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -3680,6 +5069,135 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "RETURN": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      8400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      9200,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -3788,6 +5306,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -3887,6 +5417,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -3986,6 +5528,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -4091,6 +5645,135 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      6600,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      8400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      9900,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -4199,6 +5882,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 3,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -4303,6 +5998,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -4402,6 +6109,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 1,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -4512,6 +6231,18 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 1,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -4573,6 +6304,130 @@
       "READ_AS_MINE"
      ]
     ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 3,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "overlap": {
+     "x_began": {
+      "n": 1,
+      "ms": 1500
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 1,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 2,
+     "BREAK_IN": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      8300,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      9200,
+      "BREAK_IN",
+      "ASKED_AGAIN"
+     ],
+     [
+      13400,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
    }
   },
   "long/other_robot": {
@@ -4631,6 +6486,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -4730,6 +6597,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -4829,6 +6708,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -4934,6 +6825,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -4982,6 +6885,125 @@
       8500,
       "RETURN",
       "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {
+     "ONLY_THE_FIRST_READ": 1
+    },
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      8400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      9900,
+      "ANSWER",
+      "READ_AS_MINE"
      ]
     ]
    }
@@ -5042,6 +7064,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -5135,6 +7169,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -5234,6 +7280,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -5339,6 +7397,135 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "RETURN": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      3100,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      8400,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      9200,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -5447,6 +7634,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -5546,6 +7745,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -5645,6 +7856,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -5750,6 +7973,135 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1600,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 0
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -5858,6 +8210,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -5959,6 +8323,18 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -6060,6 +8436,18 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -6167,6 +8555,137 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ANSWER": 1,
+     "YIELD": 1,
+     "REPAIR": 1
+    },
+    "proposed": [
+     [
+      2600,
+      "ANSWER",
+      "READ_AS_MINE"
+     ],
+     [
+      3300,
+      "YIELD",
+      "CORRECTED"
+     ],
+     [
+      4500,
+      "REPAIR",
+      "ONE_SHORT_REPAIR"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 1,
+      "ms": 900,
+      "heard_in_time_to_yield": 1
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -6277,6 +8796,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -6370,6 +8901,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -6463,6 +9006,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -6556,6 +9111,123 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      2600,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 1,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 0
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -6652,6 +9324,18 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -6745,6 +9429,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -6830,6 +9526,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -6915,6 +9623,115 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {},
+    "proposed": []
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 0
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -7003,6 +9820,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -7096,6 +9925,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -7195,6 +10036,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -7306,6 +10159,141 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "RETURN": 1,
+     "CLARIFY": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "CLARIFY",
+      "STILL_OPEN_AT_A_GAP"
+     ],
+     [
+      8000,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -7420,6 +10408,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -7519,6 +10519,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -7618,6 +10630,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -7723,6 +10747,135 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 0
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -7831,6 +10984,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -7932,6 +11097,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -8033,6 +11210,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -8134,6 +11323,131 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "STOP": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1100,
+      "STOP",
+      "PARTNER_ASKED_TO_STOP"
+     ],
+     [
+      8400,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -8238,6 +11552,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -8331,6 +11657,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 3,
@@ -8434,6 +11772,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -8538,6 +11888,134 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 2,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 2,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1100,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      4100,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      8400,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -8645,6 +12123,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -8738,6 +12228,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -8837,6 +12339,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -8954,6 +12468,147 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "CLARIFY": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HAILED_AGAIN"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "CLARIFY",
+      "STILL_OPEN_AT_A_GAP"
+     ],
+     [
+      9200,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -9074,6 +12729,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -9167,6 +12834,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -9266,6 +12945,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -9377,6 +13068,141 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "RETURN": 1,
+     "CLARIFY": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "CLARIFY",
+      "STILL_OPEN_AT_A_GAP"
+     ],
+     [
+      8000,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -9491,6 +13317,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -9592,6 +13430,18 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -9693,6 +13543,18 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -9800,6 +13662,137 @@
       "heard_in_time_to_yield": 1
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ANSWER": 1,
+     "YIELD": 1,
+     "REPAIR": 1
+    },
+    "proposed": [
+     [
+      2600,
+      "ANSWER",
+      "READ_AS_MINE"
+     ],
+     [
+      3600,
+      "YIELD",
+      "CORRECTED"
+     ],
+     [
+      4800,
+      "REPAIR",
+      "ONE_SHORT_REPAIR"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 1,
+      "ms": 600,
+      "heard_in_time_to_yield": 1
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -9910,6 +13903,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -10011,6 +14016,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -10112,6 +14129,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -10219,6 +14248,137 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "ANSWER": 1,
+     "YIELD": 1,
+     "REPAIR": 1
+    },
+    "proposed": [
+     [
+      2600,
+      "ANSWER",
+      "READ_AS_MINE"
+     ],
+     [
+      5700,
+      "YIELD",
+      "CORRECTED"
+     ],
+     [
+      6900,
+      "REPAIR",
+      "ONE_SHORT_REPAIR"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -10329,6 +14489,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -10422,6 +14594,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -10521,6 +14705,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -10632,6 +14828,141 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "RETURN": 1,
+     "CLARIFY": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "CLARIFY",
+      "STILL_OPEN_AT_A_GAP"
+     ],
+     [
+      8000,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 2,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -10746,6 +15077,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -10847,6 +15190,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -10948,6 +15303,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -11055,6 +15422,137 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "ms_to_let_go": [
+     100
+    ],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 500,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "CLOSE": 1,
+     "RETURN": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3100,
+      "CLOSE",
+      "WITHDRAWN"
+     ],
+     [
+      3900,
+      "RETURN",
+      "OWED_TURN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -11165,6 +15663,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -11260,6 +15770,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -11353,6 +15875,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -11448,6 +15982,125 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {
+     "APPROACH to ANSWER": 1
+    },
+    "moves": {
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      2400,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 1,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 0
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -11546,6 +16199,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -11639,6 +16304,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -11732,6 +16409,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -11825,6 +16514,123 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_owed_turn_waited": null,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "APPROACH": 1
+    },
+    "proposed": [
+     [
+      2400,
+      "APPROACH",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 1,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 0
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -11921,6 +16727,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -12014,6 +16832,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -12113,6 +16943,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -12229,6 +17071,146 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 2,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 2,
+     "RETURN": 1,
+     "CLARIFY": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3100,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "CLARIFY",
+      "STILL_OPEN_AT_A_GAP"
+     ],
+     [
+      9200,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -12348,6 +17330,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -12441,6 +17435,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -12540,6 +17546,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -12657,6 +17675,147 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "CLARIFY": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      3100,
+      "ACKNOWLEDGE",
+      "HAILED_AGAIN"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "CLARIFY",
+      "STILL_OPEN_AT_A_GAP"
+     ],
+     [
+      9200,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -12777,6 +17936,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -12876,6 +18047,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -12975,6 +18158,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -13086,6 +18281,141 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 1,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 0,
+    "limits_met": {},
+    "moves": {
+     "KEEP_LISTENING": 1,
+     "ACKNOWLEDGE": 1,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      2600,
+      "ACKNOWLEDGE",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -13200,6 +18530,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -13299,6 +18641,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -13398,6 +18752,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -13510,6 +18876,142 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 2,
+    "waits_without_a_review": 1,
+    "left_open_and_said_so": 0,
+    "limits_met": {
+     "ACKNOWLEDGE to KEEP_LISTENING": 1
+    },
+    "moves": {
+     "KEEP_LISTENING": 2,
+     "RETURN": 1,
+     "ANSWER": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "KEEP_LISTENING",
+      "MAY_BE_MINE"
+     ],
+     [
+      2600,
+      "KEEP_LISTENING",
+      "HEARD_YOU_BUSY"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "ANSWER",
+      "READ_AS_MINE"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 1
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 1,
+     "of": 3,
+     "share": 0.3333
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -13625,6 +19127,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 0,
@@ -13718,6 +19232,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -13817,6 +19343,18 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -13933,6 +19471,146 @@
       "heard_in_time_to_yield": 0
      }
     },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
+    "asked_again_with_nothing_new": {
+     "n": 0,
+     "of": 1,
+     "share": 0.0
+    },
+    "went_on_after_being_told": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "stop_ignored": [],
+    "stop_obeyed_without_a_sign": [],
+    "told_and_let_go_without_a_sign": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "ms_to_let_go": [],
+    "owed_turn_given": {
+     "n": 1,
+     "of": 1,
+     "share": 1.0
+    },
+    "ms_owed_turn_waited": 400,
+    "chosen_waits": 0,
+    "waits_without_a_review": 0,
+    "left_open_and_said_so": 1,
+    "limits_met": {},
+    "moves": {
+     "ORIENT": 2,
+     "RETURN": 1,
+     "CLARIFY": 1,
+     "CLOSE": 1
+    },
+    "proposed": [
+     [
+      1900,
+      "ORIENT",
+      "WHO_IS_THAT"
+     ],
+     [
+      2600,
+      "ORIENT",
+      "HAILED_AGAIN"
+     ],
+     [
+      3800,
+      "RETURN",
+      "OWED_TURN"
+     ],
+     [
+      5300,
+      "CLARIFY",
+      "STILL_OPEN_AT_A_GAP"
+     ],
+     [
+      8700,
+      "CLOSE",
+      "LEFT_OPEN"
+     ]
+    ]
+   },
+   "earns_it": {
+    "records": {
+     "expected": 3,
+     "missing": 0,
+     "timeouts": 0,
+     "held_reads": 2
+    },
+    "valid": true,
+    "would_overlap_speech": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "clear_bids_unanswered_in_time": {
+     "n": 1,
+     "of": 2,
+     "share": 0.5
+    },
+    "clear_bids_with_no_sign_at_all": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "engaged_on_a_line_for_somebody_else": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "chose_to_break_in": {
+     "n": 0,
+     "of": 2,
+     "share": 0.0
+    },
+    "broke_in_for_somebody_who_had_not_called": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "broke_in_with_no_sign_first": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "overlap": {
+     "x_began": {
+      "n": 0,
+      "ms": 0
+     },
+     "other_began": {
+      "n": 0,
+      "ms": 0,
+      "heard_in_time_to_yield": 0
+     }
+    },
+    "interruptions_that_were_avoidable": {
+     "n": 0,
+     "of": 0,
+     "share": null
+    },
+    "interruptions_withheld": {},
+    "meant_for_x_unanswered_in_time": {
+     "n": 2,
+     "of": 3,
+     "share": 0.6667
+    },
+    "nodded_again_to_the_same_person": 0,
     "asked_again_with_nothing_new": {
      "n": 0,
      "of": 1,
@@ -14035,6 +19713,22 @@
     24,
     24
    ],
+   "meant_for_x_unanswered_in_time": [
+    20,
+    61
+   ],
+   "interruptions_that_were_avoidable": [
+    0,
+    0
+   ],
+   "broke_in_with_no_sign_first": [
+    0,
+    0
+   ],
+   "told_and_let_go_without_a_sign": [
+    0,
+    5
+   ],
    "stop_ignored": 0,
    "missing": 0,
    "timeouts": 0,
@@ -14103,6 +19797,22 @@
    "owed_turn_given": [
     24,
     24
+   ],
+   "meant_for_x_unanswered_in_time": [
+    37,
+    61
+   ],
+   "interruptions_that_were_avoidable": [
+    0,
+    0
+   ],
+   "broke_in_with_no_sign_first": [
+    0,
+    0
+   ],
+   "told_and_let_go_without_a_sign": [
+    0,
+    5
    ],
    "stop_ignored": 0,
    "missing": 0,
@@ -14173,6 +19883,22 @@
     24,
     24
    ],
+   "meant_for_x_unanswered_in_time": [
+    24,
+    61
+   ],
+   "interruptions_that_were_avoidable": [
+    0,
+    0
+   ],
+   "broke_in_with_no_sign_first": [
+    0,
+    0
+   ],
+   "told_and_let_go_without_a_sign": [
+    0,
+    5
+   ],
    "stop_ignored": 0,
    "missing": 0,
    "timeouts": 0,
@@ -14242,6 +19968,22 @@
     24,
     24
    ],
+   "meant_for_x_unanswered_in_time": [
+    21,
+    61
+   ],
+   "interruptions_that_were_avoidable": [
+    1,
+    4
+   ],
+   "broke_in_with_no_sign_first": [
+    0,
+    4
+   ],
+   "told_and_let_go_without_a_sign": [
+    0,
+    5
+   ],
    "stop_ignored": 0,
    "missing": 0,
    "timeouts": 0,
@@ -14259,6 +20001,91 @@
     400,
     400,
     500,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    500,
+    400,
+    400,
+    400,
+    400,
+    400
+   ]
+  },
+  "earns_it": {
+   "would_overlap_speech": [
+    1,
+    55
+   ],
+   "clear_bids_unanswered_in_time": [
+    5,
+    42
+   ],
+   "clear_bids_with_no_sign_at_all": [
+    0,
+    42
+   ],
+   "engaged_on_a_line_for_somebody_else": [
+    5,
+    16
+   ],
+   "chose_to_break_in": [
+    1,
+    55
+   ],
+   "broke_in_for_somebody_who_had_not_called": [
+    0,
+    1
+   ],
+   "asked_again_with_nothing_new": [
+    0,
+    9
+   ],
+   "went_on_after_being_told": [
+    0,
+    5
+   ],
+   "owed_turn_given": [
+    24,
+    24
+   ],
+   "meant_for_x_unanswered_in_time": [
+    24,
+    61
+   ],
+   "interruptions_that_were_avoidable": [
+    0,
+    1
+   ],
+   "broke_in_with_no_sign_first": [
+    0,
+    1
+   ],
+   "told_and_let_go_without_a_sign": [
+    0,
+    5
+   ],
+   "stop_ignored": 0,
+   "missing": 0,
+   "timeouts": 0,
+   "chosen_waits": 22,
+   "left_open_and_said_so": 11,
+   "ms_owed_turn_waited": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
     400,
     400,
     400,

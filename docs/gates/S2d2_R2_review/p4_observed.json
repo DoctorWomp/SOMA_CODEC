@@ -1,0 +1,48 @@
+{
+  "takeover_ms": 27066,
+  "question_ms": 28566,
+  "delivered_ms": 28600,
+  "release_ms": 34066,
+  "speech_starts_ms": [
+    28633
+  ],
+  "actions": [
+    {
+      "accepted": true,
+      "based_ms": 28600.0
+    }
+  ],
+  "later_decisions": [
+    {
+      "time_ms": 38200,
+      "tier": "C2",
+      "prompt_present": true,
+      "line_present": true
+    },
+    {
+      "time_ms": 53100,
+      "tier": "C2",
+      "prompt_present": true,
+      "line_present": true
+    },
+    {
+      "time_ms": 67000,
+      "tier": "C1",
+      "prompt_present": true,
+      "line_present": false
+    }
+  ],
+  "original": {
+    "problem_count": 0,
+    "memory_failure": false
+  },
+  "late_only": {
+    "problem_count": 1,
+    "memory_failure": true
+  },
+  "none": {
+    "problem_count": 0,
+    "memory_failure": false
+  },
+  "only_pre_question_speech_counted_during": 1
+}

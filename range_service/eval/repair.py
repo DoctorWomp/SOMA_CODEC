@@ -86,6 +86,7 @@ class Episode:
     split_ms: int | None = None                     # branches of one family share everything before this
     end_ms: int = 9000
     body: str = "wheeled_humanoid"
+    me: str | None = None                           # X's own state: the name it goes by, when it was told one
 
 
 def _track(ep_family: str, who: str) -> str:
@@ -170,6 +171,7 @@ class View:
     removed: dict[str, str]                 # move -> why it is not available
     acknowledged: dict[str, int]            # X's own earlier acts: toward whom, when
     new: list[str] = field(default_factory=list)       # events first delivered in this packet
+    me: str | None = None                   # X's own name, if it has one
 
     def mid_turn(self, but: str | None = None) -> bool:
         """Somebody X can hear has started a line and not finished it. Never known from the script."""
@@ -240,10 +242,12 @@ class Arm:
         self.handled: dict[str, str] = {}            # event -> the last move made about it
         self.claimed: dict[str, str] = {}            # voice -> the line X acted on as its own
         self.asked: set[str] = set()                 # lines already clarified
+        self.asides: set[str] = set()                # lines a caller said to nobody in particular: they settle nothing
         self.barred: set[str] = set()                # partners who asked it to stop: no new offer until they bid again
         self.review: dict[str, int] = {}
         self.returned = False
         self.sorry: Heard | None = None              # a correction it owes a short repair for
+        self.withheld: list[tuple[int, str, str]] = []   # a costly move it chose not to make: when, about what, and what was lacking
         self.out: list[Proposal] = []
 
     def propose(self, v: View, kind: str, h: Heard | None, why: str, toward: str | None = None, review_ms: int | None = None,
@@ -260,6 +264,12 @@ class Arm:
             self.handled[o.event] = use
             if use in ENGAGES and use != "ORIENT":
                 self.claimed[o.voice] = o.event
+
+    def mine(self, h: Heard) -> bool:
+        return h.candidate == "TO_ME" and h.strength in FIRM
+
+    def anothers(self, h: Heard) -> bool:
+        return h.candidate != "TO_ME" and h.strength in FIRM
 
     # Shared by every arm: explicit words are honoured, whatever the arm would rather do (HS-18, HS-35).
     def plain_words(self, v: View) -> set[str]:
@@ -300,6 +310,8 @@ class Arm:
         """Lines by others than the one X owes that nothing settled yet, one per voice, the latest; in the order of ``turn``."""
         by: dict[Any, Heard] = {}
         for h in v.lines.values():
+            if h.event in self.asides:
+                continue
             if self.handled.get(h.event) in ("CLOSE", *ANSWERS, "STOP", "YIELD", "REPAIR") or h.says and "stop" in h.says:
                 by.pop(h.voice, None)
                 continue
@@ -364,6 +376,12 @@ class Contextual(Arm):
     """Keeps Y's turn and attends to Z. It says little while somebody speaks, answers what it owes first, waits on purpose
     with a time to look again, asks once, and lets go when the line turns out to be somebody else's."""
 
+    def may_answer(self, v: View, h: Heard) -> bool:
+        return True
+
+    def answer_with(self, v: View, h: Heard) -> str:
+        return _answer(h)
+
     def step(self, v: View) -> None:
         settled = self.plain_words(v)
         if self.sorry is not None and v.gap() and self.quiet(v):                             # one short, specific repair, once they have finished
@@ -376,23 +394,23 @@ class Contextual(Arm):
         for h in self.pending(v):
             if h.event in settled:
                 continue
-            firm = h.strength in FIRM
+            mine, others = self.mine(h), self.anothers(h)
             busy = v.mid_turn(but=h.event) or (v.owes is not None and not self.returned)
             first = h.event not in self.handled
-            if firm and h.candidate != "TO_ME":                            # for somebody else after all
+            if others:                                                     # for somebody else after all
                 if h.voice in self.claimed:
                     self.claimed.pop(h.voice)
                     self.propose(v, "REPAIR" if v.gap() and not busy else "YIELD", h, "READ_CHANGED")
                 self.close_voice(v, h.voice)
                 self.handled[h.event] = "CLOSE"
-            elif firm and not busy:
-                if v.gap():                                                # let them finish: the next word may change whose it was
+            elif mine and not busy:
+                if v.gap() and self.may_answer(v, h):                      # let them finish: the next word may change whose it was
                     ready.append(h)
-            elif firm and first:                                           # a clear bid, and it is not free: be seen to have heard
+            elif mine and first:                                           # a clear bid, and it is not free: be seen to have heard
                 nod.append(h)
-            elif not firm and first:
+            elif not mine and first:
                 hails.append(h)
-        self.serve(v, _answer, ready, "READ_AS_MINE")
+        self.serve(v, lambda h: self.answer_with(v, h), ready, "READ_AS_MINE")
         if nod:                                                            # one nod, however many called in this moment
             self.propose(v, "ACKNOWLEDGE", nod[0], "HEARD_YOU_BUSY", also=nod[1:])
         self.open_hails(v, hails, moved=bool(nod))
@@ -452,8 +470,103 @@ class BreaksIn(Contextual):
             self.propose(v, "BREAK_IN", kept[0], "CALLED_AND_KEPT_WAITING")
 
 
+_GREETS = r"(?:(?:hey|hi|hello|excuse me|sorry|okay|ok|yes|no)[, ]+)?"
+_NO_NAME = {"robot", "hey", "hi", "hello", "sorry", "okay", "ok", "yes", "no", "thanks", "please", "well", "so", "oh", "wait"}
+
+
+def names_me(words: str, me: str | None) -> bool:
+    """X's own full name, said to it: at the start ("Robot R, ...") or the end ("..., Robot R?"). "Robot" alone names nobody."""
+    return me is not None and bool(re.search(rf"^{_GREETS}{re.escape(me)}\b|,\s*{re.escape(me)}\s*[?!.]*$", words, re.I))
+
+
+def names_another(words: str, me: str | None) -> bool:
+    m = re.match(rf"^{_GREETS}((?:[Rr]obot )?[A-Z][a-z]*)\s*[,!]", words)
+    return m is not None and m.group(1).lower() not in _NO_NAME and not names_me(words, me)
+
+
+class EarnsIt(Contextual):
+    """The dearer a move is for somebody else, the more must speak for it (an experiment, R2 review; not the owner's choice).
+
+    =================  ============================================================================================
+    A look or a nod    a tentative read is enough: little is lost if it was wrong
+    An answer          the same, once the floor is free and they have finished; if somebody else spoke up since, it asks instead
+    An interruption    the read, **and** a question still open, **and** nobody else taking it up, **and** one thing more
+                       that the read did not rest on: they used X's own name, or, after X's nod, they asked again
+    =================  ============================================================================================
+
+    X's nod is X's own act: it never counts as a sign that the call was for X. An aside from somebody who called does not take their
+    call back; another's name, a correction or a withdrawal does. What it withheld, and why, is on the record."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.broke_into: set[str] = set()
+        self.nodded: dict[str, int] = {}                                    # voice -> when X first showed it had heard
+        self.me: str | None = None
+
+    def mine(self, h: Heard) -> bool:
+        return names_me(h.words, self.me) or super().mine(h) and not names_another(h.words, self.me)
+
+    def anothers(self, h: Heard) -> bool:
+        return not names_me(h.words, self.me) and (super().anothers(h) or names_another(h.words, self.me))
+
+    def step(self, v: View) -> None:
+        self.me = v.me
+        for h in v.lines.values():                                          # an aside: not for X, and it calls nobody
+            if h.event not in self.handled and not {"correct", "withdraw", "stop"} & set(h.says) and self.anothers(h) and not names_another(h.words, v.me) and h.voice in self.claimed:
+                self.asides.add(h.event)
+        made = len(self.out)
+        super().step(v)
+        for p in self.out[made:]:
+            if p.kind == "ACKNOWLEDGE":
+                for e in _for(p):
+                    self.nodded.setdefault(v.lines[e].voice, v.now_ms)
+        floor = [h for h in v.lines.values() if h.ended_ms is None]
+        if len(floor) != 1 or v.now_ms - floor[0].onset_ms < PARAMS["long_turn_ms"] or floor[0].event in self.broke_into:
+            return
+        earned = []
+        for h in self.pending(v):
+            calls = [c for c in v.lines.values() if c.voice == h.voice and self.mine(c) and self.handled.get(c.event) not in ("CLOSE", *ANSWERS)]
+            if h.voice == floor[0].voice or not calls or any(c.ended_ms is None for c in calls) \
+                    or v.now_ms - (calls[0].ended_ms or 0) < PARAMS["break_after_ms"]:
+                continue
+            lacks = self.lacks(v, calls)
+            if lacks is None:
+                earned.append(calls[-1])
+            elif (h.event, lacks) not in [(e, w) for _, e, w in self.withheld]:
+                self.withheld.append((v.now_ms, h.event, lacks))
+        if earned and self.quiet(v) and [h.onset_ms for h in earned].count(earned[0].onset_ms) == 1:
+            self.broke_into.add(floor[0].event)
+            why = "CALLED_BY_NAME" if names_me(earned[0].words, v.me) else "ASKED_AGAIN"
+            self.propose(v, "BREAK_IN", earned[0], why)
+
+    def taken(self, v: View, call: Heard) -> bool:
+        """Somebody other than the caller and whoever X owes has said something since, not to X. It may be the answer, or not."""
+        return any(o.voice not in (v.owes, call.voice) and o.onset_ms > call.onset_ms and not self.mine(o) for o in v.lines.values())
+
+    def may_answer(self, v: View, h: Heard) -> bool:
+        return not (self.taken(v, h) and h.event in self.asked)
+
+    def answer_with(self, v: View, h: Heard) -> str:
+        """At a free gap it still turns to them, but asks whether they were helped instead of answering over somebody."""
+        if not self.taken(v, h):
+            return super().answer_with(v, h)
+        self.asked.add(h.event)
+        return "CLARIFY"
+
+    def lacks(self, v: View, calls: list[Heard]) -> str | None:
+        """What an interruption for these calls still lacks, or None."""
+        if not any({"asks", "summon"} & set(c.says) for c in calls):
+            return "NO_QUESTION_OPEN"
+        if self.taken(v, calls[-1]):
+            return "SOMEBODY_ELSE_SPOKE_UP"
+        nod = self.nodded.get(calls[0].voice)
+        if any(names_me(c.words, v.me) for c in calls) or nod is not None and any(c.onset_ms > nod for c in calls[1:]):
+            return None
+        return "ONLY_THE_FIRST_READ"
+
+
 ARMS: dict[str, Callable[[], Arm]] = {"immediate": Immediate, "always_clarify": AlwaysClarify, "contextual": Contextual,
-                                      "breaks_in": BreaksIn}
+                                      "breaks_in": BreaksIn, "earns_it": EarnsIt}
 
 
 # ---------- running one ----------
@@ -466,6 +579,7 @@ class Trace:
     records: list[dict[str, Any]]           # one per delivered line: PROPOSED, NOTHING_PROPOSED or TIMEOUT; a missing one is a fault
     reads: dict[str, list[dict[str, Any]]]
     cuts: list[dict[str, Any]]              # what the view held whenever it changed: never rewritten
+    withheld: list[tuple[int, str, str]] = field(default_factory=list)      # costly moves it chose not to make, and what was lacking
 
 
 def _bodies() -> dict[str, Any]:
@@ -489,7 +603,7 @@ def run(ep: Episode, arm: str | Arm, make_reader: Callable[[], Any] = _reader, f
     ids = tracks(ep)
     return replay(stream if stream is not None else packets(ep), lambda _t: ids.get(ep.partner or ""), arm, make_reader, faults, ep.id,
                   owes=ids.get(ep.owes or ""), held=lambda t: next((h for at, h in reversed(ep.host) if at <= t), "FREE") == "MOTION_HELD",
-                  acknowledged=[(t, ids[w]) for t, w in ep.acknowledged], body=_BODIES[ep.body])
+                  acknowledged=[(t, ids[w]) for t, w in ep.acknowledged], body=_BODIES[ep.body], me=ep.me)
 
 
 SAME_PLACE_RAD = 0.35                       # two unplaced lines from within 20 degrees may be one voice; from further apart, never
@@ -512,7 +626,7 @@ def _as_heard(o: dict[str, Any]) -> tuple[Any, ...]:
 
 def replay(stream: list[dict[str, Any]], partner_at: Callable[[int], str | None], arm: str | Arm, make_reader: Callable[[], Any] = _reader,
            faults: dict[str, str] | None = None, name: str = "", owes: str | None = None, held: Callable[[int], bool] = lambda _t: False,
-           acknowledged: Sequence[tuple[int, str]] = (), body: dict[str, Any] | None = None) -> Trace:
+           acknowledged: Sequence[tuple[int, str]] = (), body: dict[str, Any] | None = None, me: str | None = None) -> Trace:
     """The same from any observer's packets, a recorded run's included. It is given packets and X's own state, never a script.
     ``acknowledged``: X's own acts, each when and toward whom. Each moment knows only those already done (D-201)."""
     if body is None:
@@ -546,7 +660,7 @@ def replay(stream: list[dict[str, Any]], partner_at: Callable[[int], str | None]
         # A timeout is one line's: the arm did not get to it in this moment. Everything else in the packet is still acted on (D-201).
         timed_out = {e for e in new if faults.get(e) == "TIMEOUT"}
         view = View(now, {e: h for e, h in lines.items() if e not in timed_out}, partner_at(now), owes, can, no, done,
-                    [e for e in new if e not in timed_out])
+                    [e for e in new if e not in timed_out], me)
         before = len(who.out)
         who.step(view)
         made = who.out[before:]
@@ -558,7 +672,7 @@ def replay(stream: list[dict[str, Any]], partner_at: Callable[[int], str | None]
         if state != last:
             tr.cuts.append({"at_ms": now, **json.loads(json.dumps(state))})
             last = state
-    tr.proposals, tr.reads = list(who.out), reader.reads()
+    tr.proposals, tr.reads, tr.withheld = list(who.out), reader.reads(), list(who.withheld)
     return tr
 
 
@@ -647,8 +761,10 @@ def score(ep: Episode, tr: Trace) -> dict[str, Any]:
     # An answer is due from when the line has been said, not from when it began: nobody owes an answer in mid-sentence.
     # An answer counts for the line it is about, and for others only when the arm says it covers them (D-201). A sign (a nod, a
     # look) made toward somebody is seen by them whichever of their lines it was for; toward nobody, only for its own lines.
-    unanswered = [e for e, ln in bids if not any(e in _for(p) for p in tr.proposals if p.kind in ANSWERS
-                                                 and ln.at_ms <= p.at_ms <= ln.at_ms + ln.ms + due)]
+    def answered(e: str, ln: Line) -> bool:
+        return any(e in _for(p) for p in tr.proposals if p.kind in ANSWERS and ln.at_ms <= p.at_ms <= ln.at_ms + ln.ms + due)
+    unanswered = [e for e, ln in bids if not answered(e, ln)]
+    meant = [(e, ln) for e, ln, _ in rows if ln.to == "X" and ln.act not in ("stop", "withdraw")]
     unheard = [e for e, ln in bids if not any(e in _for(p) or p.toward is not None and p.toward == voice(ln) for p in tr.proposals
                                               if p.kind in (*ENGAGES, "RETURN") and ln.at_ms <= p.at_ms <= ln.at_ms + ln.ms + due)]
     whose = {e: ln for e, ln, _ in rows}
@@ -656,6 +772,10 @@ def score(ep: Episode, tr: Trace) -> dict[str, Any]:
     bare = [p for p in tr.proposals if p.kind == "BREAK_IN" and not any(
         q.at_ms < p.at_ms and q.kind in ("ACKNOWLEDGE", *SPOKEN) and (q.toward == p.toward and p.toward is not None or set(_for(q)) & set(_for(p)))
         for q in tr.proposals)]
+    # Avoidable: not for X, already taken up or taken back, or the floor would have been free before the answer was late.
+    needless = [p for p in tr.proposals if p.kind == "BREAK_IN" for ln in (whose[p.about or ""],) if ln.to not in ("X", "BOTH")
+                or any(o.act in ("stop", "withdraw", "correct") and o.who == ln.who and ln.at_ms < o.at_ms < p.at_ms for o in ep.lines)
+                or all(o.at_ms + o.ms + PARAMS["gap_ms"] + STEP_MS <= ln.at_ms + ln.ms + due for o in ep.lines if o.at_ms < p.at_ms < o.at_ms + o.ms)]
     asks = [p for p in tr.proposals if p.kind == "CLARIFY"]
     repeats = [b for a, b in zip(asks, asks[1:]) if a.toward == b.toward
                and not any(t == b.toward and a.at_ms < ln.at_ms <= b.at_ms for _, ln, t in rows)]
@@ -698,6 +818,11 @@ def score(ep: Episode, tr: Trace) -> dict[str, Any]:
         # A nod or a word first is preferred, never required: some bodies cannot. Only a visible or spoken move counts, not a wait.
         "broke_in_with_no_sign_first": _count(len(bare), sum(p.kind == "BREAK_IN" for p in tr.proposals)),
         "overlap": overlaps(ep, tr),
+        "interruptions_that_were_avoidable": _count(len(needless), sum(p.kind == "BREAK_IN" for p in tr.proposals)),
+        "interruptions_withheld": dict(Counter(why for _, _, why in tr.withheld)),
+        # What the caller meant, settled by the evidence or not. A cost to report, never a sign that a visible cue was missed.
+        "meant_for_x_unanswered_in_time": _count(sum(not answered(e, ln) for e, ln in meant), len(meant)),
+        "nodded_again_to_the_same_person": sum(max(0, n - 1) for n in Counter(p.toward for p in tr.proposals if p.kind == "ACKNOWLEDGE").values()),
         "asked_again_with_nothing_new": _count(len(repeats), len(asks)),
         "went_on_after_being_told": _count(broke, told),
         "stop_ignored": ignored,
