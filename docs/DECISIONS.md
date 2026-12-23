@@ -2352,7 +2352,7 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Tests:** `tests/test_repair_r2.py`.
 
 ## D-205 — CT-0A: a read-only timeline of one observer's recording
-**Status:** PROPOSED (2026-12-23). Offline tool only. [G5_CT0A_SPEECH0.md §2](gates/G5_CT0A_SPEECH0.md). D-196 to D-204 are on other drafts.
+**Status:** PROPOSED (2026-12-23). Offline tool only. [G5_CT0A_SPEECH0.md §2](gates/G5_CT0A_SPEECH0.md). D-200, D-203 and D-204 are on other drafts.
 
 - `tools/speech_timeline.py` reads one observer's packets, its own requests and their results. It never opens another observer's packets, the journal's truth or labels, and changes nothing.
 - Every heard line is marked `LEGACY_FULL_TEXT` (the host gives the whole text with the first sound, FN-44), and every end `HOST_ESTIMATE` or `NOT_REPORTED`. Missing packets are unknown, never quiet. No word times are invented for an old recording.
@@ -2370,6 +2370,13 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **The key is Esc** (owner, 2026-12-23): one press leaves the chat box and cuts the line being said. Also decided: while the avatar speaks, Esc closes the gesture menu too and does not free the cursor (Tab does at any time); an unsent draft is kept; a Stop button is on screen while the avatar speaks. Otherwise Esc does what it does today. An options menu for keys is wanted later.
 - **Not built:** any live change.
 - **Tests:** `tests/test_speech0.py`; results `tests/fixtures/speech/results_v1.json`.
+- **Amended (2026-12-23, Codex's review of #84; still PROPOSED; [§8](gates/G5_CT0A_SPEECH0.md); FN-45):**
+  - **Restarts:** each voice keeps its own claim to a hold, and one decision per packet is made from all of them. No restart while a claim is open or a sounding voice has not been read. Names and list order decide nothing.
+  - **Unknown is not a match:** an unplaced voice is nobody's partner or asker, and unplaced sound never confirms anybody's quiet.
+  - **Time goes forward only** (`speech/mouth.py`): late orders are done at the first boundary still open, with both times kept. `source.Mouth` stays in its frozen file, unused.
+  - **A waiting reply** is dropped only for an answer on the same subject, not denied, not asked back; else it is deferred and given.
+  - **Account:** restarts, wrong ones and the sound after them are reported apart from how a run ended.
+  - **Tests:** `tests/test_speech_review.py`; both rules in `tests/fixtures/speech/results_v2.json`.
 
 ## D-207 — GC-01: does getting words as they are said help to foresee that a pause is not the end?
 **Status:** PROPOSED (2026-12-23). The protocol is the build order's, unchanged; my objections are in [§3](gates/G5_CT0A_SPEECH0.md).
@@ -2379,3 +2386,5 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **First public result:** INCONCLUSIVE (gain +0.0083, bounds −0.0167 and +0.0350), as expected beforehand. It says nothing about real talk.
 - **Raised, not changed:** half of the cuts cannot differ; 24 families are often inconclusive; a gain can be positive where words make a reader worse than timing alone.
 - **Tests:** `tests/test_gc01.py`, `tests/test_speech_timeline.py`; results `tests/fixtures/gc01/results_v1.json`.
+- **The private pilot (Codex, 2026-12-23, one run on `f3b4672`): USEFUL_GAIN_RULED_OUT.** STREAM 0.2400, BATCH 0.2383, TIMING 0.2500; gain −0.0017, bounds −0.0125 and +0.0100; words differed at 44 of 96 questions. For the `LastWord` reader and those cases only. Neither way was shown to be better.
+- **Amended (2026-12-23, Codex's review; still PROPOSED):** the experiment and its verdict stay as registered. A *claim* of benefit (`gc01_claims.py`, version 2) also needs words to beat timing alone, and to beat the same reader with every word masked, on the same family draws; and a strict check that each delivered word is the one that was said. `Delayed`, a reader that reads no word, wins the registered comparison by 0.25 and gets no claim.

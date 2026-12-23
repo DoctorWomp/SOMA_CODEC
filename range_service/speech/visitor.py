@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from .source import Mouth, Pace, log_line, plan
+from .mouth import Mouth
+from .source import Pace, log_line, plan
 
 
 class Visitor:

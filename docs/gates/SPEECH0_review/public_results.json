@@ -1,0 +1,270 @@
+{
+  "placed": {
+    "outcome": "RESUMED",
+    "orders": [
+      [
+        2000,
+        "HOLD",
+        "MAYBE_STOP"
+      ],
+      [
+        2600,
+        "RESUME",
+        "NOT_CLEARLY_FOR_ME"
+      ]
+    ]
+  },
+  "unplaced": {
+    "outcome": "STOPPED",
+    "orders": [
+      [
+        2000,
+        "HOLD",
+        "STOP"
+      ],
+      [
+        2300,
+        "STOP",
+        "ASKED_TO_STOP"
+      ]
+    ]
+  },
+  "second_voice": {
+    "outcome": "STOPPED",
+    "orders": [
+      [
+        2000,
+        "HOLD",
+        "MAYBE_STOP"
+      ],
+      [
+        2600,
+        "RESUME",
+        "NOT_CLEARLY_FOR_ME"
+      ],
+      [
+        2700,
+        "HOLD",
+        "STOP"
+      ],
+      [
+        2800,
+        "STOP",
+        "ASKED_TO_STOP"
+      ]
+    ],
+    "X_sound_after_resume": [
+      [
+        2600,
+        2800
+      ]
+    ],
+    "reported_unwanted": [
+      0,
+      1
+    ]
+  },
+  "ambiguous_activity": {
+    "outcome": "STOPPED",
+    "orders": [
+      [
+        2000,
+        "HOLD",
+        "STOP"
+      ],
+      [
+        2300,
+        "STOP",
+        "ASKED_TO_STOP"
+      ]
+    ],
+    "at_2300": [
+      {
+        "voice": "v1",
+        "active": false
+      },
+      {
+        "voice": null,
+        "active": true
+      }
+    ]
+  },
+  "identified_activity": {
+    "outcome": "STOPPED",
+    "orders": [
+      [
+        2000,
+        "HOLD",
+        "STOP"
+      ],
+      [
+        2900,
+        "STOP",
+        "YIELDED"
+      ]
+    ]
+  },
+  "tie_A": {
+    "outcome": "STOPPED",
+    "orders": [
+      [
+        2000,
+        "HOLD",
+        "MAYBE_STOP"
+      ],
+      [
+        2600,
+        "RESUME",
+        "NOT_CLEARLY_FOR_ME"
+      ],
+      [
+        2700,
+        "HOLD",
+        "STOP"
+      ],
+      [
+        2800,
+        "STOP",
+        "ASKED_TO_STOP"
+      ]
+    ]
+  },
+  "tie_Z": {
+    "outcome": "STOPPED",
+    "orders": [
+      [
+        2000,
+        "HOLD",
+        "STOP"
+      ],
+      [
+        2300,
+        "STOP",
+        "ASKED_TO_STOP"
+      ]
+    ]
+  },
+  "unrelated": {
+    "outcome": "DROPPED",
+    "orders": [
+      [
+        5200,
+        "DROP",
+        "ALREADY_ANSWERED"
+      ]
+    ]
+  },
+  "negated": {
+    "outcome": "DROPPED",
+    "orders": [
+      [
+        5200,
+        "DROP",
+        "ALREADY_ANSWERED"
+      ]
+    ]
+  },
+  "answered": {
+    "outcome": "DROPPED",
+    "orders": [
+      [
+        5200,
+        "DROP",
+        "ALREADY_ANSWERED"
+      ]
+    ]
+  },
+  "busy": {
+    "outcome": "KEPT",
+    "orders": [],
+    "Y_spans": [
+      [
+        1000,
+        1200,
+        "one"
+      ],
+      [
+        1200,
+        1400,
+        "two"
+      ],
+      [
+        1200,
+        1400,
+        "hello"
+      ],
+      [
+        1400,
+        1600,
+        "three"
+      ],
+      [
+        1600,
+        1800,
+        "four"
+      ],
+      [
+        1800,
+        2000,
+        "five"
+      ]
+    ],
+    "delivery": [
+      [
+        1200,
+        [
+          "one"
+        ]
+      ],
+      [
+        1400,
+        [
+          "two"
+        ]
+      ],
+      [
+        1600,
+        [
+          "three"
+        ]
+      ],
+      [
+        1800,
+        [
+          "four"
+        ]
+      ],
+      [
+        2000,
+        [
+          "five"
+        ]
+      ],
+      [
+        2100,
+        [
+          "hello"
+        ]
+      ]
+    ]
+  },
+  "backdated_cut": {
+    "accepted": true,
+    "closed": 200,
+    "last_sound": 600
+  },
+  "cut_and_end_packets_equal": true,
+  "future_on_valid_span_audit_problems": [],
+  "word_blind_control": {
+    "loss": {
+      "STREAM": 0.25,
+      "BATCH": 0.5,
+      "TIMING": 0.25
+    },
+    "lower": 0.25,
+    "upper": 0.25,
+    "gain": 0.25,
+    "broken": [],
+    "verdict": "USEFUL_ADVANTAGE"
+  }
+}

@@ -1,0 +1,134 @@
+{
+ "public_typical_v1.json / LastWord": {
+  "version": "gc01_claims_v2",
+  "registered_verdict": "INCONCLUSIVE",
+  "claim": "NO_CLAIM",
+  "not_met": [
+   "REGISTERED_GAIN"
+  ],
+  "mean_loss": {
+   "STREAM": 0.19,
+   "BATCH": 0.198333,
+   "TIMING": 0.25,
+   "MASKED": 0.29
+  },
+  "minus_stream": {
+   "BATCH": {
+    "mean": 0.008333,
+    "lower": -0.016667,
+    "upper": 0.035
+   },
+   "TIMING": {
+    "mean": 0.06,
+    "lower": 0.06,
+    "upper": 0.06
+   },
+   "MASKED": {
+    "mean": 0.1,
+    "lower": 0.1,
+    "upper": 0.1
+   }
+  },
+  "wrong_words": 0
+ },
+ "public_typical_v1.json / Delayed": {
+  "version": "gc01_claims_v2",
+  "registered_verdict": "USEFUL_ADVANTAGE",
+  "claim": "NO_CLAIM",
+  "not_met": [
+   "WORDS_BEAT_TIMING",
+   "THESE_WORDS_BEAT_MASKED_ONES"
+  ],
+  "mean_loss": {
+   "STREAM": 0.25,
+   "BATCH": 0.5,
+   "TIMING": 0.25,
+   "MASKED": 0.25
+  },
+  "minus_stream": {
+   "BATCH": {
+    "mean": 0.25,
+    "lower": 0.25,
+    "upper": 0.25
+   },
+   "TIMING": {
+    "mean": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   },
+   "MASKED": {
+    "mean": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   }
+  },
+  "wrong_words": 0
+ },
+ "public_balanced_v1.json / LastWord": {
+  "version": "gc01_claims_v2",
+  "registered_verdict": "INCONCLUSIVE",
+  "claim": "NO_CLAIM",
+  "not_met": [
+   "REGISTERED_GAIN",
+   "WORDS_BEAT_TIMING",
+   "THESE_WORDS_BEAT_MASKED_ONES"
+  ],
+  "mean_loss": {
+   "STREAM": 0.29,
+   "BATCH": 0.293333,
+   "TIMING": 0.25,
+   "MASKED": 0.29
+  },
+  "minus_stream": {
+   "BATCH": {
+    "mean": 0.003333,
+    "lower": -0.033333,
+    "upper": 0.036667
+   },
+   "TIMING": {
+    "mean": -0.04,
+    "lower": -0.04,
+    "upper": -0.04
+   },
+   "MASKED": {
+    "mean": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   }
+  },
+  "wrong_words": 0
+ },
+ "public_balanced_v1.json / Delayed": {
+  "version": "gc01_claims_v2",
+  "registered_verdict": "USEFUL_ADVANTAGE",
+  "claim": "NO_CLAIM",
+  "not_met": [
+   "WORDS_BEAT_TIMING",
+   "THESE_WORDS_BEAT_MASKED_ONES"
+  ],
+  "mean_loss": {
+   "STREAM": 0.25,
+   "BATCH": 0.5,
+   "TIMING": 0.25,
+   "MASKED": 0.25
+  },
+  "minus_stream": {
+   "BATCH": {
+    "mean": 0.25,
+    "lower": 0.25,
+    "upper": 0.25
+   },
+   "TIMING": {
+    "mean": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   },
+   "MASKED": {
+    "mean": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   }
+  },
+  "wrong_words": 0
+ }
+}

@@ -2,6 +2,8 @@
 
     uv run python tools/speech_replay.py                       # the scripted cases: what was expected, what happened, how fast
     uv run python tools/speech_replay.py --replay [--html FILE]  # the short conversation, as a log or as a page that plays
+    uv run python tools/speech_replay.py --two-voices --html FILE   # Codex's case, the first rule beside the corrected one
+    uv run python tools/speech_replay.py --corrected           # what the robot did on the way, 29 cases, against the first rule
     uv run python tools/speech_replay.py --case stop_by_the_desk [--html FILE]
     uv run python tools/speech_replay.py --expect tests/fixtures/speech/results_v1.json
 
@@ -21,22 +23,55 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from range_service.eval import score_page, speech_cases   # noqa: E402
 
 
+FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "speech"
+
+
 def steady(r: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in r.items() if k != "cpu_us"}
+
+
+def corrected() -> int:
+    """Both rules by the corrected account; exit 1 unless the corrected rule's rows are the recorded ones."""
+    kept = json.loads((FIXTURES / "results_v2.json").read_text(encoding="utf-8"))
+    now = json.loads(json.dumps(speech_cases.corrected()))
+    for name, k in (("first rule", kept["first_rule"]), ("corrected", now)):
+        print(f"{name}: ended as expected {k['ended_as_expected'][0]} of {k['ended_as_expected'][1]}; runs with a wrong restart "
+              f"{k['runs_with_a_wrong_restart'][0]} of {k['runs_with_a_wrong_restart'][1]}, {k['sound_after_wrong_restarts_ms']} ms of sound after them")
+    for a, b in zip(kept["first_rule"]["rows"], now["rows"]):
+        same = all(a[x] == b[x] for x in ("ended", "reason", "wrong_restarts"))
+        if not same and a["seed"] == 1:
+            print(f"  {a['case']:<16} {a['ended'].lower()} ({a['reason'].lower()}), {a['wrong_restarts']} wrong restart(s)  ->  "
+                  f"{b['ended'].lower()} ({b['reason'].lower()}), {b['wrong_restarts']}")
+    same = now == kept["corrected_rule"]
+    print("the recorded results reproduce exactly" if same else "DIFFERENT from the recorded results")
+    return 0 if same else 1
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--replay", action="store_true")
     ap.add_argument("--case")
+    ap.add_argument("--two-voices", action="store_true")
+    ap.add_argument("--corrected", action="store_true")
     ap.add_argument("--html", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--expect", type=Path)
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if a.two_voices:
+        first = json.loads((FIXTURES / "second_voice_v1.json").read_text(encoding="utf-8"))
+        r = speech_cases.run(speech_cases.SECOND_VOICE, pace=speech_cases.SECOND_VOICE_PACE)
+        print("first rule: " + ", ".join(f"{t / 1000:.1f} s {k}" for t, k, _ in first["orders"]))
+        print("corrected:  " + ", ".join(f"{o.at_ms / 1000:.1f} s {o.kind}" for o in r.orders)
+              + f"; a restart held back at {len(r.controller.notes)} packets")
+        if a.html:
+            print(f"wrote {score_page.write(speech_cases.two_voices_page(first), a.html)}")
+        return 0
+    if a.corrected:
+        return corrected()
     if a.replay or a.case:
-        found = [c for c in (*speech_cases.CASES, speech_cases.REPLAY) if c.id == (a.case or "replay")]
+        found = [c for c in (*speech_cases.CASES, *speech_cases.REVIEW, speech_cases.REPLAY) if c.id == (a.case or "replay")]
         if not found:
             print(f"no case {a.case!r}; there are: {', '.join(c.id for c in speech_cases.CASES)}", file=sys.stderr)
             return 2

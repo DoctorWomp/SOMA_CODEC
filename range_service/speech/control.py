@@ -6,6 +6,15 @@ robot's own mouth only. It decides nothing about safety, movement or who somebod
 **"Stop" is the hard word**, because "Robot, stop" and "Robot, stop by the desk" begin alike. So a possible stop is *held* at once,
 and becomes a real stop only when the voice is then heard to be quiet. The sound ends just as soon either way; only the rest of the
 line waits for the answer.
+
+**Three rules came from Codex's review of the first version (2026-12-23):**
+
+- *Everybody is heard before it goes on.* Each voice that gave a reason to hold keeps its own claim. One decision is made from all of
+  them, and settling one speaker never settles another. Voices are compared by what they said, never by their name or place in a list.
+- *Not knowing never makes it surer.* An unplaced voice is nobody's partner. While sound it cannot place is going on, nobody is
+  confirmed quiet: it stays held. Unplaced words that follow straight on a speaker's own may be the rest of the sentence.
+- *An open question stays open.* Another's words settle a waiting reply only if they carry the answer, about the same thing, without a
+  "not" or a question. Otherwise the reply waits a little longer and is then given.
 """
 
 from __future__ import annotations
@@ -14,7 +23,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .ears import Heard
+from .ears import SAMPLE_MS, Heard, Span
 from .source import Plan
 
 SMALL = {"please", "okay", "ok", "now", "just", "oh", "hey", "sorry", "robot", "excuse", "me"}
@@ -24,11 +33,18 @@ CLOSES = {("never", "mind"), ("nevermind",), ("i", "see", "it"), ("never", "mind
 TURNS = {"wait", "actually", "no", "hold", "but"}                       # a first word that may begin a correction
 COUNTS = {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"}
 NODS = {"mm-hm", "mhm", "uh-huh", "yeah", "yes", "yep", "right", "okay", "ok", "oh", "wow", "sure", "haha", "hm", "cool", "really"}
+CLAIMS = ("STOP", "CLOSES", "CONTEST", "CALL", "TURNS", "MAYBE_STOP")   # what is worth a hold, the strongest first
+ENDS = ("ASKED_TO_STOP", "NO_LONGER_NEEDED", "YIELDED")
+UNREAD = ("NOTHING", "OPENING")                                          # sound with no word yet, or only a name begun
+NOT_SO = {"not", "no", "never", "don't", "isn't", "doesn't", "didn't", "won't", "wasn't", "can't", "maybe", "might", "unless", "if"}
+ASKS = {"is", "does", "did", "do", "was", "are", "what", "when", "where", "who", "which", "how", "why", "isn't", "doesn't"}
+FILLER = SMALL | NODS | {"it", "it's", "its", "that", "that's", "the", "a", "an", "at", "on", "in", "by", "to", "of", "is", "are", "i", "i'm", "we", "you",
+                         "think", "believe", "say", "said", "about", "around", "be", "will", "and", "so", "well", "for", "from", "your", "my", "this"}
 
 
 @dataclass(frozen=True)
 class Order:
-    kind: str                     # HOLD, RESUME, STOP, START, DROP
+    kind: str                     # HOLD, RESUME, STOP, START, DROP, DEFER
     why: str
     at_ms: int                    # the packet it was decided on
     voice: str | None = None
@@ -40,31 +56,37 @@ class Order:
 class Reply:
     """Something this robot is ready to say and has not started. Being ready obliges it to nothing."""
     plan: Plan
-    asker: str | None             # its own name for the voice that asked
+    asker: str | None             # its own name for the voice that asked; None when it could not tell
     gist: frozenset[str]          # the words that carry the answer, from its own plan
+    topic: frozenset[str] = frozenset()       # what the question and the answer are about
+    since_ms: int = 0             # when the question began: nothing said before it can answer it
+
+
+@dataclass(frozen=True)
+class Reading:
+    kind: str
+    spans: tuple[Span, ...]
+    words: tuple[str, ...]
 
 
 class Controller:
-    PARAMS = {"quiet_stop_ms": 300, "quiet_resume_ms": 600, "give_up_ms": 4000, "gap_ms": 300, "contest_words": 3}
+    PARAMS = {"quiet_stop_ms": 300, "quiet_resume_ms": 600, "give_up_ms": 4000, "gap_ms": 300, "unsure_gap_ms": 1000, "contest_words": 3,
+              "same_talk_ms": 700}
 
     def __init__(self, me: str, partner: str | None = None, others: tuple[str, ...] = ()) -> None:
         self.me = tuple(me.lower().split())
         self.others = tuple(tuple(o.lower().split()) for o in others)
         self.partner = partner
         self.heard = Heard()
-        self.held: tuple[str | None, str, int] | None = None                 # (whose words, why, since when)
+        self.claims: dict[str | None, int] = {}                               # each voice that gave a reason to hold, and since when
+        self.holding: int | None = None
+        self.read: dict[str, int] = {}                                        # words already dealt with: span -> the revision that was read
+        self.line_from: int | None = None                                     # when its own open line began
         self.reply: Reply | None = None
-        self.mine_from: int | None = None                                     # when its own line began, while one is open
-        self.settled: set[tuple[str | None, int]] = set()                     # stretches of talk already dealt with
+        self.deferred = False
+        self.notes: list[dict[str, Any]] = []                                 # for the replay: a restart it did not make, and why
 
     # ---------- reading ----------
-
-    def _said(self, voice: str | None) -> tuple[list[Any], list[str]]:
-        """The voice's present stretch of talk. While this robot is speaking, only words begun since it began: the question it is
-        answering is not somebody taking the floor."""
-        start = self.heard.began(voice)
-        spans = [] if start is None else [s for s in self.heard.words(voice, start) if s.heard_from_ms >= (self.mine_from or 0)]
-        return spans, [w.lower() for s in spans for w in s.words]
 
     @staticmethod
     def _has(words: list[str], name: tuple[str, ...]) -> bool:
@@ -78,10 +100,15 @@ class Controller:
             return "ANOTHER"
         return "NOBODY"
 
-    def kind(self, voice: str | None, words: list[str]) -> str:
-        name = self.named(words)
+    def is_partner(self, voice: str | None) -> bool:
+        """Two unknowns are not a match: an unplaced voice is not the partner, and no partner is nobody's."""
+        return voice is not None and voice == self.partner
+
+    def kind(self, voice: str | None, words: list[str], around: list[str] | None = None) -> str:
+        """``around``: the same talk with the words already dealt with, so a name said just before still counts."""
         if not words:
             return "NOTHING"
+        here, name = self.named(words), self.named(around or words)
         if name == "ANOTHER":
             return "ASIDE"
         core = list(words)
@@ -93,103 +120,207 @@ class Controller:
             core.pop(0)
         while core and core[-1] in SMALL:
             core.pop()
-        mine = name == "ME" or voice == self.partner
+        mine = name == "ME" or self.is_partner(voice)
         if tuple(core) in STOPS:
             return "STOP" if mine else "MAYBE_STOP"
+        if all(w in NODS for w in words):
+            return "NOD"
+        if not core:
+            return "CALL" if here == "ME" else "OPENING"
         if not mine:
-            return "NOD" if all(w in NODS for w in words) else "ASIDE"
+            return "NOD" if all(w in NODS for w in core) else "ASIDE"
         if tuple(core) in CLOSES or tuple(core[-2:]) == ("never", "mind"):
             return "CLOSES"
-        if core and core[0] in TURNS:
+        if core[0] in TURNS:
             return "TURNS"
-        if not core or all(w in NODS for w in core):
-            return "CALL" if name == "ME" else "NOD"
+        if all(w in NODS for w in core):
+            return "CALL" if here == "ME" else "NOD"
         return "CONTEST" if len(core) >= self.PARAMS["contest_words"] else "SOMETHING"
+
+    def _talks(self, voice: str | None) -> list[list[Span]]:
+        """The voice's words in stretches: a pause of more than 700 ms begins a new one."""
+        out: list[list[Span]] = []
+        for s in self.heard.words(voice):
+            if out and s.heard_from_ms - out[-1][-1].heard_to_ms <= self.PARAMS["same_talk_ms"]:
+                out[-1].append(s)
+            else:
+                out.append([s])
+        return out
+
+    def reading(self, voice: str | None) -> Reading:
+        """The strongest claim in what this voice has said and this robot has not dealt with yet; with no claim, its latest words."""
+        found = [Reading("NOTHING", (), ())]
+        for talk in self._talks(voice):
+            fresh = [s for s in talk if self.read.get(s.span_id) != s.revision]
+            if fresh:
+                words = [w.lower() for s in fresh for w in s.words]
+                found.append(Reading(self.kind(voice, words, [w.lower() for s in talk for w in s.words]), tuple(fresh), tuple(words)))
+        claims = [r for r in found if r.kind in CLAIMS]
+        return min(claims, key=lambda r: CLAIMS.index(r.kind)) if claims else found[-1]
+
+    def quiet(self, voice: str | None) -> tuple[int, str]:
+        """How long this voice is known to have been quiet. A gap in hearing ends the count, and so does sound that could not be placed:
+        it may have been this voice."""
+        ms, later = 0, None
+        for t, activity in reversed(self.heard.samples):
+            if activity is None or (later is not None and later - t > SAMPLE_MS):
+                return ms, "GAP"
+            if activity.get(voice, False):
+                return ms, "SOUND"
+            if activity.get(None, False):
+                return ms, "UNPLACED_SOUND"
+            ms, later = ms + SAMPLE_MS, t
+        return ms, "START"
+
+    def _voices(self, said: list[str]) -> list[str | None]:
+        known = {s.voice for s in self.heard.spans.values()} | set(self.heard.samples[-1][1] or {})
+        mine = {w.lower() for w in said}
+        echo = said and all(w.lower() in mine for s in self.heard.words(None) for w in s.words)
+        return sorted((v for v in known if v is not None or not echo), key=str)     # an unplaced voice that only repeats this robot is its echo
+
+    def _deal_with_all(self) -> None:
+        self.read = {s.span_id: s.revision for s in self.heard.spans.values()}
+        self.claims, self.holding = {}, None
 
     # ---------- one packet ----------
 
     def step(self, packet: dict[str, Any] | None) -> Order | None:
         if packet is None:
             return None                                                       # nothing arrived: nothing is learned, least of all quiet
+        own = packet.get("own") or {}
+        if own.get("began_ms") is not None and own["began_ms"] != self.line_from:
+            self._deal_with_all()                                             # what it knew when it began is what it is answering
+        self.line_from = own.get("began_ms")
         self.heard.receive(packet)
-        now, own = int(packet["delivered_ms"]), packet.get("own") or {}
-        self.mine_from = own.get("began_ms")
-        voices = sorted({s.voice for s in self.heard.spans.values()} | set(self.heard.samples[-1][1] or {}), key=str)
-        if own.get("said"):
-            voices = [v for v in voices if v is not None or not self._my_echo(own["said"])]
-        if own.get("held") or self.held:
-            return self._while_held(now, own)
-        if own.get("speaking"):
-            return self._while_speaking(now, voices)
+        now, voices = int(packet["delivered_ms"]), self._voices(own.get("said") or [])
+        if own.get("held") or own.get("speaking"):
+            return self._own_line(now, voices, bool(own.get("held")))
+        self.claims, self.holding = {}, None
         return self._before_speaking(now, voices)
 
-    def _my_echo(self, said: list[str]) -> bool:
-        """An unplaced voice that only repeats what this robot has just said is not somebody taking the floor."""
-        words = [w for s in self.heard.words(None) for w in s.words]
-        mine = [w.lower() for w in said]
-        return all(w.lower() in mine for w in words)
-
-    def _while_speaking(self, now: int, voices: list[str | None]) -> Order | None:
-        for v in voices:
-            spans, words = self._said(v)
-            if not spans or (v, spans[0].heard_from_ms) in self.settled:
-                continue
-            k = self.kind(v, words)
-            if k in ("STOP", "MAYBE_STOP", "CLOSES", "TURNS", "CONTEST", "CALL"):
-                self.held = (v, k, now)
-                return Order("HOLD", k, now, v, spans[-1].heard_from_ms, spans[-1].heard_to_ms)
-        return None
-
-    def _while_held(self, now: int, own: dict[str, Any]) -> Order | None:
-        if not own.get("held") and not own.get("speaking"):
-            self.held = None                                                  # the line ended before the hold took effect
+    def _own_line(self, now: int, voices: list[str | None], held: bool) -> Order | None:
+        reads = {v: self.reading(v) for v in voices}
+        for v, r in reads.items():
+            if r.kind in CLAIMS:
+                self.claims.setdefault(v, now)
+        if not self.claims:
             return None
-        if self.held is None:
+        if self.holding is None:
+            self.holding = now
+            return self._order("HOLD", None, now, [(r.kind, r, v) for v, r in reads.items() if v in self.claims], CLAIMS)
+        # Every claim, and every voice whose words have not come yet, from this one packet. Then one decision.
+        ends, waits, free = [], [], []
+        for v in self.claims:
+            r = self._perhaps_longer(v, reads.get(v) or Reading("NOTHING", (), ()))
+            verdict, why = self._claim(v, r, now)
+            {"END": ends, "WAIT": waits, "FREE": free}[verdict].append((why, r, v))
+        for v, r in reads.items():
+            if v not in self.claims and (r.kind in UNREAD or (r.kind == "SOMETHING" and self.is_partner(v))) and self.quiet(v)[0] < self.PARAMS["quiet_stop_ms"]:
+                waits.append(("NOT_READ_YET", r, v))
+        if ends:
+            return self._finish("STOP", now, ends, ENDS)
+        if now - self.holding >= self.PARAMS["give_up_ms"]:
+            return self._finish("STOP", now, [("HELD_TOO_LONG", r, v) for _, r, v in waits + free], ("HELD_TOO_LONG",))
+        if waits:
+            if free and held:
+                self.notes.append({"at_ms": now, "what": "RESTART_WITHHELD", "why": sorted({w for w, _, _ in waits})})
             return None
-        v, _, since = self.held
-        spans, words = self._said(v)
-        k, (quiet, _) = self.kind(v, words), self.heard.quiet(v)
-        p = self.PARAMS
+        return self._finish("RESUME", now, free, ("NOT_FOR_ME", "NOTHING_ASKED", "NOT_CLEARLY_FOR_ME")) if held else None
 
-        def end(kind: str, why: str) -> Order | None:
-            if kind == "RESUME" and not own.get("held"):
-                return None                                                   # the hold has not taken effect yet; decide again next time
-            self.held = None
-            if spans:
-                self.settled.add((v, spans[0].heard_from_ms))
-            return Order(kind, why, now, v, spans[-1].heard_from_ms if spans else None, spans[-1].heard_to_ms if spans else None)
+    def _perhaps_longer(self, v: str | None, r: Reading) -> Reading:
+        """Words it could not place, following straight on this voice's own, may be the rest of its sentence. If they would make a
+        request of a fragment, the fragment is not waved away as nothing."""
+        if v is None or not r.spans or r.kind not in ("SOMETHING", "TURNS", "MAYBE_STOP"):
+            return r
+        end, more = r.spans[-1].heard_to_ms, []
+        for s in self.heard.words(None):
+            if self.read.get(s.span_id) != s.revision and s.heard_from_ms >= end and s.heard_from_ms - end <= self.PARAMS["same_talk_ms"]:
+                more, end = [*more, s], s.heard_to_ms
+        words = r.words + tuple(w.lower() for s in more for w in s.words)
+        longer = self.kind(v, list(words)) if more else r.kind
+        return Reading(longer, r.spans, words) if longer in ("STOP", "CLOSES", "CONTEST", "CALL") else r
 
-        if k in ("STOP", "CLOSES") and quiet >= p["quiet_stop_ms"]:
-            return end("STOP", "ASKED_TO_STOP" if k == "STOP" else "NO_LONGER_NEEDED")
-        if k in ("CONTEST", "CALL") and quiet >= p["quiet_stop_ms"]:
-            return end("STOP", "YIELDED")
-        if k == "TURNS":
-            if len(words) >= p["contest_words"] and quiet >= p["quiet_stop_ms"]:
-                return end("STOP", "YIELDED")
-            return end("STOP", "HELD_TOO_LONG") if now - since >= p["give_up_ms"] else None
-        if k in ("ASIDE", "NOD", "NOTHING") and quiet >= p["quiet_stop_ms"]:
-            return end("RESUME", "NOT_FOR_ME" if k == "ASIDE" else "NOTHING_ASKED")
-        if k in ("MAYBE_STOP", "SOMETHING") and quiet >= p["quiet_resume_ms"]:
-            return end("RESUME", "NOT_CLEARLY_FOR_ME" if k == "MAYBE_STOP" else "NOTHING_ASKED")
-        return end("STOP", "HELD_TOO_LONG") if now - since >= p["give_up_ms"] else None
+    def _claim(self, v: str | None, r: Reading, now: int) -> tuple[str, str]:
+        p, (quiet, _) = self.PARAMS, self.quiet(v)
+        settled = quiet >= p["quiet_stop_ms"]
+        if r.kind in ("STOP", "CLOSES", "CONTEST", "CALL"):
+            why = {"STOP": "ASKED_TO_STOP", "CLOSES": "NO_LONGER_NEEDED"}.get(r.kind, "YIELDED")
+            return ("END", why) if settled else ("WAIT", r.kind)
+        if r.kind == "TURNS":
+            return ("END", "YIELDED") if settled and len(r.words) >= p["contest_words"] else ("WAIT", r.kind)
+        if r.kind in ("ASIDE", "NOD", "NOTHING"):
+            return ("FREE", "NOT_FOR_ME" if r.kind == "ASIDE" else "NOTHING_ASKED") if settled else ("WAIT", r.kind)
+        return ("FREE", "NOT_CLEARLY_FOR_ME" if r.kind == "MAYBE_STOP" else "NOTHING_ASKED") if quiet >= p["quiet_resume_ms"] else ("WAIT", r.kind)
+
+    @staticmethod
+    def _order(kind: str, why: str | None, now: int, among: list[tuple[str, Reading, str | None]], ranks: tuple[str, ...]) -> Order:
+        """The strongest reason; between equals the one said first. A voice's name decides nothing but which equal one is written down."""
+        def place(x: tuple[str, Reading, str | None]) -> tuple[Any, ...]:
+            last = x[1].spans[-1] if x[1].spans else None
+            return ranks.index(x[0]) if x[0] in ranks else len(ranks), last.heard_to_ms if last else 0, last.heard_from_ms if last else 0, str(x[2])
+        reason, r, v = min(among, key=place)
+        last = r.spans[-1] if r.spans else None
+        return Order(kind, why or reason, now, v, last.heard_from_ms if last else None, last.heard_to_ms if last else None)
+
+    def _finish(self, kind: str, now: int, among: list[tuple[str, Reading, str | None]], ranks: tuple[str, ...]) -> Order:
+        o = self._order(kind, None, now, among, ranks)
+        self._deal_with_all()
+        return o
+
+    # ---------- before it speaks ----------
 
     def _before_speaking(self, now: int, voices: list[str | None]) -> Order | None:
         r = self.reply
         if r is None:
             return None
+        unsure = None
         for v in voices:
-            _, words = self._said(v)
-            if v == r.asker and self.kind(v, words) in ("CLOSES", "STOP"):
-                self.reply = None
-                return Order("DROP", "WITHDRAWN", now, v)
-            if v != r.asker and r.gist and r.gist <= set(words):
-                self.reply = None
-                return Order("DROP", "ALREADY_ANSWERED", now, v)              # somebody said every word that carried the answer
+            known = v is not None and r.asker is not None
+            for talk in self._talks(v):
+                if talk[0].heard_from_ms < r.since_ms:
+                    continue
+                words = [w.lower() for s in talk for w in s.words]
+                if tuple(w for w in words if w not in SMALL) in CLOSES | STOPS or words[-2:] == ["never", "mind"]:
+                    if known and v == r.asker:
+                        return self._drop("WITHDRAWN", now, v)
+                    unsure = unsure or ("MAYBE_WITHDRAWN" if v is None else None)
+                elif v != r.asker or not known:
+                    found = answers(words, r, self.named(words))
+                    if found == "ANSWERED" and known:
+                        return self._drop("ALREADY_ANSWERED", now, v)
+                    unsure = "MAYBE_ANSWERED" if found else unsure
+        if unsure and not self.deferred:
+            self.deferred = True
+            return Order("DEFER", unsure, now)
         if self.heard.samples[-1][1] is None:
             return None
-        if all(self.heard.quiet(v)[0] >= self.PARAMS["gap_ms"] for v in voices):
-            return Order("START", "GAP", now)
+        gap = self.PARAMS["unsure_gap_ms" if unsure else "gap_ms"]
+        return Order("START", "STILL_OPEN" if unsure else "GAP", now) if all(self.quiet(v)[0] >= gap for v in voices) else None
+
+    def _drop(self, why: str, now: int, v: str | None) -> Order:
+        self.reply = None
+        return Order("DROP", why, now, v)
+
+
+def _plain(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "'s")) else word
+
+
+def content(text: str) -> frozenset[str]:
+    """What a line is about: its words without the small ones."""
+    return frozenset(_plain(w) for w in re.findall(r"[a-z0-9'’-]+", text.lower()) if w not in FILLER | ASKS)
+
+
+def answers(words: list[str], r: Reply, name: str = "NOBODY") -> str | None:
+    """ANSWERED: these words carry the whole answer and speak of nothing else. MAYBE: they hold its key words, but with a "not", as a
+    question, to somebody named, or about something this robot cannot tie to the question. None: they do not hold it."""
+    said = {_plain(w) for w in words}
+    key = {_plain(w) for w in r.gist}
+    if not key or not key <= said:
         return None
+    if said & NOT_SO or words[0] in ASKS or name == "ANOTHER" or said - key - {_plain(w) for w in FILLER} - r.topic:
+        return "MAYBE"
+    return "ANSWERED"
 
 
 def gist(text: str) -> frozenset[str]:

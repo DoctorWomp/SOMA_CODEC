@@ -3,6 +3,7 @@
     uv run python tools/gc01_report.py                                    # the public cases, the baseline reader and its controls
     uv run python tools/gc01_report.py --cases FILE --reader MODULE:CLASS [--out results.json]    # an evaluator's own cases or reader
     uv run python tools/gc01_report.py --count FILE                       # controls only: how many cuts differ. Reads no reader.
+    uv run python tools/gc01_report.py --claims [--cases FILE --reader MODULE:CLASS]   # may a benefit be claimed? (version 2 of the claim)
     uv run python tools/gc01_report.py --design                           # what the predeclared rule can tell, without any case
     uv run python tools/gc01_report.py --first-difference [--html FILE]   # both arms side by side where they first part
     uv run python tools/gc01_report.py --expect tests/fixtures/gc01/results_v1.json   # reproduce the recorded results (exit 1 if not)
@@ -22,7 +23,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from range_service.eval import gc01, gc01_cases, gc01_design, gc01_reader, score_page   # noqa: E402
+from range_service.eval import gc01, gc01_cases, gc01_claims, gc01_design, gc01_reader, score_page   # noqa: E402
 
 PUBLIC = {n: gc01_cases.FIXTURES / f"public_{n}_v1.json" for n in ("typical", "balanced")}
 
@@ -121,6 +122,7 @@ def main() -> int:
     ap.add_argument("--reader", default="range_service.eval.gc01_reader:LastWord")
     ap.add_argument("--count", type=Path)
     ap.add_argument("--design", action="store_true")
+    ap.add_argument("--claims", action="store_true")
     ap.add_argument("--first-difference", action="store_true")
     ap.add_argument("--html", type=Path)
     ap.add_argument("--out", type=Path)
@@ -146,6 +148,19 @@ def main() -> int:
                 print(f"  {s['t'] / 1000:4.1f} s   as said: {' '.join(s['words']):<14} {s['p']:.1f}    in batches: {' '.join(b['words']):<24} {b['p']:.1f}")
         if a.html:
             print(f"wrote {score_page.write(page(d), a.html)}")
+        return 0
+    if a.claims:
+        jobs = [(a.cases, reader_class(a.reader))] if a.cases else [(p, c) for p in PUBLIC.values() for c in (gc01_reader.LastWord, gc01_claims.Delayed)]
+        got = {f"{p.name} / {c.__name__}": steady(gc01_claims.claim(gc01.load(p), c)) for p, c in jobs}
+        for name, c in got.items():
+            print(f"{name}: registered verdict {c['registered_verdict']}; {c['claim']}" + (f" (not met: {', '.join(c['not_met'])})" if c["not_met"] else ""))
+            print("  loss: " + ", ".join(f"{k} {v:.4f}" for k, v in c["mean_loss"].items() if v is not None))
+        if a.out:
+            a.out.write_text(json.dumps(got, indent=1) + "\n", encoding="utf-8", newline="\n")
+        if a.expect:
+            same = json.loads(a.expect.read_text(encoding="utf-8")) == json.loads(json.dumps(got))
+            print("the recorded results reproduce exactly" if same else "DIFFERENT from the recorded results")
+            return 0 if same else 1
         return 0
     began = time.perf_counter()
     if a.cases:

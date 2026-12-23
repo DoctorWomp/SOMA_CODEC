@@ -147,6 +147,6 @@ def test_having_something_to_say_changes_no_reading():
             if eager and c.reply is None:
                 c.reply = Reply(plan("It starts at two o'clock."), "v1", gist("It starts at two o'clock."))
             c.step(p)
-            rows.append((c.heard.view(), [(v, c.kind(v, c._said(v)[1])) for v in ("v1", "v2")]))
+            rows.append((c.heard.view(), [(v, c.reading(v).kind, c.reading(v).words) for v in ("v1", "v2")]))
         seen.append(rows)
     assert seen[0] == seen[1]

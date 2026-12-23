@@ -10,8 +10,9 @@ import pytest
 
 from range_service.eval import speech_cases as cases
 from range_service.speech.control import Controller, gist
-from range_service.speech.ears import Heard, Room, audit
-from range_service.speech.source import Mouth, Pace, log_line, ms_at, next_tick_ms, plan
+from range_service.speech.ears import Heard, audit
+from range_service.speech.mouth import Mouth, Room
+from range_service.speech.source import Pace, log_line, ms_at, next_tick_ms, plan
 from range_service.speech.visitor import Visitor
 
 
@@ -222,7 +223,7 @@ def test_a_word_said_before_a_cut_may_still_arrive_after_it():
 
 # ---------- a robot that listens while it speaks ----------
 
-@pytest.mark.parametrize("case", cases.CASES, ids=lambda c: c.id)
+@pytest.mark.parametrize("case", cases.CASES + cases.REVIEW, ids=lambda c: c.id)
 def test_the_scripted_cases(case: cases.Case):
     r = cases.run(case)
     assert r.outcome == case.expect

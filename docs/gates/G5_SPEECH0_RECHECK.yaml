@@ -2,7 +2,8 @@
 #
 #   uv run python tools/review_run.py docs/gates/G5_SPEECH0_RECHECK.yaml
 #
-# PASS means reproduced. No item claims that speech as it unfolds helps: the first public result is INCONCLUSIVE. Worth probing: a packet
+# PASS means reproduced. No item claims that speech as it unfolds helps: the public result is INCONCLUSIVE and the private pilot
+# ruled a useful gain out. Worth probing: a packet
 # that tells a cut from an ending; a "stop" the rule gets wrong; a reader that wins GC-01 without using a word.
 checklist_id: G5_SPEECH0
 title: "Speech that takes time, offline: the timeline, the replay, the unfinished thought"
@@ -23,7 +24,7 @@ items:
     kind: AUTO
     title: "The frozen protocol, the speech source and its listeners, the timeline"
     requires: [at_sha]
-    command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_speech0.py", "tests/test_gc01.py", "tests/test_speech_timeline.py"]
+    command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_speech0.py", "tests/test_gc01.py", "tests/test_speech_timeline.py", "tests/test_speech_review.py"]
     timeout_s: 600
     accept: [{exit: 0}]
 
@@ -40,6 +41,22 @@ items:
     title: "The scripted speech cases reproduce exactly"
     requires: [at_sha]
     command: ["uv", "run", "python", "tools/speech_replay.py", "--expect", "tests/fixtures/speech/results_v1.json"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: corrected
+    kind: AUTO
+    title: "Both rules by the corrected account; the corrected one reproduces exactly"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/speech_replay.py", "--corrected"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: claims
+    kind: AUTO
+    title: "No claim of benefit, and none for a reader that reads no word"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/gc01_report.py", "--claims", "--expect", "tests/fixtures/gc01/claims_v2.json"]
     timeout_s: 300
     accept: [{exit: 0}]
 
@@ -65,5 +82,5 @@ items:
     kind: OWNER
     title: "The owner's look"
     look_for: >-
-      Run tools/speech_replay.py --replay --html replay.html, open replay.html and press Play. Does a line that unfolds, and stops when
-      somebody calls, feel right to watch? Nothing here approves a live behaviour.
+      Run tools/speech_replay.py --two-voices --html two.html, open two.html and press Play. The first rule speaks again after Visitor Y
+      asked it to stop; the corrected one does not. Does the corrected one behave as you would want? Nothing here approves a live behaviour.

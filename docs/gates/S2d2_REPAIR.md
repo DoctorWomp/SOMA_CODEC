@@ -9,6 +9,8 @@ change none of the numbers in §3; they decide cases these episodes did not cont
 The question: **can X notice Z while still listening to Y, then recover gracefully if it guessed wrong?** Two things are scored
 apart: did X *read* the line well, and given that reading, was its *move* defensible?
 
+**Speech condition: `LEGACY_FULL_TEXT` (FN-44, noted 2026-12-23).** Every line's whole text arrived with its first sound, here and in the live runs. The results stand as recorded. A comparison with speech that unfolds has to name both conditions.
+
 ## 1. How it works
 
 Packets as X's senses deliver them → PRISM v2's read → a **view** (reads so far, who is heard to be mid-turn, plain words such as
