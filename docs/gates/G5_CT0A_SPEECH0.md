@@ -91,7 +91,7 @@ Four things are kept apart: the speaker's private plan, the sound that was made,
   | gesture menu open, not speaking | closes it | the same |
   | walking, not speaking | frees the cursor | the same |
 
-  **Proposed, to settle the one clash:** while you speak, Esc does not also free the cursor, or cutting a line would take your view away in the middle of a conversation. Tab frees it at any time. An unsent draft is kept. If an input method is composing a word, its own Esc comes first. A Stop button stays on screen beside the key.
+  **Also decided (the owner, 2026-12-23), to settle the one clash:** while you speak, Esc does not also free the cursor, or cutting a line would take your view away in the middle of a conversation. Tab frees it at any time. An unsent draft is kept. If an input method is composing a word, its own Esc comes first. A Stop button stays on screen beside the key.
 - **Key settings (the owner's wish, for later):** an options menu for choosing keys, with this as the default. Several keys are written into the code today (Enter, G, Tab, Esc) and would first have to move to Godot's input map.
 
 ### Stopping while speaking

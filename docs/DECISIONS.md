@@ -2288,7 +2288,7 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Corrections** by span and revision: append, replace, retract; repeats harmless, conflicts refused in any order, early revisions wait, earlier views never change.
 - **Stopping:** a fast rule without a language model. A possible stop is a reversible hold at once (the end of the word, at most 200 ms) and becomes a stop when quiet follows. Orders name the utterance they are for, so a late one cannot revive a cut line.
 - **The log** keeps only what was said, with the real stop time; a broken-off word is never completed.
-- **The key is Esc** (owner, 2026-12-23): one press leaves the chat box and cuts the line being said. Proposed with it: while the avatar speaks, Esc does not also free the cursor (Tab does); an unsent draft is kept. Otherwise Esc does what it does today. An options menu for keys is wanted later.
+- **The key is Esc** (owner, 2026-12-23): one press leaves the chat box and cuts the line being said. Also decided: while the avatar speaks, Esc closes the gesture menu too and does not free the cursor (Tab does at any time); an unsent draft is kept; a Stop button is on screen while the avatar speaks. Otherwise Esc does what it does today. An options menu for keys is wanted later.
 - **Not built:** any live change.
 - **Tests:** `tests/test_speech0.py`; results `tests/fixtures/speech/results_v1.json`.
 
