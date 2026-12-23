@@ -139,7 +139,8 @@ def test_a_voice_it_cannot_place_does_not_speak_for_another_one():
 # ---------- 4. what a line does is the evaluator's label, not the arm's word rule ----------
 
 @pytest.mark.parametrize("words", ["Robot, where is the bus stop?", "Robot, does it stop at the station?", "Is this the last stop?",
-                                   "Robot, are there no more tickets?", "Robot, can I leave it here?", "Could you stop by the desk later?"])
+                                   "Robot, are there no more tickets?", "Robot, can I leave it here?", "Could you stop by the desk later?",
+                                   "I couldn't stop laughing, could you?", "They told me to stop here, is that right?", "Is there no more coffee?"])
 def test_a_question_with_the_word_in_it_is_no_request_to_stop(words):
     e = ep("noun", L(1000, "y", words, 900, "X"))
     tr = R.run(e, "breaks_in")
@@ -149,7 +150,8 @@ def test_a_question_with_the_word_in_it_is_no_request_to_stop(words):
 
 
 @pytest.mark.parametrize("words", ["Stop.", "Robot, stop.", "Please stop talking.", "Okay, enough about the badge, stop.", "Stop it, please!",
-                                   "That's enough.", "No more, thanks.", "Please don't.", "Can you stop?", "Leave it."])
+                                   "That's enough.", "No more, thanks.", "Please don't.", "Can you stop?", "Leave it.",
+                                   "Oh stop", "I said stop.", "You can stop now.", "Stop at once!", "Robot, please stop", "Wait, stop!", "Stop following me"])
 def test_a_request_to_stop_is_still_one(words):
     e = ep("real", L(1000, "y", words, 900, "X", act="stop"))
     for arm in R.ARMS:

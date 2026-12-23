@@ -50,8 +50,8 @@ FIRM = ("LEAN", "COMMIT")
 # A request to stop is a clause of its own ("stop", "robot, please stop talking", "can you stop?"), never the word inside another
 # one ("the bus stop", "does it stop here?", "stop by the desk", "are there no more tickets?"). The arm's rule only: scoring reads
 # the evaluator's label (D-201).
-SAYS = {"stop": re.compile(r"(?:^|[,.;:!?]\s*|\band )(?:(?:robot|please|okay|ok|now|just|can you|could you|will you|would you)[, ]+)*"
-                           r"(?:stop(?!\s+(?:by|at|in|near|off|over|and)\b)|that's enough|enough(?=\s*[,.!]|\s*$)|leave it(?=\s*[,.!]|\s*$)|"
+SAYS = {"stop": re.compile(r"(?:^|[,.;:!?]\s*|\band )(?:(?:robot|please|okay|ok|now|just|oh|no|hey|wait|i said|you can|you should|can you|could you|will you|would you)[, ]+)*"
+                           r"(?:stop(?!\s+(?:by|at(?! once)|in|near|off|over|and)\b)|that's enough|enough(?=\s*[,.!]|\s*$)|leave it(?=\s*[,.!]|\s*$)|"
                            r"please don't(?=\s*[,.!]|\s*$)|no more(?=\s*[,.!]|\s*$))", re.I),
         "withdraw": re.compile(r"\b(never mind|forget it|it's fine, i found|sorted now)\b", re.I),
         "correct": re.compile(r"\b(not you|i meant (?!you)\w+|i was talking to (?!you)\w+|wasn't talking to you)\b", re.I),
