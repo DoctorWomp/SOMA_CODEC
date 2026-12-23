@@ -134,7 +134,7 @@ def build_runtimes(scenario: dict[str, Any], cs: ConfigSet, *, gateway: ModelGat
             pulse=pulse if (entry["controller"] == "LLM_AGENT" or agent_gateway is not None) else None, seed=seed,
             post=spawn_point(entry, game_map), post_duty=bool(entry.get("post_duty")), survey_area=floor_area(game_map),
             places=places(game_map), senses=(senses or {}).get(avatar_id, "AO"),
-            horizon=HorizonObserver(avatar_id, body, game_map.get("zones", []), horizon_config(cs)),
+            horizon=HorizonObserver(avatar_id, body, game_map.get("zones", []), horizon_config(cs), cs.items.get("expressions")),
             continuity=continuity if focal else "OFF",          # G5b Part D (D-164): the focal agents only
             continuity_cfg=horizon_config(cs).get("continuity"))
     return out
