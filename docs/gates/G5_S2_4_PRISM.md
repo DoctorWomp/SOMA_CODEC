@@ -6,6 +6,8 @@ FN-31.** Base: main `2903260`.
 **First held-out verdict: FAIL.** The reader wrongly engaged on 4 of 72 clear negatives (5.6%, 95% bound 12.3%; the limit
 is 5%). Every other gate passed. The rules were not tuned afterwards. PRISM stays in shadow.
 
+**Speech condition: `LEGACY_FULL_TEXT` (FN-44, noted 2026-12-23).** Every line's whole text arrived with its first sound, here and in the live runs. The results stand as recorded. A comparison with speech that unfolds has to name both conditions.
+
 ## 1. What it is
 
 `range_service/horizon/prism.py`, one per observer, fed only its packets and its conversation partner. Each heard line opens

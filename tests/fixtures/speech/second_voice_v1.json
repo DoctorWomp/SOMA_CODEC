@@ -1,0 +1,73 @@
+{
+ "what": "The two-voice case as the rule at f3b4672 played it (Codex's review of #84, 2026-12-23). Kept for the before-and-after replay.",
+ "head": "f3b467293fd365a38e42b5c3cf6007803617acc3",
+ "orders": [
+  [
+   2000,
+   "HOLD",
+   "MAYBE_STOP"
+  ],
+  [
+   2600,
+   "RESUME",
+   "NOT_CLEARLY_FOR_ME"
+  ],
+  [
+   2700,
+   "HOLD",
+   "STOP"
+  ],
+  [
+   2800,
+   "STOP",
+   "ASKED_TO_STOP"
+  ]
+ ],
+ "x_sounds": [
+  [
+   500,
+   700,
+   "You'll"
+  ],
+  [
+   700,
+   900,
+   "want"
+  ],
+  [
+   900,
+   1100,
+   "to"
+  ],
+  [
+   1100,
+   1300,
+   "go"
+  ],
+  [
+   1300,
+   1500,
+   "down"
+  ],
+  [
+   1500,
+   1700,
+   "the"
+  ],
+  [
+   1700,
+   1900,
+   "hall"
+  ],
+  [
+   1900,
+   2100,
+   "past"
+  ],
+  [
+   2600,
+   2800,
+   "the"
+  ]
+ ]
+}

@@ -209,6 +209,9 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-199 | Conversational repair, offline first: the reading and the response scored apart, proposals only | PROPOSED (2026-12-22); the offline evaluation authorised (owner, 2026-12-22) |
 | D-201 | The offline repair evaluator corrected: nothing from later, ties open, credit by line, labels for what a line does | PROPOSED (2026-12-23); the corrections authorised (owner, 2026-12-23) |
 | D-202 | A dearer move needs more evidence: an offline experiment, with a matched two-robot series | PROPOSED (2026-12-23); the offline exploration authorised (owner, 2026-12-23); no live behaviour |
+| D-205 | CT-0A: a read-only timeline of one observer's recording, with whole-text delivery and estimated ends named | PROPOSED (2026-12-23) |
+| D-206 | SPEECH-0: speech unfolds in time, offline: plan, sound, evidence and notes kept apart; a possible stop is held, then settled | PROPOSED (2026-12-23); the visitor's Enter and Esc decided (owner, 2026-12-23) |
+| D-207 | GC-01: words as they are said against the same words in batches, frozen before any reader | PROPOSED (2026-12-23) |
 
 ---
 
@@ -2347,3 +2350,41 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Not claimed:** that this arm is better in general. Its author wrote the series. On the first 34 episodes it interrupts for nobody wrong and answers three more requests late than the brief interruption does.
 - **FN-41:** v1 and v2 read the robot's own name as somebody else's. Recorded for a future candidate; the frozen readers are unchanged.
 - **Tests:** `tests/test_repair_r2.py`.
+
+## D-205 — CT-0A: a read-only timeline of one observer's recording
+**Status:** PROPOSED (2026-12-23). Offline tool only. [G5_CT0A_SPEECH0.md §2](gates/G5_CT0A_SPEECH0.md). D-200, D-203 and D-204 are on other drafts.
+
+- `tools/speech_timeline.py` reads one observer's packets, its own requests and their results. It never opens another observer's packets, the journal's truth or labels, and changes nothing.
+- Every heard line is marked `LEGACY_FULL_TEXT` (the host gives the whole text with the first sound, FN-44), and every end `HOST_ESTIMATE` or `NOT_REPORTED`. Missing packets are unknown, never quiet. No word times are invented for an old recording.
+- Words are left out unless asked for (`--words`); with them the output stays local.
+- **Tests:** `tests/test_speech_timeline.py`.
+
+## D-206 — SPEECH-0: speech unfolds in time (offline)
+**Status:** PROPOSED (2026-12-23); one part decided by the owner (2026-12-23): after Enter a visitor's typed line plays at a natural pace, and a key (Esc) cuts it short; typing stays private. [§4](gates/G5_CT0A_SPEECH0.md).
+
+- **Kept apart:** the private plan, the sound made, one listener's evidence, the evaluator's notes. A listener's packet never says that a line finished, paused, was cut off or will go on, and carries no punctuation, length or word count. A cut and an ending with the same words are equal packets.
+- **Quiet** is counted from valid samples only. A lost or unusable sample ends the count.
+- **Corrections** by span and revision: append, replace, retract; repeats harmless, conflicts refused in any order, early revisions wait, earlier views never change.
+- **Stopping:** a fast rule without a language model. A possible stop is a reversible hold at once (the end of the word, at most 200 ms) and becomes a stop when quiet follows. Orders name the utterance they are for, so a late one cannot revive a cut line.
+- **The log** keeps only what was said, with the real stop time; a broken-off word is never completed.
+- **The key is Esc** (owner, 2026-12-23): one press leaves the chat box and cuts the line being said. Also decided: while the avatar speaks, Esc closes the gesture menu too and does not free the cursor (Tab does at any time); an unsent draft is kept; a Stop button is on screen while the avatar speaks. Otherwise Esc does what it does today. An options menu for keys is wanted later.
+- **Not built:** any live change.
+- **Tests:** `tests/test_speech0.py`; results `tests/fixtures/speech/results_v1.json`.
+- **Amended (2026-12-23, Codex's review of #84; still PROPOSED; [§8](gates/G5_CT0A_SPEECH0.md); FN-45):**
+  - **Restarts:** each voice keeps its own claim to a hold, and one decision per packet is made from all of them. No restart while a claim is open or a sounding voice has not been read. Names and list order decide nothing.
+  - **Unknown is not a match:** an unplaced voice is nobody's partner or asker, and unplaced sound never confirms anybody's quiet.
+  - **Time goes forward only** (`speech/mouth.py`): late orders are done at the first boundary still open, with both times kept. `source.Mouth` stays in its frozen file, unused.
+  - **A waiting reply** is dropped only for an answer on the same subject, not denied, not asked back; else it is deferred and given.
+  - **Account:** restarts, wrong ones and the sound after them are reported apart from how a run ended.
+  - **Tests:** `tests/test_speech_review.py`; both rules in `tests/fixtures/speech/results_v2.json`.
+
+## D-207 — GC-01: does getting words as they are said help to foresee that a pause is not the end?
+**Status:** PROPOSED (2026-12-23). The protocol is the build order's, unchanged; my objections are in [§3](gates/G5_CT0A_SPEECH0.md).
+
+- **Frozen before any reader:** `gc01.py`, `gc01_cases.py`, `ears.py`, `source.py` and the public cases (`tests/fixtures/gc01/freeze.json`).
+- **Measure:** Brier loss at 400 ms of heard quiet for sound within 1,200 ms; BATCH minus STREAM by family; useful above 0.02; 10,000 family resamples, seed 2301. A missing, invalid or late answer, a leak, unmatched arms, a reader that carries state, or no differing cut makes it INCONCLUSIVE.
+- **First public result:** INCONCLUSIVE (gain +0.0083, bounds −0.0167 and +0.0350), as expected beforehand. It says nothing about real talk.
+- **Raised, not changed:** half of the cuts cannot differ; 24 families are often inconclusive; a gain can be positive where words make a reader worse than timing alone.
+- **Tests:** `tests/test_gc01.py`, `tests/test_speech_timeline.py`; results `tests/fixtures/gc01/results_v1.json`.
+- **The private pilot (Codex, 2026-12-23, one run on `f3b4672`): USEFUL_GAIN_RULED_OUT.** STREAM 0.2400, BATCH 0.2383, TIMING 0.2500; gain −0.0017, bounds −0.0125 and +0.0100; words differed at 44 of 96 questions. For the `LastWord` reader and those cases only. Neither way was shown to be better.
+- **Amended (2026-12-23, Codex's review; still PROPOSED):** the experiment and its verdict stay as registered. A *claim* of benefit (`gc01_claims.py`, version 2) also needs words to beat timing alone, and to beat the same reader with every word masked, on the same family draws; and a strict check that each delivered word is the one that was said. `Delayed`, a reader that reads no word, wins the registered comparison by 0.25 and gets no claim.

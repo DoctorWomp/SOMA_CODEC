@@ -415,3 +415,17 @@ Dependencies are kept minimal (`jsonschema`, `pyyaml`, `pytest`). If one is trul
 ```bash
 uv add <package>
 ```
+
+## Speech in progress (offline, D-205 to D-207)
+
+No model, no Godot and no sound needed.
+
+```
+uv run python tools/speech_timeline.py latest --words --html timeline.html      # what Robot R heard and did in a run you have
+uv run python tools/speech_replay.py                                            # the scripted cases of a robot stopping itself
+uv run python tools/speech_replay.py --replay --html replay.html                # a short conversation as a page that plays
+uv run python tools/gc01_report.py                                              # words as they are said against words in batches
+uv run python tools/gc01_report.py --first-difference --html gc01.html          # the two side by side
+```
+
+A page made from a run with `--words` holds what was said in it: keep it on your own PC.

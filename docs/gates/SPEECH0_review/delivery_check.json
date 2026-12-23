@@ -1,0 +1,32 @@
+{
+  "STREAM": {
+    "episodes": 96,
+    "delivered": 669,
+    "wrong_word": 0,
+    "early": 0,
+    "unmatched": 0,
+    "duplicates": 0,
+    "missing_stream": 0,
+    "extra_speakers": 0
+  },
+  "BATCH": {
+    "episodes": 96,
+    "delivered": 669,
+    "wrong_word": 0,
+    "early": 0,
+    "unmatched": 0,
+    "duplicates": 0,
+    "missing_stream": 0,
+    "extra_speakers": 0
+  },
+  "TIMING": {
+    "episodes": 96,
+    "delivered": 0,
+    "wrong_word": 0,
+    "early": 0,
+    "unmatched": 0,
+    "duplicates": 0,
+    "missing_stream": 0,
+    "extra_speakers": 0
+  }
+}

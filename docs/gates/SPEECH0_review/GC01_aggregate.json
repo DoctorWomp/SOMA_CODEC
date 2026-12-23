@@ -1,0 +1,53 @@
+{
+  "head": "f3b467293fd365a38e42b5c3cf6007803617acc3",
+  "case_bank_sha256": "2445c3b9c4a08f8a79c71f51b776958b60fc00cf58e916811e9a808dd42a4731",
+  "pre_score_sha256": "476e64eec375608265af873d069eb3d3c97eb9c210aec2f6e965fcf9d4f0fa02",
+  "reader": "LastWord",
+  "episodes": 96,
+  "resumed": 48,
+  "cut_off_words": 0,
+  "loss": {
+    "STREAM": 0.24,
+    "BATCH": 0.2383333333333333,
+    "TIMING": 0.25
+  },
+  "BATCH_minus_STREAM": {
+    "families": 24,
+    "mean": -0.0016666666666666555,
+    "low": -0.012499999999999983,
+    "high": 0.010000000000000007,
+    "positive": 4,
+    "negative": 7
+  },
+  "TIMING_minus_STREAM": {
+    "families": 24,
+    "mean": 0.010000000000000021,
+    "low": -0.010833333333333308,
+    "high": 0.03083333333333335,
+    "positive": 13,
+    "negative": 11
+  },
+  "differ_descriptive_only": {
+    "families": 11,
+    "mean": -0.0036363636363636116,
+    "low": -0.021818181818181792,
+    "high": 0.023636363636363657,
+    "positive": 4,
+    "negative": 7
+  },
+  "same_cut_forecast_mismatches": 0,
+  "checks": {
+    "leaks": [],
+    "arms_differ_beyond_word_timing": [],
+    "cuts_that_differ": 44,
+    "cuts": 96,
+    "families_that_differ": 11,
+    "legacy_leak_caught": [
+      96,
+      96
+    ]
+  },
+  "invalid_forecasts": 0,
+  "verdict": "USEFUL_GAIN_RULED_OUT",
+  "cpu_clock_note": "0.00 ms recorded with coarse thread CPU clock. Below resolution is not zero cost."
+}

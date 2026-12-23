@@ -1,0 +1,11 @@
+{
+  "what": "GC-01's protocol and public cases, fixed before any reader was written (D-207). LF line ends.",
+  "sha256": {
+    "range_service/eval/gc01.py": "f1365d95aabc1400d1d0c8974cc2e4dd50a987e7854f35927d3a8940795de766",
+    "range_service/eval/gc01_cases.py": "4676bc4037c8c24c776e1907c0974f90dd5eb3d55b707514cdcadd978aa70861",
+    "range_service/speech/ears.py": "68f45c239fc2145a844e4ba584e83e8a65407da0f164edf3c48efed44730a50b",
+    "range_service/speech/source.py": "1aadc49ff9eb46747eb5b2c2639378e75d41afefc7f05638f2064b6a50e26fb1",
+    "tests/fixtures/gc01/public_balanced_v1.json": "5d048bd09e44349ff0cbb14ebd476b9878e08af0a8c94e8d3f2a12daa1089871",
+    "tests/fixtures/gc01/public_typical_v1.json": "9f1033a5a34d4fc55e4a7034800bb6a42f1986b1145b39ae0a8db2f42ec16e63"
+  }
+}

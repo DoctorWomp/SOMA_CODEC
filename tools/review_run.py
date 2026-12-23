@@ -292,9 +292,13 @@ def check_precondition(name: str, p: dict[str, Any], allow_load: bool, cache: di
         res = {"ok": ok, "why": "" if ok else "no display: a windowed item cannot run here", "load": False}
     elif kind == "command_ok":
         cmd = [_fill(str(x), {}) for x in p.get("command") or []]
-        code, out = run_bounded(cmd, int(p.get("timeout_s", 300)))
-        how = f"exit {code}" if code is not None else out.strip().splitlines()[-1]
-        res = {"ok": code == 0, "why": "" if code == 0 else f"{p.get('what', ' '.join(cmd))} failed ({how})", "load": False}
+        absent = [x for x in cmd if x.endswith(".py") and not (REPO / x).is_file()]
+        if absent:                                # a file this branch does not have is not a refused socket (Codex's review of #84)
+            res = {"ok": False, "why": f"this checkout has no {', '.join(absent)}: '{p.get('what', name)}' was not tested", "load": False}
+        else:
+            code, out = run_bounded(cmd, int(p.get("timeout_s", 300)))
+            how = f"exit {code}" if code is not None else out.strip().splitlines()[-1]
+            res = {"ok": code == 0, "why": "" if code == 0 else f"{p.get('what', ' '.join(cmd))} failed ({how})", "load": False}
     elif kind == "llama_ready":
         why = llama_missing([str(x) for x in p.get("models") or ["F3", "N3"]])
         res = {"ok": not why, "why": why or "", "load": False}
