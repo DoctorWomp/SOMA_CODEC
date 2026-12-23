@@ -4251,7 +4251,20 @@ func test_possession_d127() -> String:
 		"agent_id": "visitor_y", "based_on_tick_id": w.clock.tick, "action": "WAIT", "args": {"duration_ms": 100}})
 	if other.get("code", "") != "NOT_OWN_AVATAR":
 		return "the Director drove a body it does not possess: %s" % other
+	# D-200: only a line to this body, decided after it spoke, is a reply (a director script's "after_reply" step).
+	var asked := w.clock.tick
 	await _ticks(20)
+	var track := w.senses.track_id_for("robot_r", "visitor_x")
+	var speak := func(id: String, based: int, to) -> Dictionary:
+		return w.dispatcher.agent_request({"schema_version": "1.0", "action_request_id": id, "agent_id": "robot_r",
+			"based_on_tick_id": based, "action": "SPEAK", "args": {"channel": "LOCAL", "text": "No cafe here.", "addressee_id": to}}, ["robot_r"])
+	for bad in [["act_robot_r_90001", asked - 1, track], ["act_robot_r_90002", w.clock.tick, null], ["act_robot_r_90003", w.clock.tick, "anon_nobody"]]:
+		speak.call(bad[0], bad[1], bad[2])
+		if w.director.has_replied("robot_r"):
+			return "a line that answers nobody counted as a reply: %s" % [bad]
+	var answer: Dictionary = speak.call("act_robot_r_90004", w.clock.tick, track)
+	if not bool(answer["accepted"]) or not w.director.has_replied("robot_r"):
+		return "an accepted answer to the possessed body should count as a reply: %s" % answer
 	var back := w.director.from_seat("POSSESS", "RELEASE", "visitor_x", {})
 	if back["status"] != "APPLIED" or (w.avatars["visitor_x"] as Avatar).controller != "SCRIPTED" or w.director.possessed != "":
 		return "release failed: %s" % back

@@ -53,6 +53,10 @@ var possessed := ""
 var possessed_from := ""
 var possession_log: Array = []
 var driver: ParticipantController   # the controls that drive the possessed body (set by main)
+## D-200 (tests only): when the possessed body last spoke, and who has since had a line to it accepted that was
+## decided on a later observation. Only a director script's "after_reply" step reads them; nothing is journaled.
+var _asked_tick := -1
+var _replied: Dictionary = {}
 var _hold_started_ms := -1
 const ANSWER_TIMEOUT_MS := 15000   # a stepped world never stays held for good (as LinkClient.STEP_TIMEOUT_MS)
 
@@ -164,6 +168,8 @@ func _possess(req: Dictionary, target: String) -> Dictionary:
 	possessed_from = a.controller
 	possessed = target
 	possession_log = []
+	_asked_tick = -1
+	_replied = {}
 	world.set_controller(target, "HUMAN_INPUT")
 	world.dispatcher.set_possessed(target)
 	var out := _journal(req, "APPLIED", "", _record(req, target, possessed_from, "HUMAN_INPUT"))
@@ -200,6 +206,8 @@ func note_possessed(req: Dictionary, result: Dictionary) -> void:
 	match action:
 		"SPEAK":
 			kept = {"text": args.get("text"), "addressee_id": args.get("addressee_id")}
+			_asked_tick = world.clock.tick
+			_replied = {}
 		"GESTURE":
 			kept = {"gesture": args.get("gesture"), "target_id": args.get("target_id")}
 		"MOVE_TO":
@@ -207,6 +215,25 @@ func note_possessed(req: Dictionary, result: Dictionary) -> void:
 		_:
 			return                                        # looks and stops: not worth remembering
 	possession_log.append({"t_ms": SimClock.ms_at(world.clock.tick), "action": action, "args": kept})
+
+
+## D-200: called by the world dispatcher for every request of the agent session. A line counts as a reply only when the
+## world accepted it, it is to the possessed body, and it was decided on an observation from after the body spoke.
+func note_reply(req, result: Dictionary) -> void:
+	if possessed == "" or _asked_tick < 0 or not req is Dictionary or String(req.get("action", "")) != "SPEAK" \
+			or not bool(result.get("accepted", false)) or int(req.get("based_on_tick_id", -1)) <= _asked_tick:
+		return
+	var who: Avatar = world.avatars.get(String(req.get("agent_id", "")))
+	var args = req.get("args")
+	if who == null or not args is Dictionary or args.get("addressee_id") == null:
+		return
+	var to := world.actions.resolve(who, args["addressee_id"])
+	if to != null and to.avatar_id == possessed:
+		_replied[who.avatar_id] = world.clock.tick
+
+
+func has_replied(avatar_id: String) -> bool:
+	return _replied.has(avatar_id)
 
 
 ## JSON of the possessed span (at most MAX_RECORD characters: the oldest moves go first, then the oldest

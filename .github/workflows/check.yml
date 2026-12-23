@@ -48,3 +48,14 @@ jobs:
       # determinism tests several times while busy processes load the CPU.
       - name: Determinism under CPU load (repeated)
         run: uv run --locked python tools/godot_check.py --require --filter determinis --repeat 5 --cpu-load 4
+
+      # A failed scenario check keeps a small diagnostic of typed values (times, ids, codes; no prompts, no words).
+      # The run folders themselves are never uploaded (D-200).
+      - name: Keep the failed checks' diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-diagnostics-py${{ matrix.python-version }}
+          path: runs/_check_failures/
+          if-no-files-found: ignore
+          retention-days: 14

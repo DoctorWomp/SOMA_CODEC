@@ -203,6 +203,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
+| D-200 | The possession check: an answer decided on the question, the agent's own memory, and later prompts, each judged on its own evidence | PROPOSED (2026-12-23); the separate draft authorised (owner, 2026-12-23) |
 
 ---
 
@@ -2268,3 +2269,19 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - **Corroboration on both sides:** the firing positions need a packet at or before the tick and one at or after it, each within 150 ms, and must agree with both; an exact sample brackets itself. Only arming-era packets, or a gap at the tick, is INCONCLUSIVE. The arming position keeps the nearest packet. The nearest-packet rule above had passed a record whose next packet was displaced by 5 m.
   - **The P3 diagnostic reads only validated proposals** (S2c7: an action name must be a string before it is looked up, so a list or mapping in a damaged VALID record is dropped): a VALID call's actions only; an action only from the contract's vocabulary; a target only when it is one of the run's avatars, a handle or an anonymous track id. Model text had reached the diagnostic through those fields.
   - **Tests:** `tests/test_cue_at_fire.py`, `tests/test_reveal_diagnostic.py`, and the review's `S2c6_Edges.py` in `tests/test_s2a_review_probes.py`.
+
+## D-200 — The possession check judges three things apart, and releases the body on an answer
+**Status:** PROPOSED (2026-12-23). The owner asked for a separate draft against main. Amends D-127's check only: no agent, prompt, gate rule or default changes. D-196 to D-199 are on other drafts. FN-40.
+
+- **Why:** on 2026-12-22 one CI job on #80 failed "Robot R said nothing to the possessed body" (2 before, 0 during, 1 after) and "Visitor X's agent does not remember the line". The push run of the same commit passed, and unmodified main fails the same way under heavy load. The script handed the body back at a fixed 34 s. Codex's R2 review found the check itself wrong both ways:
+  - a line said *before* the question satisfied it;
+  - no later decision at all passed the memory check in silence;
+  - a late C1 decision alone failed it, although a C1 prompt shows only the latest turn.
+- **The reply** (`range_service/eval/possession.py`): the question's accepted event, its delivery to Robot R, a SPEAK request based on that delivery or a later one, accepted by the world, to that body, with the expected answer, begun while the body is still possessed. Every other line is listed with the reason it does not count. The host's freshness rule (6.5 s) is untouched: a refused reply is no reply.
+- **The release:** `sb04_possess_reply.jsonl` is the original script, step for step, until 34 s. The release then waits for Robot R's answer, at the latest until 37 s, before the tape's goodbye at 38 s. No answer by then fails. The original script stays as the fixed-time control.
+- **Late is still late:** an answer after the original 34 s boundary is `ANSWERED_LATE`. It fails on a machine that was not slowed on purpose. Under `--cpu-load` it is printed as INCONCLUSIVE, so the wait cannot hide a latency regression.
+- **Acquisition:** at the handover, the world's release record holds the line and the agent took it into its own memory (`agent_memory.json`). This needs no later decision and is always tested.
+- **Prompt inclusion:** which later decisions should show the line is settled from their tier, the turns since and what the context builder cut, before the prompt is opened. A missing line fails. A missing prompt record is an integrity failure. No eligible decision is `NOT_TESTED`: printed under load, a failure otherwise. `tests/test_possession_chain.py` covers it without a run.
+- **On failure:** a timeline of times, ids and codes is printed, and `runs/_check_failures/` keeps it. CI uploads that folder only (typed values, 14 days), never a run folder. It gives the age of the evidence in ticks and the packets' age on arrival apart from each call's own queue time.
+- **Limits:** the wait rescues an answer between 34 s and about 35.1 s, where the host starts to refuse it. A sidecar further behind still fails, and should.
+- **Tests:** `tests/test_possession_chain.py`, Godot `test_possession_d127`, `tools/godot_check.py` (SB04_possess).
