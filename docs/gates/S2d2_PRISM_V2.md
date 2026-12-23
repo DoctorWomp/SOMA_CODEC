@@ -3,7 +3,8 @@
 **2026-12-22 · shadow only · D-198 PROPOSED · FN-36 to FN-39.** Pinned commit: `cf1effb8a6fd12289bce093c31498c6071e4b939`.
 Built on #77. v0 stays the default. v1 stays exactly as R1 judged it.
 
-**No verdict yet.** Every score here is on public scenes the author has seen. R1 is spent and was not used to tune.
+**Independent verdict (R2, 2026-12-22): INCONCLUSIVE, `FALSE_ENGAGEMENT_UNDERPOWERED`** (§6). It is neither a pass nor a fail, and it changes no
+default. Every other score here is on public scenes the author has seen. R1 is spent and was not used to tune.
 
 ## 1. The answer to R1's question
 
@@ -97,3 +98,39 @@ c = PrismV2("robot_r", {"partner": "flag", "reach": False, "called": False})    
 **A fresh bank would tell us most if it had:** two plausible listeners, with and without evidence linking one to the line; scenes with
 real history before the line (R1 was static); partners who think aloud; a companion between 2 m and 4 m from the speaker; and
 partner status varied within matched groups.
+
+## 6. The independent run (R2), recorded once
+
+Codex ran a fresh private bank once per reader on `cf1effb8a6fd12289bce093c31498c6071e4b939`, both fingerprint checks passing. Copied from
+[S2d2_R2_review/R2_summary.json](S2d2_R2_review/R2_summary.json); a test holds this table to it.
+
+| Reader | False claims / 208 | 95% upper | Clear bids missed / 112 | Ambiguous held / 144 | Verdict |
+|---|---:|---:|---:|---:|---|
+| v0 | 104 (50.00%) | 55.92% | 48 | 32 | FAIL |
+| v1 | 44 (21.15%) | 26.35% | 34 | 88 | FAIL |
+| C | 44 (21.15%) | 26.35% | 34 | 88 | FAIL |
+| v2 | 9 (4.33%) | 7.43% | 20 | 118 | INCONCLUSIVE |
+
+**Reason, verbatim: `FALSE_ENGAGEMENT_UNDERPOWERED`.** The rate passes (4.33% against 5%), and so does every other gate. The one-sided 95%
+bound must also be at or below 5%, and it is 7.43%.
+
+- **R1 stands.** v1's FAIL (7 of 72) is a separate bank and a separate result. The two are not pooled, for any reader.
+- **R2 is spent.** It is not rerun, not asked for and not tuned on. The sealed split is untouched.
+- **C is v1 with its two evidence defects fixed.** Equal totals, so those fixes did not move the headline here either; some choices of listener did.
+- **81 lines better than C, 2 worse.** Both of the worse ones are clear partner bids left open.
+- **All nine false claims are self-talk with nobody visible**; 8 of the 9 come from a partner. In company it claimed 0 of 192. That is the first
+  weakness in §4, now measured by somebody else.
+- **All nine are LEAN**, and so are 60 of its 92 right claims. Acting only on COMMIT would lose most of what it gets right. How much evidence a
+  move needs is a question for the response, not the reader (D-202, on the repair branch).
+- **Not a field rate.** Synthetic English, repeated templates, 20 layouts, correlated cases, and a reviewer who knew the project.
+
+**What a future candidate has to answer**, on a newly authored bank that is sized before anybody looks at a result:
+
+1. Self-talk from a partner with nobody else in view. The honest read may be *open*, since an unseen listener looks the same.
+2. **Its own name (FN-41, found after R2 by the repair series).** v1 and v2 read "Robot, can you help me?" as theirs and "Robot R, can you help me?"
+   as somebody else's. No reader is told its own name.
+3. A stated size. With the registered bound (exact, one-sided), 208 independent lines may hold at most 5 false claims, so a reader whose true rate
+   is 3% passes that size only about 4 times in 10. It needs about 370 lines for an even chance and about 680 for four in five. At a true 4% it
+   needs about 2,800. Lines that share a template or a layout count for less than one each.
+
+None of this is started. v2 stays frozen.

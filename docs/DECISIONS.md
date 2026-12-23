@@ -204,7 +204,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
 | D-196 | PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first | PROPOSED (2026-12-22); S2-4 APPROVED (owner, 2026-12-22, shadow only) |
-| D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
+| D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only); R2 INCONCLUSIVE |
 | D-198 | PRISM Q-A after R1 (`prism_rules_v2`): copies reconciled, ties kept, "alone" means nobody in reach, a partner is context for a line | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
 
 ---
@@ -2308,3 +2308,4 @@ No answer failed for an unknown target or a disallowed action. The causes:
 - **Labels must be identifiable:** a line whose whole evidence also appears under another label is not a clear bid for scoring development arms. The frozen sets, `reads_v6` and the gates are unchanged.
 - **Not decided here:** any new shadow default, SB-15's labels, facing, PRISM in a prompt.
 - **Tests:** `tests/test_prism_v2.py`, `tests/test_prism_pairs.py`.
+- **Independent verdict (R2, 2026-12-22, Codex's private bank, run once on `cf1effb`):** v2 **INCONCLUSIVE**, reason `FALSE_ENGAGEMENT_UNDERPOWERED`: 9 of 208 false claims (4.33%), 95% upper bound 7.43% against the 5% limit; every other gate passes. v0, v1 and arm C FAIL on the same bank. R1's FAIL for v1 stands, unpooled. No default changes. Record: [S2d2_R2_review/](gates/S2d2_R2_review/HANDOFF.md), held to the results document by `tests/test_r2_record.py`.
