@@ -304,3 +304,32 @@ def test_the_host_clock():
 def test_pace_is_a_setting():
     slow, quick = plan("over by the entrance", Pace(90)), plan("over by the entrance", replace(Pace(), ms_per_char=45))
     assert slow.length_ms > quick.length_ms
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_talk_keeps_the_rules(seed: int):
+    """Lines begun, held, resumed and cut at random: sound never overlaps itself or outlives a cut, and no packet knows too much."""
+    r = random.Random(seed)
+    words = "stop wait never mind robot R the hall please I see it extraordinarily complicated no by".split()
+    room, cuts, packets = Room(["Y", "Z"], {"X": ()}), [], []
+    for k in range(80):
+        for m in room.mouths.values():
+            q, g = r.random(), m.generation
+            if q < 0.08:
+                m.say(plan(" ".join(r.choice(words) for _ in range(r.randrange(1, 10))), seed=k), room.now + r.randrange(100))
+            elif q < 0.12:
+                at = room.now + r.randrange(100)
+                if m.cut(at, g):
+                    cuts.append((m, g, next_tick_ms(at)))
+            elif q < 0.17:
+                m.hold(room.now, g)
+            elif q < 0.22:
+                m.resume(room.now, g)
+        packets.append(room.step()["X"])
+    for m in room.mouths.values():
+        m.advance(room.now + 1500)                                         # let the word being said end, so the audit can see it
+        mine = [s for u in m.done + ([m.live] if m.live else []) for s in u.sounds]
+        assert all(a.end_ms <= b.start_ms for a, b in zip(mine, mine[1:])) and all(s.start_ms < s.end_ms for s in mine)
+    for m, g, at in cuts:
+        assert all(s.end_ms <= at for u in m.done if u.generation == g for s in u.sounds)
+    assert audit(packets, sounds(room), room.ears["X"].voices) == []
