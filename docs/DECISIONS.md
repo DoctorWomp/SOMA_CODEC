@@ -203,6 +203,7 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
+| D-204 | SB-17, a scene whose turns hold while the line is said, checked from the bodies' poses; and a blind second reading of SB-15 | PROPOSED (2026-12-23); the scene and the preparation authorised (owner, 2026-12-23) |
 
 ---
 
@@ -2268,3 +2269,15 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - **Corroboration on both sides:** the firing positions need a packet at or before the tick and one at or after it, each within 150 ms, and must agree with both; an exact sample brackets itself. Only arming-era packets, or a gap at the tick, is INCONCLUSIVE. The arming position keeps the nearest packet. The nearest-packet rule above had passed a record whose next packet was displaced by 5 m.
   - **The P3 diagnostic reads only validated proposals** (S2c7: an action name must be a string before it is looked up, so a list or mapping in a damaged VALID record is dropped): a VALID call's actions only; an action only from the contract's vocabulary; a target only when it is one of the run's avatars, a handle or an anonymous track id. Model text had reached the diagnostic through those fields.
   - **Tests:** `tests/test_cue_at_fire.py`, `tests/test_reveal_diagnostic.py`, and the review's `S2c6_Edges.py` in `tests/test_s2a_review_probes.py`.
+
+## D-204 — A scene whose turns hold, checked from the poses; and SB-15 read a second time, blind
+**Status:** PROPOSED (2026-12-23). The owner authorised the separate scene and the preparation of the annotation. D-196 to D-203 are on other drafts. FN-35 (on #75) is the finding behind it.
+
+- **Why:** SB-15's visitor is told to face Visitor Y and faces Robot R while speaking to Visitor Y (56.1 s). Turning brings somebody into view, the visitor's own agent looks back after a second, and a visitor's head is fixed to its body. The check here finds the 64.1 s line undone in the same way, which nobody had reported.
+- **SB-15 stays as it is:** scene, labels, scorer and results. Tests pin the three files by fingerprint.
+- **SB17_HELD_TURN:** two wordings, each said once to Robot R and once to Visitor Y, with the body held toward the person addressed; order R, Y, Y, R. `turn_to` takes an optional `hold_s`: until it ends, that body's own looks, turns and moves are refused as `GUIDED_BY_SCENARIO` (an existing code), in the open. Speech and gestures stay its own. No other scene uses it, so no journal changes.
+- **Held is measured, never assumed** (`eval/held_turn.py`, `tools/held_turn_report.py`): within 15 degrees of the staged person at every pose sample from the first word to the last. One sample outside is `NOT_HELD`; a gap in the poses is `INCONCLUSIVE`. `tools/godot_check.py` requires SB-17's four lines held, and SB-15's two undone turns found, so a check that sees nothing cannot pass.
+- **For Robot R the pairs are the same today.** The packet that brings each line holds the same people, places and words either way (checked), because no packet says which way anybody faces. The labels are therefore AMBIGUOUS. The scene is a test bed for POSE-0's first level, not a test any reader can pass now.
+- **The second reading** (`tools/annotate_lines.py`): one card per line, from what Robot R's senses delivered by the reply deadline and what it had said before the line. Its reply *to* the line is left out: it would give away how a rule read it. No names, labels, intents or poses. The key stays closed until every answer is given and locked by hash; a changed answer is refused. Then both readings are shown side by side. Neither is edited.
+- **Not done:** the reading itself. It needs somebody who has not seen SB-15's file, labels or reports. That rules out the author, and Codex.
+- **Tests:** `tests/test_held_turn.py`, `tests/test_annotate.py`, Godot `test_a_held_turn_is_not_undone_by_a_glance_d204`, `tools/godot_check.py`.

@@ -25,6 +25,7 @@ extends Node
 ## run (G3c-2, D-60). tests/test_decision_deadline.py derives it from configs/inference.yaml.
 const STALE_AFTER_TICKS := 390
 const RATE_LIMIT := 10
+const HELD_LOCKED := ["MOVE_TO", "YIELD", "TURN_TO", "LOOK_AT", "STOP"]   # D-204: refused while a scenario holds a turn
 const GUIDED_LOCKED := ["MOVE_TO", "YIELD", "TURN_TO"]   # S2-2 (sprint 2a R4): refused while a guided route runs
 const ID_PATTERN := "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
 const ACTIONS := ["MOVE_TO", "LOOK_AT", "TURN_TO", "SPEAK", "GESTURE", "WAIT", "YIELD", "INTERACT", "JOIN_QUEUE",
@@ -96,6 +97,8 @@ func submit(request, controlled: Array) -> Dictionary:
 		outcome = "TARGET_UNKNOWN"
 	if outcome == "OK" and not _host_request and world.guided.has(agent_id) and String(req["action"]) in GUIDED_LOCKED:
 		outcome = "GUIDED_BY_SCENARIO"   # S2-2: the scenario drives this body along its route; speech and gaze stay its own
+	if outcome == "OK" and not _host_request and tick <= int(world.held_facing.get(agent_id, -1)) and String(req["action"]) in HELD_LOCKED:
+		outcome = "GUIDED_BY_SCENARIO"   # D-204: the scenario turned this body and holds it so; speech and gestures stay its own
 	if outcome == "OK" and tick - int(req["based_on_tick_id"]) > STALE_AFTER_TICKS:
 		outcome = "STALE_OBSERVATION"
 	if outcome == "OK":

@@ -347,6 +347,9 @@ func _play(index: int, e: Dictionary) -> void:
 		reason = String(result["reason_code"])
 		event_ids = result["resulting_event_ids"]
 		world.line_voice.erase(actor)
+		var held = e.get("args", {}).get("hold_s")
+		if action == "TURN_TO" and reason == "OK" and held != null:       # D-204: a turn that lasts
+			world.held_facing[actor] = world.clock.tick + int(float(held) * SimClock.TICK_HZ)
 	var entry := {"index": index, "event_type": String(e["event_type"]), "actor_id": null,
 		"reason_code": reason, "resulting_event_ids": event_ids}
 	if actor != "":

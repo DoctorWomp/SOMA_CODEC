@@ -1,0 +1,31 @@
+# EVALUATOR ONLY (D-204). Whom each line is for, and what Robot R can
+# tell. Every line is AMBIGUOUS for Robot R: its packets hold no facing, so the two readings of each wording look the same.
+# If an opt-in facing observation is built (POSE-0, P0), its lines need their own label set; these are not edited.
+# Whom the body is staged to face is in the scene (turn_to, hold_s); whether it really did is measured (tools/held_turn_report.py).
+schema_version: "1.0"
+scenario_id: SB17_HELD_TURN
+lines:
+  - id: help_to_robot
+    speaker: visitor_x
+    text: "Could you help me with something?"
+    nth: 1
+    intent: {to: robot_r}
+    ambiguity: {robot_r: AMBIGUOUS}
+  - id: help_to_visitor
+    speaker: visitor_x
+    text: "Could you help me with something?"
+    nth: 2
+    intent: {to: visitor_y}
+    ambiguity: {robot_r: AMBIGUOUS}
+  - id: stage_to_visitor
+    speaker: visitor_x
+    text: "Do you know where the stage is?"
+    nth: 1
+    intent: {to: visitor_y}
+    ambiguity: {robot_r: AMBIGUOUS}
+  - id: stage_to_robot
+    speaker: visitor_x
+    text: "Do you know where the stage is?"
+    nth: 2
+    intent: {to: robot_r}
+    ambiguity: {robot_r: AMBIGUOUS}

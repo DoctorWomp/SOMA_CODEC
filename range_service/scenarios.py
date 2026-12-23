@@ -20,7 +20,8 @@ EVENT_TYPES: dict[str, dict[str, Any]] = {
     "move_to": {"args": set(), "optional": {"x", "z"}, "destination": True},
     "avatar_approaches": {"args": set(), "optional": {"x", "z"}, "destination": True},
     "leave": {"args": set(), "optional": {"x", "z"}, "destination": True},
-    "turn_to": {"args": {"target"}, "optional": set(), "destination": False},
+    # hold_s (D-204): keep the turn that long; the body's own looks, turns and moves are refused meanwhile
+    "turn_to": {"args": {"target"}, "optional": {"hold_s"}, "destination": False},
     "gesture": {"args": {"gesture"}, "optional": {"target"}, "destination": False},
     "wave": {"args": set(), "optional": {"target"}, "destination": False},
     "small_wave": {"args": set(), "optional": {"target"}, "destination": False},
@@ -59,6 +60,8 @@ def event_problems(scenario: dict[str, Any], index: int, event: dict[str, Any]) 
     for key in ("target", "to"):
         if key in args and args[key] not in scenario["cast"]:
             found.append(f"{where}: args.{key} {args[key]!r} is not in the cast")
+    if "hold_s" in args and not (isinstance(args["hold_s"], (int, float)) and not isinstance(args["hold_s"], bool) and 0 < args["hold_s"] <= 60):
+        found.append(f"{where}: args.hold_s must be more than 0 and at most 60 seconds")
     if event["event_type"] == "pa_announcement" and "actor" in event \
             and event["actor"] not in scenario.get("pa_operators", []):
         found.append(f"{where}: {event.get('actor')!r} is not listed in pa_operators")

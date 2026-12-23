@@ -1124,7 +1124,29 @@ def s2c_specs() -> dict[str, dict]:
     positive continuity control). The relabelled run is made afterwards, alone (s2c_relabel_run)."""
     return {"SB15_a0": {"scenario": "SB15_ADDRESSEE_CASES", "model": "fake", "options": {"senses": "A0"}},
             "SB15_cont": {"scenario": "SB15_ADDRESSEE_CASES", "model": "fake",
-                          "options": {"senses": "A0", "continuity": "PARTNER"}}}
+                          "options": {"senses": "A0", "continuity": "PARTNER"}},
+            "SB17_a0": {"scenario": "SB17_HELD_TURN", "model": "fake", "options": {"senses": "A0"}}}      # D-204
+
+
+def held_turn_checks(results: dict) -> tuple[list[str], str]:
+    """D-204: every staged turn of SB-17 held for the whole line, read from the bodies' own poses; SB-15 is the control whose turns
+    do not (FN-35), so a check that sees nothing cannot pass; and Robot R received the same thing for both readings of each wording."""
+    from range_service.configs import load_and_check
+    from range_service.eval.held_turn import held_turns, received_with
+    scenarios = load_and_check()[0].items["scenarios"]
+    j17, j15 = (_jsonl(results[k].run_dir / "journal.jsonl") for k in ("SB17_a0", "SB15_a0"))
+    rows, control = held_turns(scenarios["SB17_HELD_TURN"], j17), held_turns(scenarios["SB15_ADDRESSEE_CASES"], j15)
+    problems = [f"SB17: line {r['index']} {r['status']} ({r['worst_deg']} degrees off, {r['reason']})" for r in rows if r["status"] != "HELD"]
+    if len(rows) != 4 or len({(r["staged"], r["to"]) for r in rows}) != 2:
+        problems.append(f"SB17: expected four staged lines, two each way: {[(r['staged'], r['to']) for r in rows]}")
+    if [r["status"] for r in control] != ["HELD", "NOT_HELD", "NOT_HELD", "HELD"]:
+        problems.append(f"SB15, the control of the held-turn check, read {[r['status'] for r in control]}")
+    alike = received_with(j17, "robot_r")
+    pairs = [alike[i] == alike[j] for i, j in ((0, 1), (3, 2))] if len(alike) == 4 else []
+    if pairs != [True, True]:
+        problems.append(f"SB17: Robot R could tell the matched lines apart from the packet that brought them: {pairs}, {len(alike)} lines")
+    return problems, (f"held turns (D-204): SB-17's four lines held, worst {max((r['worst_deg'] or 0) for r in rows) if rows else '-'} degrees; "
+                      f"what Robot R received is the same for both readings of each wording; SB-15's control finds its two turns undone")
 
 
 FLIPPED = {"TO_ME": "visitor_y", "TO_OTHER": "robot_r"}
@@ -2003,6 +2025,8 @@ def scenario_checks(godot: str) -> int:
         problems += g5c_problems
         s2c_problems, s2c_note = s2c_checks(everything)
         problems += s2c_problems
+        held_problems, held_note = held_turn_checks(everything)
+        problems += held_problems
         if problems:
             print(f"  FAIL  {len(problems)} problem(s) in the scenario runs:")
             for line in problems[:20]:
@@ -2020,6 +2044,7 @@ def scenario_checks(godot: str) -> int:
         print(f"  PASS  G5b: {g5b_note}")
         print(f"  PASS  G5c: {g5c_note}")
         print(f"  PASS  S2c: {s2c_note}")
+        print(f"  PASS  {held_note}")
         return EXIT_PASSED
     finally:
         shutil.rmtree(root, ignore_errors=True)
