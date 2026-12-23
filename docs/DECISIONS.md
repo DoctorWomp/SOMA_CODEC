@@ -203,6 +203,12 @@ To change a decision, edit its entry and note the date. Do not silently delete e
 | D-193 | The escort's later moves partitioned against the declared boundary, with evidence, dispatch and execution times; any run re-read | PROPOSED (2026-12-20) |
 | D-194 | VIS-0: one observer's evidence drawn in replay, from a typed geometry projection, for Director and Evaluator only | PROPOSED (2026-12-20) |
 | D-195 | The guided cue judged on the controller's firing tick, not on sampled packets; a failed P3 reveal keeps a typed diagnostic | PROPOSED (2026-12-21) |
+| D-196 | PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first | PROPOSED (2026-12-22); S2-4 APPROVED (owner, 2026-12-22, shadow only) |
+| D-197 | The next PRISM Q-A candidate (`prism_rules_v1`): one frame, last seen is not seen, whom apart from whether; frozen before its independent run | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only); R2 INCONCLUSIVE |
+| D-198 | PRISM Q-A after R1 (`prism_rules_v2`): copies reconciled, ties kept, "alone" means nobody in reach, a partner is context for a line | PROPOSED (2026-12-22); development authorised (owner, 2026-12-22, shadow only) |
+| D-199 | Conversational repair, offline first: the reading and the response scored apart, proposals only | PROPOSED (2026-12-22); the offline evaluation authorised (owner, 2026-12-22) |
+| D-201 | The offline repair evaluator corrected: nothing from later, ties open, credit by line, labels for what a line does | PROPOSED (2026-12-23); the corrections authorised (owner, 2026-12-23) |
+| D-202 | A dearer move needs more evidence: an offline experiment, with a matched two-robot series | PROPOSED (2026-12-23); the offline exploration authorised (owner, 2026-12-23); no live behaviour |
 
 ---
 
@@ -2268,3 +2274,76 @@ No answer failed for an unknown target or a disallowed action. The causes:
   - **Corroboration on both sides:** the firing positions need a packet at or before the tick and one at or after it, each within 150 ms, and must agree with both; an exact sample brackets itself. Only arming-era packets, or a gap at the tick, is INCONCLUSIVE. The arming position keeps the nearest packet. The nearest-packet rule above had passed a record whose next packet was displaced by 5 m.
   - **The P3 diagnostic reads only validated proposals** (S2c7: an action name must be a string before it is looked up, so a list or mapping in a damaged VALID record is dropped): a VALID call's actions only; an action only from the contract's vocabulary; a target only when it is one of the run's avatars, a handle or an anonymous track id. Model text had reached the diagnostic through those fields.
   - **Tests:** `tests/test_cue_at_fire.py`, `tests/test_reveal_diagnostic.py`, and the review's `S2c6_Edges.py` in `tests/test_s2a_review_probes.py`.
+
+## D-196 — PRISM Q-A in shadow: one question per heard line, one vote per observation, its evaluation frozen first
+**Status:** PROPOSED (2026-12-22). Implements **S2-4, APPROVED by the owner (2026-12-22) for shadow implementation and evaluation only**. [G5_S2_4_PRISM.md](gates/G5_S2_4_PRISM.md).
+
+- **Reader:** `range_service/horizon/prism.py`, one per observer, rules in `configs/horizon.yaml` (`prism_rules_v0`). Four evidence families; the strongest item per family counts, and items on the same observations count once. Missing evidence lowers coverage and never counts against a reading. An unplaced voice stays open.
+- **Never inputs:** voice level, ids as values, FOCUS proposals, its own earlier reads, the oracle's addressee, evaluator labels, or a partnership formed after the line (FN-31).
+- **Shadow only:** recorded in each cut (`L6_prism`) and in `horizon/prism.jsonl`, and replayed. The contract allows `OFF` and `SHADOW`; a live mode needs an owner decision and a contract change.
+- **Contracts:** `hypothesis` gains optional fields and `horizon` an optional `prism`. Backward-compatible, so versions are unchanged (the strategy's "1.1" predates that convention, D-29).
+- **Evaluation:** policy `prism_eval_v1`, frozen in the commit before the reader. A change to its corpus, split, seeds, gates or equivalence checks is a new version with a decision. The sealed split is used once, on request, and its use is recorded.
+- **First result: FAIL** on held-out scenes (false engagement 5.6%, limit 5%). Reported before any tuning; the rules are unchanged since.
+- **Owner, 2026-12-22:** v0's held-out FAIL is accepted as the original result; the frozen evaluation and the sealed split stay as they are; PRISM stays in shadow; a v1 may be developed.
+- **Amended (S2d review):** a run records what it recorded (`horizon/recorded.json`), and a missing log is a failed replay (FN-32); one question per speech event (FN-33). v0's results are unchanged.
+- **Not decided here:** SB-15's labels, facing evidence, PRISM in a prompt.
+- **Tests:** `tests/test_prism_frozen.py`, `tests/test_prism.py`, and the scenario suite's S2-4 line (`tools/godot_check.py`).
+
+## D-197 — The next PRISM Q-A candidate: one frame, last seen is not seen, whom apart from whether
+**Status:** PROPOSED (2026-12-22). The owner authorised its development after the S2d review, in shadow only. [S2d_PRISM_V1.md](gates/S2d_PRISM_V1.md).
+
+- **Reader:** `range_service/horizon/prism_v1.py`, `prism_rules_v1`, chosen by `rules_version`. **v0 stays the default** in `configs/horizon.yaml` and the baseline. The contract names v1 whole: a configuration cannot change its numbers.
+- **Evidence:** places are compared in one frame or not at all; someone last seen never counts as in view; company is a matter of degree relative to the observer's own distance, so no small move flips a read; a line is read in the scene of its first second.
+- **Whom apart from whether:** `TO_OTHER` has its own read. `recipient_tracks` (optional field, version unchanged) gives each possible person their own evidence and read. `candidate_track_id` is set only when both are LEAN or COMMIT.
+- **Freeze:** `tools/prism_freeze.py` and `tests/fixtures/prism/candidate_v1.json` pin the readers, configuration, scorer, gates, policy and scenes. Any change after the independent run is asked for is a new rules version.
+- **Development scenes** (`prism_dev_v2`) are for choosing rules only. The frozen corpus, policy, gates, v0's results and the sealed split are unchanged.
+- **Independent verdict (R1, 2026-12-22): FAIL.** It claimed 7 of 72 lines meant for others (upper bound 17.5%, limit 5%); every other gate passed. v0 stays the shadow default. v1 is kept as judged, defects included (FN-36, FN-37).
+- **Not decided here:** v1 as the shadow default, SB-15's labels (FN-35), gesture direction or facing as evidence, PRISM in a prompt.
+- **Tests:** `tests/test_prism_v1.py`.
+
+## D-198 — PRISM Q-A after R1: copies reconciled, ties kept, a partner is context for a line
+**Status:** PROPOSED (2026-12-22). The owner authorised the next shadow candidate after R1's FAIL. [S2d2_PRISM_V2.md](gates/S2d2_PRISM_V2.md).
+
+- **Reader:** `range_service/horizon/prism_v2.py`, `prism_rules_v2`, chosen whole by `rules_version`. **v0 stays the default.** v1 stays as judged, and its original freeze check still passes: no file it covers is edited.
+- **Evidence:** all copies of an observation are reconciled before any part is used (FN-36); voices heard together stay together and name nobody (FN-37); a speaker is alone only when nobody is visible within conversational distance (FN-38); a recent speaker says nothing against a line that calls the observer by its kind (FN-39).
+- **Partner:** with others in reach, a partnership supports "to me" only when the words fit the observer or carry the exchange on. It always counts in full against "to somebody else", short of a called name. The observer's own replies are never evidence about a line.
+- **Selection:** the matched pairs (`prism_pairs_v1`), their labels and the selection rule were committed before any arm ran on them. Three rounds and one amendment followed, recorded in the results document; the last freeze came before any independent run was asked for.
+- **Labels must be identifiable:** a line whose whole evidence also appears under another label is not a clear bid for scoring development arms. The frozen sets, `reads_v6` and the gates are unchanged.
+- **Not decided here:** any new shadow default, SB-15's labels, facing, PRISM in a prompt.
+- **Tests:** `tests/test_prism_v2.py`, `tests/test_prism_pairs.py`.
+- **Independent verdict (R2, 2026-12-22, Codex's private bank, run once on `cf1effb`):** v2 **INCONCLUSIVE**, reason `FALSE_ENGAGEMENT_UNDERPOWERED`: 9 of 208 false claims (4.33%), 95% upper bound 7.43% against the 5% limit; every other gate passes. v0, v1 and arm C FAIL on the same bank. R1's FAIL for v1 stands, unpooled. No default changes. Record: [S2d2_R2_review/](gates/S2d2_R2_review/HANDOFF.md), held to the results document by `tests/test_r2_record.py`.
+
+## D-199 — Conversational repair, offline first: the reading and the response are scored apart
+**Status:** PROPOSED (2026-12-22). The owner authorised the offline evaluation. [S2d2_REPAIR.md](gates/S2d2_REPAIR.md).
+
+- **Offline only:** `range_service/eval/repair.py` takes packets an observer received (scripted, or from a recorded run) and proposes moves. No agent, prompt, body or world reads it.
+- **Apart:** a read is PRISM's and is scored by PRISM's rules. A proposal is scored by its own counts, each with its own denominator. There is no total, and no count offsets another. No eligible case is N/A, never zero.
+- **Workload never reaches the reader.** What X owes and what its host allows change its available moves only.
+- **Before any choosing:** an explicit stop is honoured, and body and host limits remove moves, with the reason recorded (HS-18, HS-35).
+- **Four different things:** a read held open, a chosen wait with a review time, a timeout, a missing record. A missing record makes an episode invalid.
+- **Claims:** proposed, would overlap, revised. Never that a move was seen, understood, or welcome.
+- **Owner, 2026-12-22: the robot may briefly break into a long turn to answer a second person.** Built offline as the arm `breaks_in`: only for a line read as its own, once per turn, with the first person's turn still owed. It is counted as an interruption. This is a choice of character, not an approval of live behaviour.
+- **Not decided here:** any live or opt-in behaviour, the timings as etiquette, BET-ACK (oracle arm only).
+- **Tests:** `tests/test_repair.py`; `tools/repair_report.py --controls`.
+
+## D-201 — The offline repair evaluator, corrected after the R2 review
+**Status:** PROPOSED (2026-12-23). Amends D-199. Evaluator only. [S2d2_REPAIR.md §8](gates/S2d2_REPAIR.md). D-200 (the possession check), D-203 and D-204 are on drafts against main.
+
+- **Time:** every input that varies with time is cut at the present before anything is taken from it, in the runs and in the check for hindsight.
+- **At once:** what arrives together is put in one order from what was heard (when it began, then the smaller turn, then the nearer), never the packet's order or an id. One visible move per moment. Two who began together are a tie: one nod for both, no interruption for either.
+- **Credit:** an answer counts for the line it is about, and for others only when the arm says it covers them. Voices that cannot be placed are told apart by where they came from.
+- **What a line does** (stop, withdraw, correct) is the evaluator's label. The scorer never reads the words.
+- **Withdrawn, stopped or corrected** turns are no longer owed, and leave the denominator.
+- **Faults:** a timeout belongs to one line.
+- **Words for two things:** a stop obeyed in silence is not a stop ignored; a sign before an interruption is preferred, not required, and recorded.
+- **Earlier results stand:** no correction changes a number on the first 34 episodes. `results_v1.json` and `results_v2.json` are kept.
+- **Tests:** `tests/test_repair_r2.py`, `tests/test_repair.py`.
+
+## D-202 — The dearer a move is for somebody else, the more must speak for it (offline experiment)
+**Status:** PROPOSED (2026-12-23), offline only. It does not replace the owner's choice of a brief interruption (D-199), which stays the reference arm. [S2d2_REPAIR.md §9](gates/S2d2_REPAIR.md).
+
+- **Arm `earns_it`:** a tentative read is enough for a look, a nod, or an answer at a free gap. An interruption also needs a question still open, nobody else taking it up, and one thing the read did not rest on: X's own name, or the caller asking again after X's nod. X's own nod is never evidence. What it withheld, and what was lacking, is on the record.
+- **Series:** 14 episodes, three families that share everything until 4.6 s. Twins with equal evidence and different intent must get equal proposals; the cost is reported.
+- **Not claimed:** that this arm is better in general. Its author wrote the series. On the first 34 episodes it interrupts for nobody wrong and answers three more requests late than the brief interruption does.
+- **FN-41:** v1 and v2 read the robot's own name as somebody else's. Recorded for a future candidate; the frozen readers are unchanged.
+- **Tests:** `tests/test_repair_r2.py`.

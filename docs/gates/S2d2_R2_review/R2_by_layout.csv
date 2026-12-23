@@ -1,0 +1,6 @@
+stratum,improved,regressed,pos,neg,amb,v0_false,v0_missed,v0_held,v1_false,v1_missed,v1_held,C_false,C_missed,C_held,v2_false,v2_missed,v2_held
+close,8,0,24,48,32,0,24,16,0,16,24,0,16,24,0,8,24
+middle,30,2,24,48,32,44,0,0,14,6,20,14,6,20,0,4,32
+outer,39,0,24,48,32,44,0,0,21,0,14,21,0,14,0,0,32
+split,4,0,24,48,32,0,24,16,0,12,24,0,12,24,0,8,24
+solo,0,0,16,16,16,16,0,0,9,0,6,9,0,6,9,0,6

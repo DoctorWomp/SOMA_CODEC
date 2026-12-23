@@ -1,0 +1,95 @@
+# PRISM candidate prism_rules_v2 (docs/gates/S2d2_PRISM_V2.md). On Windows, from the branch claude/prism-v2-candidate:
+#
+#   uv run python tools/review_run.py docs/gates/S2D2_V2_RECHECK.yaml
+#
+# PASS means reproduced, never "the reader passes its gates": v1's independent verdict is FAIL and v2 has none.
+# Do NOT score the sealed split. Private cases are Codex's and are not run from here.
+# `probes`: compare its stdout with docs/gates/S2d2_review/extra_results.json. It reads v1, so it must be identical, defects
+# included; tests/test_prism_v2.py holds the same cases for v2.
+checklist_id: S2D2_V2
+title: "PRISM candidate prism_rules_v2: frozen, reproduced, still in shadow"
+reviewed_sha: HEAD
+
+preconditions:
+  at_sha: {kind: git_contains, sha: cf1effb}
+  clean: {kind: git_clean}
+  godot: {kind: godot_found}
+  local_sockets:
+    kind: command_ok
+    what: "a local socket pair for asyncio"
+    command: ["uv", "run", "python", "tools/loopback_check.py", "--limit", "10"]
+    timeout_s: 20
+
+items:
+  - id: v1_frozen
+    kind: AUTO
+    title: "v1 is still exactly what R1 judged"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/prism_freeze.py"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: v2_frozen
+    kind: AUTO
+    title: "v2, its configuration, the scorer, the gates and the scenes are the frozen ones"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/prism_freeze.py", "--candidate", "v2"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: tests
+    kind: AUTO
+    title: "All three readers, the pairs, the frozen evaluation and the scorer"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "-m", "pytest", "-q", "tests/test_prism_v2.py", "tests/test_prism_pairs.py", "tests/test_prism_v1.py",
+              "tests/test_prism.py", "tests/test_prism_frozen.py", "tests/test_utterance_labels.py"]
+    timeout_s: 900
+    accept: [{exit: 0}]
+
+  - id: pairs
+    kind: AUTO
+    title: "Every arm on the matched pairs reproduces exactly"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/prism_pairs_report.py", "--expect", "tests/fixtures/prism/candidate_v2_results.json"]
+    timeout_s: 900
+    accept: [{exit: 0}]
+
+  - id: older
+    kind: AUTO
+    title: "v0's first result (held-out FAIL) and v1's development results still reproduce"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/prism_report.py", "--expect", "tests/fixtures/prism/v0_first.json"]
+    then: [["uv", "run", "python", "tools/prism_report.py", "--candidate", "--expect", "tests/fixtures/prism/candidate_v1_results.json"]]
+    timeout_s: 900
+    accept: [{exit: 0}]
+
+  - id: probes
+    kind: AUTO
+    title: "R1's public probes run on v1 (compare by eye with extra_results.json)"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "docs/gates/S2d2_review/extra_probes.py"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: cost
+    kind: AUTO
+    title: "One v2 update's time (reported, not judged)"
+    requires: [at_sha]
+    command: ["uv", "run", "python", "tools/prism_report.py", "--cost", "--rules", "prism_rules_v2"]
+    timeout_s: 300
+    accept: [{exit: 0}]
+
+  - id: check
+    kind: AUTO
+    title: "Every check"
+    requires: [at_sha, clean, godot, local_sockets]
+    command: ["uv", "run", "python", "tools/check.py", "--require-godot"]
+    timeout_s: 7200
+    accept: [{exit: 0}]
+
+  - id: owner
+    kind: OWNER
+    title: "The owner's reading"
+    look_for: >-
+      S2d2_PRISM_V2.md §3 (two rounds and one amendment) and §4, with the fresh bank's results beside them. Nothing here
+      approves a new shadow default, a prompt or an action.

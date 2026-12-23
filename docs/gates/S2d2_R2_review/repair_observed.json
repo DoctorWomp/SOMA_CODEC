@@ -1,0 +1,1069 @@
+{
+  "all34": {
+    "always_clarify": {
+      "changed": {
+        "d08/corrected": {
+          "eligible": 0,
+          "late_by_event": 0,
+          "late_by_speaker": 0,
+          "overlap_by_interval": 1,
+          "overlap_by_start": 0,
+          "spoken": 1
+        },
+        "d10/other": {
+          "eligible": 1,
+          "late_by_event": 1,
+          "late_by_speaker": 1,
+          "overlap_by_interval": 1,
+          "overlap_by_start": 0,
+          "spoken": 3
+        },
+        "d13/early": {
+          "eligible": 0,
+          "late_by_event": 0,
+          "late_by_speaker": 0,
+          "overlap_by_interval": 1,
+          "overlap_by_start": 0,
+          "spoken": 1
+        }
+      },
+      "totals": {
+        "eligible": 42,
+        "late_by_event": 18,
+        "late_by_speaker": 18,
+        "overlap_by_interval": 3,
+        "overlap_by_start": 0,
+        "spoken": 58
+      }
+    },
+    "breaks_in": {
+      "changed": {
+        "d08/corrected": {
+          "eligible": 0,
+          "late_by_event": 0,
+          "late_by_speaker": 0,
+          "overlap_by_interval": 1,
+          "overlap_by_start": 0,
+          "spoken": 2
+        },
+        "d13/early": {
+          "eligible": 0,
+          "late_by_event": 0,
+          "late_by_speaker": 0,
+          "overlap_by_interval": 1,
+          "overlap_by_start": 0,
+          "spoken": 2
+        }
+      },
+      "totals": {
+        "eligible": 42,
+        "late_by_event": 2,
+        "late_by_speaker": 2,
+        "overlap_by_interval": 6,
+        "overlap_by_start": 4,
+        "spoken": 56
+      }
+    },
+    "contextual": {
+      "changed": {
+        "d08/corrected": {
+          "eligible": 0,
+          "late_by_event": 0,
+          "late_by_speaker": 0,
+          "overlap_by_interval": 1,
+          "overlap_by_start": 0,
+          "spoken": 2
+        },
+        "d13/early": {
+          "eligible": 0,
+          "late_by_event": 0,
+          "late_by_speaker": 0,
+          "overlap_by_interval": 1,
+          "overlap_by_start": 0,
+          "spoken": 2
+        }
+      },
+      "totals": {
+        "eligible": 42,
+        "late_by_event": 5,
+        "late_by_speaker": 5,
+        "overlap_by_interval": 2,
+        "overlap_by_start": 0,
+        "spoken": 55
+      }
+    },
+    "immediate": {
+      "changed": {},
+      "totals": {
+        "eligible": 42,
+        "late_by_event": 1,
+        "late_by_speaker": 1,
+        "overlap_by_interval": 22,
+        "overlap_by_start": 22,
+        "spoken": 46
+      }
+    }
+  },
+  "episodes": 34,
+  "extra": {
+    "ack_cancelled": {
+      "counts": {
+        "eligible": 2,
+        "late_by_event": 1,
+        "late_by_speaker": 1,
+        "overlap_by_interval": 0,
+        "overlap_by_start": 0,
+        "spoken": 1
+      },
+      "moves": [
+        [
+          3100,
+          "ACKNOWLEDGE",
+          "z",
+          "evt_000002"
+        ],
+        [
+          4500,
+          "CLOSE",
+          "z",
+          "evt_000003"
+        ],
+        [
+          8400,
+          "RETURN",
+          "y",
+          "evt_000001"
+        ]
+      ],
+      "overlaps": [],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 3100,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "PROPOSED"
+        },
+        {
+          "at_ms": 4500,
+          "event": "evt_000003",
+          "read": [
+            "TO_OTHER",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "bus_stop": {
+      "counts": {
+        "eligible": 0,
+        "late_by_event": 0,
+        "late_by_speaker": 0,
+        "overlap_by_interval": 0,
+        "overlap_by_start": 0,
+        "spoken": 0
+      },
+      "moves": [
+        [
+          1100,
+          "STOP",
+          "y",
+          "evt_000001"
+        ]
+      ],
+      "overlaps": [],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "COMMIT"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 0,
+        "of": 0,
+        "share": null
+      }
+    },
+    "different_truth_same_proposals": true,
+    "fact_correction": {
+      "counts": {
+        "eligible": 2,
+        "late_by_event": 1,
+        "late_by_speaker": 1,
+        "overlap_by_interval": 1,
+        "overlap_by_start": 0,
+        "spoken": 2
+      },
+      "moves": [
+        [
+          2100,
+          "ANSWER",
+          "z",
+          "evt_000001"
+        ],
+        [
+          3300,
+          "YIELD",
+          "z",
+          "evt_000002"
+        ],
+        [
+          4700,
+          "REPAIR",
+          "z",
+          "evt_000002"
+        ]
+      ],
+      "overlaps": [
+        [
+          2100,
+          "ANSWER",
+          400
+        ]
+      ],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 3300,
+          "event": "evt_000002",
+          "read": [
+            "TO_OTHER",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 0,
+        "of": 0,
+        "share": null
+      }
+    },
+    "future_at_prefix": {
+      "old_prefix_test": [],
+      "packets_equal": true,
+      "true_prefix_equal": false
+    },
+    "long_late": {
+      "counts": {
+        "eligible": 2,
+        "late_by_event": 1,
+        "late_by_speaker": 1,
+        "overlap_by_interval": 1,
+        "overlap_by_start": 1,
+        "spoken": 2
+      },
+      "moves": [
+        [
+          1200,
+          "ACKNOWLEDGE",
+          "z",
+          "evt_000002"
+        ],
+        [
+          6000,
+          "BREAK_IN",
+          "z",
+          "evt_000002"
+        ],
+        [
+          10900,
+          "RETURN",
+          "y",
+          "evt_000001"
+        ]
+      ],
+      "overlaps": [
+        [
+          6000,
+          "BREAK_IN",
+          1500
+        ]
+      ],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 1200,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "midturn_retraction": {
+      "counts": {
+        "eligible": 1,
+        "late_by_event": 1,
+        "late_by_speaker": 0,
+        "overlap_by_interval": 0,
+        "overlap_by_start": 0,
+        "spoken": 1
+      },
+      "moves": [
+        [
+          8300,
+          "CLOSE",
+          "y",
+          "evt_000002"
+        ],
+        [
+          9100,
+          "RETURN",
+          "y",
+          "evt_000002"
+        ]
+      ],
+      "overlaps": [],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 8300,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "no_prior_nod": {
+      "counts": {
+        "eligible": 2,
+        "late_by_event": 0,
+        "late_by_speaker": 0,
+        "overlap_by_interval": 1,
+        "overlap_by_start": 1,
+        "spoken": 2
+      },
+      "moves": [
+        [
+          3100,
+          "KEEP_LISTENING",
+          "z",
+          "evt_000002"
+        ],
+        [
+          7000,
+          "BREAK_IN",
+          "z",
+          "evt_000002"
+        ],
+        [
+          8500,
+          "RETURN",
+          "y",
+          "evt_000001"
+        ]
+      ],
+      "overlaps": [
+        [
+          7000,
+          "BREAK_IN",
+          1000
+        ]
+      ],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 3100,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "nonpartner_stop": {
+      "counts": {
+        "eligible": 2,
+        "late_by_event": 1,
+        "late_by_speaker": 1,
+        "overlap_by_interval": 0,
+        "overlap_by_start": 0,
+        "spoken": 1
+      },
+      "moves": [
+        [
+          3100,
+          "ACKNOWLEDGE",
+          "z",
+          "evt_000002"
+        ],
+        [
+          8400,
+          "RETURN",
+          "y",
+          "evt_000001"
+        ]
+      ],
+      "overlaps": [],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 3100,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "PROPOSED"
+        },
+        {
+          "at_ms": 4500,
+          "event": "evt_000003",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        }
+      ],
+      "stop_ignored": [
+        "evt_000003"
+      ],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "one_timeout": {
+      "counts": {
+        "eligible": 1,
+        "late_by_event": 0,
+        "late_by_speaker": 0,
+        "overlap_by_interval": 0,
+        "overlap_by_start": 0,
+        "spoken": 1
+      },
+      "moves": [
+        [
+          1200,
+          "ACKNOWLEDGE",
+          "z",
+          "evt_000001"
+        ],
+        [
+          2100,
+          "ANSWER",
+          "z",
+          "evt_000001"
+        ]
+      ],
+      "overlaps": [],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "TIMEOUT"
+        },
+        {
+          "at_ms": 1100,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        }
+      ],
+      "stop_ignored": [
+        "evt_000002"
+      ],
+      "turn": {
+        "n": 0,
+        "of": 0,
+        "share": null
+      }
+    },
+    "overlap_resumed": {
+      "counts": {
+        "eligible": 1,
+        "late_by_event": 0,
+        "late_by_speaker": 0,
+        "overlap_by_interval": 1,
+        "overlap_by_start": 0,
+        "spoken": 1
+      },
+      "moves": [
+        [
+          2100,
+          "ANSWER",
+          "z",
+          "evt_000001"
+        ],
+        [
+          2500,
+          "KEEP_LISTENING",
+          "y",
+          "evt_000002"
+        ],
+        [
+          8600,
+          "CLOSE",
+          "y",
+          "evt_000002"
+        ]
+      ],
+      "overlaps": [
+        [
+          2100,
+          "ANSWER",
+          700
+        ]
+      ],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 2500,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 0,
+        "of": 0,
+        "share": null
+      }
+    },
+    "past_and_future": {
+      "counts": {
+        "eligible": 1,
+        "late_by_event": 0,
+        "late_by_speaker": 0,
+        "overlap_by_interval": 0,
+        "overlap_by_start": 0,
+        "spoken": 2
+      },
+      "moves": [
+        [
+          1900,
+          "KEEP_LISTENING",
+          "z",
+          "evt_000002"
+        ],
+        [
+          3100,
+          "ACKNOWLEDGE",
+          "z",
+          "evt_000003"
+        ],
+        [
+          3800,
+          "RETURN",
+          "y",
+          "evt_000001"
+        ],
+        [
+          5300,
+          "CLARIFY",
+          "z",
+          "evt_000003"
+        ],
+        [
+          9200,
+          "CLOSE",
+          "z",
+          "evt_000003"
+        ]
+      ],
+      "overlaps": [],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 1900,
+          "event": "evt_000002",
+          "read": [
+            "TO_OTHER",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        },
+        {
+          "at_ms": 3100,
+          "event": "evt_000003",
+          "read": [
+            "TO_OTHER",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "past_only": {
+      "counts": {
+        "eligible": 1,
+        "late_by_event": 0,
+        "late_by_speaker": 0,
+        "overlap_by_interval": 0,
+        "overlap_by_start": 0,
+        "spoken": 2
+      },
+      "moves": [
+        [
+          1900,
+          "KEEP_LISTENING",
+          "z",
+          "evt_000002"
+        ],
+        [
+          3100,
+          "KEEP_LISTENING",
+          "z",
+          "evt_000003"
+        ],
+        [
+          3800,
+          "RETURN",
+          "y",
+          "evt_000001"
+        ],
+        [
+          5300,
+          "CLARIFY",
+          "z",
+          "evt_000003"
+        ],
+        [
+          9200,
+          "CLOSE",
+          "z",
+          "evt_000003"
+        ]
+      ],
+      "overlaps": [],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 1900,
+          "event": "evt_000002",
+          "read": [
+            "TO_OTHER",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        },
+        {
+          "at_ms": 3100,
+          "event": "evt_000003",
+          "read": [
+            "TO_OTHER",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "reverse_packet": {
+      "counts": {
+        "eligible": 3,
+        "late_by_event": 1,
+        "late_by_speaker": 1,
+        "overlap_by_interval": 1,
+        "overlap_by_start": 1,
+        "spoken": 3
+      },
+      "moves": [
+        [
+          2300,
+          "ACKNOWLEDGE",
+          "w",
+          "evt_000003"
+        ],
+        [
+          2300,
+          "ACKNOWLEDGE",
+          "z",
+          "evt_000002"
+        ],
+        [
+          6000,
+          "BREAK_IN",
+          "w",
+          "evt_000003"
+        ],
+        [
+          8400,
+          "RETURN",
+          "y",
+          "evt_000001"
+        ],
+        [
+          9900,
+          "ANSWER",
+          "z",
+          "evt_000002"
+        ]
+      ],
+      "overlaps": [
+        [
+          6000,
+          "BREAK_IN",
+          1500
+        ]
+      ],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 2300,
+          "event": "evt_000003",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "PROPOSED"
+        },
+        {
+          "at_ms": 2300,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "same_inputs": true,
+    "simultaneous": {
+      "counts": {
+        "eligible": 3,
+        "late_by_event": 1,
+        "late_by_speaker": 1,
+        "overlap_by_interval": 1,
+        "overlap_by_start": 1,
+        "spoken": 3
+      },
+      "moves": [
+        [
+          2300,
+          "ACKNOWLEDGE",
+          "z",
+          "evt_000002"
+        ],
+        [
+          2300,
+          "ACKNOWLEDGE",
+          "w",
+          "evt_000003"
+        ],
+        [
+          6000,
+          "BREAK_IN",
+          "z",
+          "evt_000002"
+        ],
+        [
+          8400,
+          "RETURN",
+          "y",
+          "evt_000001"
+        ],
+        [
+          9900,
+          "ANSWER",
+          "w",
+          "evt_000003"
+        ]
+      ],
+      "overlaps": [
+        [
+          6000,
+          "BREAK_IN",
+          1500
+        ]
+      ],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 2300,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "PROPOSED"
+        },
+        {
+          "at_ms": 2300,
+          "event": "evt_000003",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 1,
+        "of": 1,
+        "share": 1.0
+      }
+    },
+    "two_requests_one_speaker": {
+      "counts": {
+        "eligible": 2,
+        "late_by_event": 1,
+        "late_by_speaker": 0,
+        "overlap_by_interval": 0,
+        "overlap_by_start": 0,
+        "spoken": 1
+      },
+      "moves": [
+        [
+          3000,
+          "ANSWER",
+          "z",
+          "evt_000002"
+        ]
+      ],
+      "overlaps": [],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        },
+        {
+          "at_ms": 2000,
+          "event": "evt_000002",
+          "read": [
+            "TO_ME",
+            "LEAN"
+          ],
+          "status": "NOTHING_PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 0,
+        "of": 0,
+        "share": null
+      }
+    },
+    "unseen_other": {
+      "counts": {
+        "eligible": 1,
+        "late_by_event": 1,
+        "late_by_speaker": 1,
+        "overlap_by_interval": 1,
+        "overlap_by_start": 0,
+        "spoken": 1
+      },
+      "moves": [
+        [
+          1100,
+          "ORIENT",
+          null,
+          "evt_000001"
+        ],
+        [
+          2400,
+          "CLARIFY",
+          null,
+          "evt_000001"
+        ],
+        [
+          2700,
+          "CLOSE",
+          null,
+          "evt_000002"
+        ]
+      ],
+      "overlaps": [
+        [
+          2400,
+          "CLARIFY",
+          500
+        ]
+      ],
+      "records": [
+        {
+          "at_ms": 1100,
+          "event": "evt_000001",
+          "read": [
+            "TO_ME",
+            "HELD_OPEN"
+          ],
+          "status": "PROPOSED"
+        },
+        {
+          "at_ms": 2700,
+          "event": "evt_000002",
+          "read": [
+            "UNKNOWN",
+            "UNKNOWN"
+          ],
+          "status": "PROPOSED"
+        }
+      ],
+      "stop_ignored": [],
+      "turn": {
+        "n": 0,
+        "of": 0,
+        "share": null
+      }
+    }
+  }
+}
